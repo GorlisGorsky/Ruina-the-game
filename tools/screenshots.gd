@@ -1,0 +1,67 @@
+extends SceneTree
+## Знімки екранів гри для перегляду дизайну (потрібен дисплей, не --headless):
+##   godot --path . --script res://tools/screenshots.gd -- <тека>
+## У Linux без екрана: xvfb-run -s "-screen 0 1280x720x24" godot ...
+
+var out_dir := "user://screenshots"
+
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	if not args.is_empty():
+		out_dir = args[0]
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var session: Node = root.get_node("Session")
+	session.character_id = "vyhovsky"
+	await _open("res://scenes/character_select.tscn", "01-vybir-personazha")
+	await _open("res://scenes/capital_select.tscn", "02-vybir-stolytsi")
+	session.capital_id = "chyhyryn"
+	await _open("res://scenes/capital_select.tscn", "03-stolytsia-obrana")
+
+	var game := RuinaGame.new(session.data)
+	game.start("vyhovsky", "chyhyryn", 7)
+	session.game = game
+	await _open("res://scenes/game.tscn", "04-lyst-podii")
+	# Згорнути лист і глянути на карту.
+	var screen := current_scene
+	screen._letter_hidden = true
+	screen._refresh_letter(game.phase())
+	screen._on_regiment_pressed("poltava")
+	await _shot("05-karta-lysty")
+	screen._letter_hidden = false
+	screen._refresh_letter(game.phase())
+	while game.phase() == "events":
+		game.choose_option(0)
+	await _shot("06-karta-zvit")
+	screen.tabs.current_tab = 2
+	await _shot("07-zovnishnia")
+	screen.tabs.current_tab = 5
+	await _shot("08-litopys")
+	# Кілька років уперед — до наступних листів.
+	screen.tabs.current_tab = 0
+	for i in 3:
+		game.end_year()
+		if game.phase() == "events":
+			break
+	await _shot("09-lyst-%d" % game.year)
+	quit()
+
+
+func _open(path: String, name: String) -> void:
+	change_scene_to_file(path)
+	await process_frame
+	await process_frame
+	await _shot(name)
+
+
+func _shot(name: String) -> void:
+	for i in 4:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var img := root.get_texture().get_image()
+	img.save_png(out_dir.path_join(name + ".png"))
+	print("знімок: ", name)
