@@ -71,6 +71,15 @@ def map_base():
          f'<rect width="{VW}" height="{VH}" fill="url(#dots)"/>',
          f'<path d="{path(geo["border"])}" fill="{PAPER}"/>',
          f'<path d="{path(geo["border"])}" fill="none" stroke="#4a2c12" stroke-width="9" opacity=".16" filter="url(#rough)"/>']
+    # Ліси Полісся: дерева-«кульки» з тінню й стовбуром, як на гравюрах.
+    for x, y in geo.get("forests", []):
+        s.append(f'<g transform="translate({x},{y})"><path d="M0,3 L0,7" stroke="{INK}" stroke-width=".9"/>'
+                 f'<path d="M-4.2,3 C-6,-1 -3,-6.5 0,-6.5 C3,-6.5 6,-1 4.2,3 Z" fill="#e9dbb8" stroke="{INK}" stroke-width=".8"/>'
+                 f'<path d="M1,-4 L3.4,1.5 M2.4,-5 L4.4,0" stroke="{INK}" stroke-width=".5" opacity=".7"/></g>')
+    # Степові трави.
+    for x, y in geo.get("steppe", []):
+        s.append(f'<path d="M{x-5},{y} q2,-5 3,-7 M{x-1},{y} q0,-6 1,-9 M{x+3},{y} q-1,-5 2,-7 M{x-7},{y} L{x+6},{y}" '
+                 f'fill="none" stroke="#6b5a40" stroke-width=".7" opacity=".75"/>')
     sx, sy = geo["sich"]["pos"]
     s.append(f'''<g transform="translate({sx},{sy})"><path d="M-9,7 L-9,-3 L-5,-3 L-5,-8 L0,-12 L5,-8 L5,-3 L9,-3 L9,7 Z" fill="{INK}"/>
 <path d="M0,-12 L0,-20 L8,-17 L0,-14" fill="{RED}"/></g>
@@ -107,8 +116,13 @@ def map_rivers():
 <path d="M-150,-42 q-30,-10 -24,22 q10,-14 24,-6 M150,-42 q30,-10 24,22 q-10,-14 -24,-6 M-150,42 q-30,10 -24,-22 q10,14 24,6 M150,42 q30,10 24,-22 q-10,14 -24,6" fill="none" stroke="{INK}" stroke-width="1.6"/>
 <text y="-6" text-anchor="middle" font-family="Ruslan Display" font-size="25" fill="{RED}" letter-spacing="2">ГЕТЬМАНЩИНА</text>
 <text y="22" text-anchor="middle" font-family="Old Standard TT" font-style="italic" font-size="15" fill="{INK}">Землі Війська Запорозького</text></g>''')
+    rx, ry = geo["rapids"]
+    for i in range(6):
+        y = ry - 30 + i * 11
+        s.append(f'<path d="M{rx-7},{y} l3,-3 l3,3 l3,-3 l3,3" fill="none" stroke="{INK}" stroke-width="1"/>')
+    s.append(f'<text x="{rx+12}" y="{ry-2}" font-family="Kurale" font-size="14" fill="{INK}" font-style="italic">Пороги</text>')
     lx, ly, rot = geo["dnipro_label"]
-    s.append(f'<text font-family="Kurale" font-size="17" fill="#2c3e4c" transform="translate({lx},{ly}) rotate({rot})">Борисфен · Дніпро</text>')
+    s.append(f'<text font-family="Kurale" font-size="17" fill="#2c3e4c" transform="translate({lx},{ly}) rotate({rot})">Дніпро · Борисфен</text>')
     svg = f'<svg width="{VW*SCALE}" height="{VH*SCALE}" viewBox="0 0 {VW} {VH}">{"".join(s)}</svg>'
     return page(svg, VW * SCALE, VH * SCALE, transparent=True)
 

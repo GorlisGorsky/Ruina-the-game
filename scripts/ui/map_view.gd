@@ -21,6 +21,8 @@ const INK := Color("3b2410")
 const RED := Color("8b1a10")
 const PAPER := Color("f1e4c6")
 const GOLD := Color("c9a040")
+## Розмальовка меж полків, як на старих гравірованих картах (номер — поле tint у map.json).
+const TINTS := [Color("c8796b"), Color("8fa86a"), Color("d4a84b"), Color("7f9fb5"), Color("a38bb0"), Color("d08c4e")]
 
 ## Обраний полк (підсвічено червоним штрихом).
 var selected: String = "":
@@ -48,11 +50,24 @@ var _bank: Dictionary = {}
 ## Полігони полків у координатах карти (PackedVector2Array).
 var _polys: Dictionary = {}
 
+## Наближення карти: 1 — уся карта, до MAX_ZOOM. Зсув — у пікселях екрана.
+const MAX_ZOOM := 3.0
+var _zoom: float = 1.0
+var _pan: Vector2 = Vector2.ZERO
+var _base_k: float = 1.0
+## Жест: дотики (індекс → позиція), чи палець уже тягнув карту.
+var _touches: Dictionary = {}
+var _dragged: bool = false
+var _press_pos: Vector2 = Vector2.ZERO
+
 
 func _ready() -> void:
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	resized.connect(queue_redraw)
+	clip_contents = true
+	resized.connect(func() -> void:
+		_clamp_pan()
+		queue_redraw())
 
 
 ## Підключає дані: геометрію карти й береги полків.
@@ -74,7 +89,10 @@ func _fit() -> Transform2D:
 	var vs := Vector2(view[2], view[3])
 	var k := minf(size.x / vs.x, size.y / vs.y)
 	var offset := (size - vs * k) / 2.0 - Vector2(view[0], view[1]) * k
-	return Transform2D(0.0, Vector2(k, k), 0.0, offset)
+	_base_k = k
+	var base := Transform2D(0.0, Vector2(k, k), 0.0, offset)
+	var zoom := Transform2D(0.0, Vector2(_zoom, _zoom), 0.0, size / 2.0 * (1.0 - _zoom) + _pan)
+	return zoom * base
 
 
 func _draw() -> void:
@@ -96,6 +114,8 @@ func _draw() -> void:
 		draw_polygon(pts, PackedColorArray([Color.WHITE]), uvs, tex)
 		var closed := pts.duplicate()
 		closed.append(pts[0])
+		var tint: Color = TINTS[int(r.get("tint", 0)) % TINTS.size()]
+		draw_polyline(closed, Color(tint, 0.5), 8.0 * t.get_scale().x, true)
 		for i in closed.size() - 1:
 			draw_dashed_line(closed[i], closed[i + 1], Color(INK, 0.7), 1.0, 4.0)
 	draw_texture_rect(RIVERS, map_rect, false)
@@ -103,7 +123,8 @@ func _draw() -> void:
 	for r: Dictionary in _geo.get("regiments", []):
 		var id: String = r["id"]
 		var pos: Vector2 = t * Vector2(r["town_pos"][0], r["town_pos"][1])
-		var k := t.get_scale().x
+		# Знаки й підписи ростуть повільніше за карту: при наближенні міста розходяться.
+		var k := _base_k * sqrt(_zoom)
 		var is_capital := id == capital
 		if is_capital:
 			_draw_capital(pos, k)
@@ -151,14 +172,89 @@ func _draw_capital(pos: Vector2, k: float) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
-	# Дотик на телефоні Godot перетворює на клік мишею (emulate_mouse_from_touch).
-	var pressed: bool = event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT
-	if not pressed:
-		return
-	var id := regiment_at(event.position)
-	if id != "":
-		regiment_pressed.emit(id)
+	# Коліщатко миші й жест на тачпаді — наближення; тягнення — зсув; дотик — вибір полку.
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
+			zoom_at(mb.position, 1.15)
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
+			zoom_at(mb.position, 1.0 / 1.15)
+		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.double_click:
+				reset_view()
+			elif mb.pressed:
+				_dragged = false
+				_press_pos = mb.position
+			elif not _dragged and _touches.size() < 2:
+				var id := regiment_at(mb.position)
+				if id != "":
+					regiment_pressed.emit(id)
 		accept_event()
+	elif event is InputEventMouseMotion:
+		var mm := event as InputEventMouseMotion
+		if mm.button_mask & MOUSE_BUTTON_MASK_LEFT and _touches.size() < 2:
+			if _dragged or mm.position.distance_to(_press_pos) > 10.0:
+				_dragged = true
+				pan_by(mm.relative)
+	elif event is InputEventMagnifyGesture:
+		var mg := event as InputEventMagnifyGesture
+		zoom_at(mg.position, mg.factor)
+	elif event is InputEventPanGesture:
+		pan_by(-(event as InputEventPanGesture).delta * 10.0)
+	elif event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		if st.pressed:
+			_touches[st.index] = st.position
+		else:
+			_touches.erase(st.index)
+		if _touches.size() >= 2:
+			_dragged = true
+	elif event is InputEventScreenDrag:
+		# Два пальці: щипок наближає навколо середини між пальцями.
+		var sd := event as InputEventScreenDrag
+		if _touches.size() >= 2 and _touches.has(sd.index):
+			var other: Vector2 = Vector2.ZERO
+			for i: int in _touches:
+				if i != sd.index:
+					other = _touches[i]
+					break
+			var before: float = (_touches[sd.index] as Vector2).distance_to(other)
+			var after := sd.position.distance_to(other)
+			if before > 1.0:
+				zoom_at((sd.position + other) / 2.0, after / before)
+		_touches[sd.index] = sd.position
+
+
+## Наближує карту в factor разів так, щоб точка focus лишилася на місці.
+func zoom_at(focus: Vector2, factor: float) -> void:
+	var new_zoom := clampf(_zoom * factor, 1.0, MAX_ZOOM)
+	if is_equal_approx(new_zoom, _zoom):
+		return
+	var center := size / 2.0
+	# Точка екрана p = center + (q - center) * zoom + pan; тримаємо q під focus.
+	var q := (focus - center - _pan) / _zoom + center
+	_zoom = new_zoom
+	_pan = focus - center - (q - center) * _zoom
+	_clamp_pan()
+	queue_redraw()
+
+
+func pan_by(delta: Vector2) -> void:
+	_pan += delta
+	_clamp_pan()
+	queue_redraw()
+
+
+## Уся карта знову в кадрі (подвійний дотик).
+func reset_view() -> void:
+	_zoom = 1.0
+	_pan = Vector2.ZERO
+	queue_redraw()
+
+
+func _clamp_pan() -> void:
+	var limit := size * (_zoom - 1.0) / 2.0
+	_pan = _pan.clamp(-limit, limit)
 
 
 ## Полк під точкою контролу; найближче місто, якщо точка між полками.
