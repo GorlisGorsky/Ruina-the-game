@@ -1,0 +1,33 @@
+; Файл налаштувань проєкту Godot. Редагуйте через Project > Project Settings.
+
+config_version=5
+
+[application]
+
+config/name="Руїна"
+config/description="Глобальна стратегія: виведіть Гетьманщину з Руїни за 30 років."
+run/main_scene="res://scenes/character_select.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://icon.svg"
+
+[autoload]
+
+Session="*res://scripts/autoload/session.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+
+[gui]
+
+theme/custom="res://ui/theme.tres"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true

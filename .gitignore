@@ -1,0 +1,15 @@
+# Godot 4
+.godot/
+/android/
+*.translation
+export_credentials.cfg
+
+# Зібрані файли
+build/
+*.apk
+*.aab
+*.keystore
+
+# Системні
+.DS_Store
+Thumbs.db

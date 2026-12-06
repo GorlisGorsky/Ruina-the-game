@@ -1,0 +1,55 @@
+extends Control
+## Екран 1: вибір персонажа.
+
+@onready var character_list: VBoxContainer = %CharacterList
+@onready var info: RichTextLabel = %Info
+@onready var next_button: Button = %NextButton
+
+var _buttons: Array = []
+
+
+func _ready() -> void:
+	var data := Session.data
+	for c: Dictionary in data.characters:
+		var b := UiUtil.make_button("%s\n%s, %s" % [c["name"], c["title"], c["years"]], 72)
+		b.pressed.connect(_on_character_pressed.bind(str(c["id"]), b))
+		character_list.add_child(b)
+		_buttons.append(b)
+	next_button.pressed.connect(func() -> void: Session.go_to(Session.CAPITAL_SELECT))
+	if Session.character_id != "":
+		var index := 0
+		for c: Dictionary in data.characters:
+			if c["id"] == Session.character_id:
+				_on_character_pressed(Session.character_id, _buttons[index])
+			index += 1
+	elif not _buttons.is_empty():
+		(_buttons[0] as Button).grab_focus()
+
+
+func _on_character_pressed(id: String, button: Button) -> void:
+	Session.character_id = id
+	UiUtil.mark_selected(_buttons, button)
+	next_button.disabled = false
+	var data := Session.data
+	var c := data.character(id)
+	var lines: PackedStringArray = []
+	lines.append("[font_size=28][b]%s[/b][/font_size]" % c["name"])
+	lines.append("[i]%s, %s[/i]" % [c["title"], c["years"]])
+	lines.append("")
+	lines.append(str(c["bio"]))
+	lines.append("")
+	lines.append("[b]Очки влади на рік:[/b] %d" % int(c["power_points"]))
+	var bonuses: Dictionary = c.get("bonuses", {})
+	if not bonuses.is_empty():
+		lines.append("[b]На старті:[/b] " + UiUtil.effects_text(data, bonuses))
+	var per_year: Dictionary = c.get("per_year", {})
+	if not per_year.is_empty():
+		lines.append("[b]Щороку:[/b] " + UiUtil.effects_text(data, per_year))
+	if float(c.get("tension_per_year", 0)) != 0.0:
+		lines.append("[b]Розкол:[/b] напруга між берегами росте швидше")
+	if float(c.get("morale", 0)) != 0.0:
+		lines.append("[b]Мораль війська:[/b] " + UiUtil.signed(float(c["morale"])))
+	lines.append("[b]Особливість:[/b] " + str(c["special"]))
+	lines.append("[b]Особисті події:[/b] " + str(c["personal_events"]))
+	info.text = "\n".join(lines)
+	info.scroll_to_line(0)

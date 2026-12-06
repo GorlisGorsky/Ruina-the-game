@@ -1,0 +1,40 @@
+class_name UiUtil
+extends RefCounted
+## Спільні дрібниці для екранів.
+
+
+## Кнопка, зручна для пальця: висота щонайменше 56 пікселів.
+static func make_button(text: String, min_height: int = 56) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(0, min_height)
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return b
+
+
+## Підсвічує обрану кнопку в групі.
+static func mark_selected(buttons: Array, selected: Button) -> void:
+	for b: Button in buttons:
+		b.theme_type_variation = &"SelectedButton" if b == selected else &""
+
+
+## «+5», «−10»: знак мінус, як у прототипі.
+static func signed(value: float) -> String:
+	var n := roundi(value)
+	if n > 0:
+		return "+%d" % n
+	if n < 0:
+		return "−%d" % absi(n)
+	return "0"
+
+
+## Перелік змін показників: «Січ −15, РП +10».
+static func effects_text(data: GameData, effects: Dictionary) -> String:
+	var parts: PackedStringArray = []
+	for key: String in effects:
+		if key == "tension":
+			continue  # напруга між берегами — прихована шкала
+		var name := data.stat_name(key).get_slice(",", 0)
+		parts.append("%s %s" % [name, signed(float(effects[key]))])
+	return ", ".join(parts)

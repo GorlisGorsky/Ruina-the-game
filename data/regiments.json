@@ -1,0 +1,21 @@
+{
+  "_note": "16 полків реєстру 1649. Козаки реєстру — з пам'яті, звірити. Населення (тис.), податок (тис. злотих/рік), розорення 0–3, лояльність і бонус столиці — припущення прототипу. Розорення знижує податок на 1 за рівень.",
+  "regiments": [
+    { "id": "chyhyryn",     "name": "Чигиринський",     "bank": "right", "population": 80, "tax": 3, "registered_cossacks": 3220, "fortress": true,  "ruin": 0, "loyalty": 70, "capital_bonus": { "unity": 5 },     "feature": "Гетьманська столиця" },
+    { "id": "cherkasy",     "name": "Черкаський",       "bank": "right", "population": 70, "tax": 2, "registered_cossacks": 2990, "fortress": false, "ruin": 0, "loyalty": 65, "capital_bonus": {},                 "feature": "Переправи через Дніпро" },
+    { "id": "kaniv",        "name": "Канівський",       "bank": "right", "population": 70, "tax": 2, "registered_cossacks": 3167, "fortress": false, "ruin": 0, "loyalty": 60, "capital_bonus": {},                 "feature": "" },
+    { "id": "korsun",       "name": "Корсунський",      "bank": "right", "population": 75, "tax": 2, "registered_cossacks": 3470, "fortress": false, "ruin": 0, "loyalty": 60, "capital_bonus": {},                 "feature": "" },
+    { "id": "bila_tserkva", "name": "Білоцерківський",  "bank": "right", "population": 80, "tax": 3, "registered_cossacks": 2990, "fortress": true,  "ruin": 0, "loyalty": 60, "capital_bonus": { "authority": 5 }, "feature": "Фортеця біля кордону Речі Посполитої" },
+    { "id": "uman",         "name": "Уманський",        "bank": "right", "population": 70, "tax": 2, "registered_cossacks": 2977, "fortress": false, "ruin": 1, "loyalty": 55, "capital_bonus": {},                 "feature": "Прикордоння, часті набіги" },
+    { "id": "bratslav",     "name": "Брацлавський",     "bank": "right", "population": 85, "tax": 3, "registered_cossacks": 2662, "fortress": false, "ruin": 1, "loyalty": 55, "capital_bonus": {},                 "feature": "Прикордоння з Річчю Посполитою і Поділлям" },
+    { "id": "kalnyk",       "name": "Кальницький",      "bank": "right", "population": 75, "tax": 2, "registered_cossacks": 2050, "fortress": false, "ruin": 0, "loyalty": 55, "capital_bonus": {},                 "feature": "Прикордоння з Річчю Посполитою" },
+    { "id": "kyiv",         "name": "Київський",        "bank": "right", "population": 80, "tax": 3, "registered_cossacks": 2002, "fortress": true,  "ruin": 0, "loyalty": 60, "capital_bonus": { "authority": 5 }, "feature": "Київ, московська залога" },
+    { "id": "pereiaslav",   "name": "Переяславський",   "bank": "left",  "population": 85, "tax": 3, "registered_cossacks": 2986, "fortress": true,  "ruin": 0, "loyalty": 60, "capital_bonus": { "moscow": 5 },    "feature": "Політичний центр Лівобережжя" },
+    { "id": "kropyvna",     "name": "Кропивнянський",   "bank": "left",  "population": 55, "tax": 2, "registered_cossacks": 1993, "fortress": false, "ruin": 0, "loyalty": 60, "capital_bonus": {},                 "feature": "" },
+    { "id": "myrhorod",     "name": "Миргородський",    "bank": "left",  "population": 70, "tax": 2, "registered_cossacks": 3009, "fortress": false, "ruin": 0, "loyalty": 55, "capital_bonus": {},                 "feature": "" },
+    { "id": "poltava",      "name": "Полтавський",      "bank": "left",  "population": 75, "tax": 2, "registered_cossacks": 2970, "fortress": false, "ruin": 0, "loyalty": 25, "capital_bonus": { "sich": 10 },     "feature": "Осередок опозиції (Пушкар)" },
+    { "id": "pryluky",      "name": "Прилуцький",       "bank": "left",  "population": 60, "tax": 2, "registered_cossacks": 1996, "fortress": false, "ruin": 0, "loyalty": 60, "capital_bonus": {},                 "feature": "" },
+    { "id": "nizhyn",       "name": "Ніжинський",       "bank": "left",  "population": 95, "tax": 4, "registered_cossacks": 991,  "fortress": true,  "ruin": 0, "loyalty": 60, "capital_bonus": { "money_per_year": 3 }, "feature": "Багатий, торговий" },
+    { "id": "chernihiv",    "name": "Чернігівський",    "bank": "left",  "population": 75, "tax": 2, "registered_cossacks": 998,  "fortress": true,  "ruin": 0, "loyalty": 60, "capital_bonus": {},                 "feature": "Прикордоння з Московією" }
+  ]
+}

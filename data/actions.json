@@ -1,0 +1,27 @@
+{
+  "_note": "Розпорядження гетьмана, прототип v0.2 (ціни в грошах знижено вдвічі). pp — очки влади, money — тис. злотих. Від'ємна напруга від розпоряджень сумарно не більше −8 за рік.",
+  "powers": {
+    "moscow":     "Московське царство",
+    "poland":     "Річ Посполита",
+    "crimea":     "Кримське ханство",
+    "ottomans":   "Османська держава",
+    "sich":       "Запорозька Січ",
+    "other_bank": "Інший берег"
+  },
+  "actions": [
+    { "id": "elders_council",   "name": "Скликати старшинську раду",     "pp": 1, "money": 0, "effects": { "starshyna": 8, "cossacks": -3, "tension": -2 } },
+    { "id": "general_council",  "name": "Генеральна (військова) рада",   "pp": 2, "money": 3, "effects": { "unity": 6, "cossacks": 8, "starshyna": -4, "tension": -3 }, "note": "Якщо козацтво нижче 30 — чорна рада." },
+    { "id": "both_banks_council","name": "Рада обох берегів",            "pp": 2, "money": 5, "per_year": 1, "effects": { "tension": -6, "unity": 3 }, "effects_after_split": { "other_bank": 4, "unity": 3 } },
+    { "id": "grant_estates",    "name": "Пожалувати маєтності старшині", "pp": 1, "money": 0, "effects": { "starshyna": 10, "commoners": -5, "cossacks": -3, "tension": -2 } },
+    { "id": "emergency_tax",    "name": "Надзвичайний податок",          "pp": 1, "money": 0, "effects": { "money": 15, "commoners": -10, "cossacks": -3 } },
+    { "id": "set_tax_rate",     "name": "Змінити ставку податку",        "pp": 0, "money": 0, "per_year": 1, "target": "tax_rate", "effects": {} },
+    { "id": "embassy",          "name": "Посольство",                    "pp": 1, "money": 4, "target": "power", "special": "embassy", "effects": {}, "note": "2d6 + відносини/10 ≥ 10: відносини +12, авторитет +2; невдача +3. До іншого берега +5 / +1." },
+    { "id": "court_gift",       "name": "Подарунок двору",               "pp": 1, "money": 5, "target": "power", "special": "gift", "effects": {}, "note": "Відносини +6." },
+    { "id": "sich_pay",         "name": "Жалування Січі",                "pp": 1, "money": 4, "effects": { "sich": 12 } },
+    { "id": "hire_mercenaries", "name": "Набрати найманців",             "pp": 1, "money": 8, "effects": { "army": 2, "mercenaries": 1 }, "note": "Утримання 4 тис. злотих на рік." },
+    { "id": "appoint_colonel",  "name": "Призначити полковника",         "pp": 1, "money": 0, "target": "regiment", "special": "appoint_colonel", "effects": { "starshyna": -3 }, "note": "Лояльність полку стає 75." },
+    { "id": "punish_opposition","name": "Покарати опозицію",             "pp": 1, "money": 0, "target": "regiment", "special": "punish", "effects": { "starshyna": -8, "unity": -3, "tension": 3 }, "note": "Лояльність полку +20." },
+    { "id": "rebuild_regiment", "name": "Відбудувати полк",              "pp": 1, "money": 5, "target": "regiment", "special": "rebuild", "effects": {}, "note": "Розорення −1 (податок +1)." },
+    { "id": "commoners_decree", "name": "Універсал до черні (пільги)",   "pp": 1, "money": 3, "effects": { "commoners": 8 } }
+  ]
+}
