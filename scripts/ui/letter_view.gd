@@ -127,11 +127,16 @@ func show_event(game: RuinaGame, ev: Dictionary) -> void:
 		var opt: Dictionary = options[i]
 		var details := UiUtil.effects_text(game.data, opt.get("effects", {}))
 		if opt.has("battle"):
-			details += ("; " if details != "" else "") + ("бій: ворог ~%d тис." if details != "" else "Бій: ворог ~%d тис.") % int(opt["battle"].get("enemy", 0))
+			var enemy: Variant = opt["battle"].get("enemy", 0)
+			var n := roundi(game.rival_army) if str(enemy) == "rival" else roundi(float(enemy))
+			details += ("; " if details != "" else "") + ("бій: ворог ~%d тис." if details != "" else "Бій: ворог ~%d тис.") % n
 		if str(opt.get("hint", "")) != "":
 			details += ("; " if details != "" else "") + str(opt["hint"])
+		var why := game.option_block_reason(ev, i)
+		if why != "":
+			details += ("\n" if details != "" else "") + why
 		var b := _answer(game.fill(str(opt.get("text", ""))), details)
-		b.disabled = not game.option_available(ev, i)
+		b.disabled = why != ""
 		b.pressed.connect(func() -> void: option_chosen.emit(i))
 		_box.add_child(b)
 	if str(ev.get("history", "")) != "":

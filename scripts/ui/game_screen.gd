@@ -234,13 +234,16 @@ func _fill_regiment_actions() -> void:
 		if str(a.get("target", "")) != kind:
 			continue
 		var reason := game.action_block_reason(a["id"], id)
-		if reason == "Полк не розорений.":
+		if reason.begins_with("Цей полк не розорений"):
 			continue
 		var cost := "%d ОВ" % int(a.get("pp", 0))
 		if float(a.get("money", 0)) > 0:
 			cost += ", %d зл." % int(a["money"])
 		var b := Button.new()
 		b.text = "%s · %s" % [a["name"], cost]
+		if reason != "":
+			b.text += "\n" + reason
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.custom_minimum_size = Vector2(0, 48)
 		b.add_theme_font_size_override("font_size", 18)
 		b.disabled = reason != ""
@@ -538,6 +541,13 @@ func _add_action_row(box: VBoxContainer, a: Dictionary) -> void:
 		details = effects_line + (". " + details if details != "" else "")
 	var button := UiUtil.make_button("%s (%s)\n%s" % [a["name"], cost, details])
 	row.add_child(button)
+	if str(a.get("desc", "")) != "":
+		var desc := Label.new()
+		desc.text = str(a["desc"])
+		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc.add_theme_font_size_override("font_size", 19)
+		desc.add_theme_color_override("font_color", Color(0.29, 0.2, 0.1))
+		row.add_child(desc)
 
 	var target_kind := str(a.get("target", ""))
 	if target_kind != "":
@@ -563,10 +573,12 @@ func _add_action_row(box: VBoxContainer, a: Dictionary) -> void:
 	box.add_child(row)
 	if reason != "" and game.phase() == "orders":
 		var why := Label.new()
-		why.text = reason
-		why.add_theme_font_size_override("font_size", 18)
-		why.add_theme_color_override("font_color", Color(0.42, 0.32, 0.2))
-		box.add_child(why)
+		why.text = "Недоступно. " + reason
+		why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		why.add_theme_font_size_override("font_size", 19)
+		why.add_theme_color_override("font_color", Color(0.55, 0.1, 0.06))
+		row.add_child(why)
+	row.add_child(HSeparator.new())
 
 
 ## Ціль за замовчуванням: для відбудови — перший розорений полк.

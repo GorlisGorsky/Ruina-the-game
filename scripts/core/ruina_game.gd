@@ -256,6 +256,27 @@ func option_available(ev: Dictionary, index: int) -> bool:
 	return true
 
 
+## Чому варіант у листі недоступний (порожньо — доступний).
+func option_block_reason(ev: Dictionary, index: int) -> String:
+	if option_available(ev, index):
+		return ""
+	var opt: Dictionary = (ev.get("options", []) as Array)[index]
+	var parts: PackedStringArray = []
+	for c: Array in opt.get("requires", []):
+		if not _condition(c):
+			parts.append("%s %s %s (зараз %d)" % [data.stat_name(str(c[0])), str(c[1]).replace(">=", "≥").replace("<=", "≤"), str(roundi(float(c[2]))), roundi(stat(str(c[0])))])
+	for f: String in opt.get("requires_flags_absent", []):
+		if flags.has(f):
+			parts.append("уже використано за цю гру")
+	if bool(opt.get("requires_union", false)):
+		var names := {"relations": "відносини з іншим берегом ≥ 80", "authority": "авторитет ≥ 40", "army_or_protector": "військо ≥ 1,3 суперника або протектор ≥ 70"}
+		var cond := union_conditions()
+		for k: String in cond:
+			if not cond[k]:
+				parts.append(str(names.get(k, k)))
+	return "Недоступно: потрібно " + "; ".join(parts) if not parts.is_empty() else "Недоступно."
+
+
 func choose_option(index: int) -> void:
 	var ev := current_event()
 	if ev.is_empty() or not option_available(ev, index):
@@ -455,19 +476,19 @@ func action_block_reason(action_id: String, target: String = "") -> String:
 	if a.is_empty():
 		return "Невідоме розпорядження."
 	if power_points < int(a.get("pp", 0)):
-		return "Бракує очок влади."
+		return "Бракує очок влади: треба %d, лишилось %d. Нові очки — наступного року." % [int(a.get("pp", 0)), power_points]
 	if stat("money") < float(a.get("money", 0)):
-		return "Бракує грошей у скарбниці."
+		return "Бракує грошей: треба %d тис. зл., у скарбниці %d." % [int(a.get("money", 0)), floori(stat("money"))]
 	if stat("authority") < float(a.get("authority", 0)):
-		return "Бракує міжнародного авторитету."
+		return "Бракує міжнародного авторитету: треба %d, є %d." % [int(a.get("authority", 0)), roundi(stat("authority"))]
 	if action_id == "drill" and stat("training") >= float(data.rules.get("max_training", 6)):
 		return "Вишкіл уже найвищий."
 	if a.has("per_year") and int(actions_used.get(action_id, 0)) >= int(a["per_year"]):
-		return "Цього року вже зроблено."
+		return "Цього року вже зроблено: лише раз на рік."
 	match str(a.get("target", "")):
 		"power":
 			if not data.powers.has(target):
-				return "Оберіть, до кого."
+				return "Оберіть державу в списку під кнопкою."
 			if target == "other_bank" and not flags.has("split"):
 				return "Інший берег з'явиться лише після розколу."
 			if a.get("special", "") == "declare_war":
@@ -478,16 +499,18 @@ func action_block_reason(action_id: String, target: String = "") -> String:
 		"regiment":
 			if not regiments.has(target) or regiments[target]["owner"] != PLAYER:
 				return "Оберіть свій полк."
+			if a.get("special", "") == "rebuild" and int(regiments[target]["ruin"]) <= 0:
+				return "Цей полк не розорений: відбудовувати нічого."
 		"war_power":
+			if active_wars().is_empty():
+				return "Зараз ні з ким немає війни."
 			if not at_war(target):
 				return "Оберіть державу, з якою йде війна."
 		"rival_regiment":
 			if not flags.has("split") or flags.has("united"):
-				return "Лише після розколу, поки інший берег під суперником."
+				return "Лише після розколу: зараз немає полків під іншим гетьманом."
 			if not regiments.has(target) or regiments[target]["owner"] != RIVAL:
-				return "Оберіть полк суперника."
-			if a.get("special", "") == "rebuild" and int(regiments[target]["ruin"]) <= 0:
-				return "Полк не розорений."
+				return "Оберіть полк суперника (на карті — заштрихований іншим кольором)."
 		"tax_rate":
 			if not (data.rules.get("tax_rates", {}) as Dictionary).has(target):
 				return "Оберіть ставку."

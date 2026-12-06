@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -429,4 +429,23 @@ func test_rival_turn() -> bool:
 	g.power_points = 5
 	g.stats["money"] = 50.0
 	check(g.do_action("lure_colonel", own), "спроба переманити полковника")
+	return true
+
+
+func test_reasons() -> bool:
+	var d := _data()
+	var g := RuinaGame.new(d)
+	g.start("vyhovsky", "chyhyryn", 51)
+	_resolve_events(g)
+	for a: Dictionary in d.actions:
+		check(str(a.get("desc", "")) != "", "у дії %s є опис" % a["id"])
+	g.stats["money"] = 1.0
+	check(g.action_block_reason("embassy", "poland").contains("треба"), "причина каже, скільки бракує")
+	g.stats["money"] = 100.0
+	check(g.action_block_reason("rebuild_regiment", g.capital_id).contains("не розорений"), "цілий полк не відбудовують")
+	g.stats["money"] = 1.0
+	var ev := d.event("pushkar_revolt")
+	var why := g.option_block_reason(ev, 1)
+	check(why.contains("зараз"), "лист пояснює, чому варіант сірий: " + why)
+	check(g.option_block_reason(ev, 0) == "", "доступний варіант без причини")
 	return true
