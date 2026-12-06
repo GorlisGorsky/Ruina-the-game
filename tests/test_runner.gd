@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -188,4 +188,140 @@ func test_windows() -> bool:
 	var money := g.stat("money")
 	g.end_year()
 	check(absf(g.stat("money") - money - forecast) < 0.01, "прогноз скарбниці збігся з підсумком року")
+	return true
+
+
+## Події не повторюються щороку: одноразові — раз, з cooldown — не частіше.
+func test_event_variety() -> bool:
+	var d := _data()
+	for seed_value in [1, 2, 3, 4, 5]:
+		var g := RuinaGame.new(d)
+		g.start("vyhovsky", "chyhyryn", seed_value)
+		var seen: Dictionary = {}
+		var years_of: Dictionary = {}
+		var safety := 0
+		while not g.game_over and safety < 600:
+			safety += 1
+			if g.phase() == "events":
+				var ev := g.current_event()
+				var id: String = ev["id"]
+				if id != "battle" and id != "battle_report":
+					if ev.get("id", "") == "tatar_raid":
+						check(not g.flags.has("crimea_alliance"), "немає набігу, поки Крим союзник")
+					var list: Array = years_of.get(id, [])
+					if not list.has(g.year):
+						list.append(g.year)
+					years_of[id] = list
+				_choose_first_available(g)
+			else:
+				_simple_ai(g)
+				g.end_year()
+		for id: String in years_of:
+			var ev := d.event(id)
+			var years: Array = years_of[id]
+			if bool(ev.get("once", false)):
+				check(years.size() <= 1 or id == "pushkar_revolt", "%s (seed %d) лише раз, а було %s" % [id, seed_value, years])
+			var cd := int(ev.get("cooldown", 0))
+			for i in range(1, years.size()):
+				check(int(years[i]) - int(years[i - 1]) >= maxi(cd, 1), "%s (seed %d) не частіше ніж раз на %d р.: %s" % [id, seed_value, cd, years])
+	return true
+
+
+func test_battles() -> bool:
+	var d := _data()
+	var g := RuinaGame.new(d)
+	g.start("vyhovsky", "chyhyryn", 9)
+	_resolve_events(g)
+	g.event_queue = [d.event("tatar_raid")]
+	g.choose_option(0)
+	check(g.current_event().get("id", "") == "battle", "вибір «бій» відкриває лист обозного з наказами")
+	check((g.current_event()["options"] as Array).size() == 4, "4 накази")
+	var army := g.stat("army")
+	g.choose_option(0)
+	check(g.current_event().get("id", "") == "battle_report", "після наказу приходить звістка з поля бою")
+	check(g.stat("army") < army, "бій забирає людей")
+	check(["win", "draw", "loss"].has(g.last_battle.get("outcome", "")), "у бою є результат")
+	g.choose_option(0)
+	check(g.phase() == "orders", "звістка закриває бій")
+	# Відступ: без бою, малі втрати
+	g.event_queue = [d.event("tatar_raid")]
+	g.choose_option(0)
+	army = g.stat("army")
+	g.choose_option(3)
+	check(g.last_battle.get("outcome", "") == "retreat", "відступ без бою")
+	check(is_equal_approx(g.stat("army"), army - 1.0), "відступ коштує 1 тис.")
+	g.choose_option(0)
+	# Маневр недоступний за низької моралі
+	g.stats["morale"] = 40.0
+	g.event_queue = [d.event("tatar_raid")]
+	g.choose_option(0)
+	check(not g.option_available(g.current_event(), 2), "маневр потребує моралі ≥ 55")
+	# Ворожа Січ послаблює військо
+	var b := {"enemy": 10}
+	g.stats["sich"] = 50.0
+	var normal := g.our_strength(b)
+	g.stats["sich"] = 10.0
+	check(g.our_strength(b) < normal, "ворожа Січ − сила")
+	# Сильне військо майже завжди перемагає
+	var wins := 0
+	for i in 40:
+		var g2 := RuinaGame.new(d)
+		g2.start("bohun", "chyhyryn", 100 + i)
+		g2.stats["army"] = 40.0
+		g2.event_queue = [g2.battle_event({"enemy": 10, "win": {}, "draw": {}, "loss": {}}, "тест")]
+		g2.choose_option(0)
+		if g2.last_battle["outcome"] == "win":
+			wins += 1
+	check(wins >= 38, "40 тис. проти 10 тис. — перемога (%d з 40)" % wins)
+	return true
+
+
+func test_campaign_and_authority() -> bool:
+	var d := _data()
+	var g := RuinaGame.new(d)
+	g.start("vyhovsky", "chyhyryn", 21)
+	_resolve_events(g)
+	g.pending_split = true
+	g.begin_year()
+	g.choose_option(0)
+	_resolve_events(g)
+	check(g.flags.has("split"), "розкол для тесту")
+	var rival_ids: Array = []
+	for id: String in g.regiments:
+		if g.regiments[id]["owner"] == RuinaGame.RIVAL:
+			rival_ids.append(id)
+	g.power_points = 10
+	g.stats["money"] = 100.0
+	g.stats["army"] = 80.0
+	g.stats["morale"] = 80.0
+	check(g.do_action("campaign", rival_ids[0]), "похід на полк суперника")
+	check(g.current_event().get("id", "") == "battle", "похід — це бій")
+	g.choose_option(0)
+	if g.last_battle["outcome"] == "win":
+		check(g.regiments[rival_ids[0]]["owner"] == RuinaGame.PLAYER, "перемога — полк наш")
+	_resolve_events(g)
+	# Авторитет: посольство з авторитетом витрачає 10
+	g.power_points = 5
+	g.stats["authority"] = 15.0
+	check(g.do_action("embassy_honor", "poland"), "посольство з авторитетом")
+	check(g.stat("authority") <= 7.0, "авторитет витрачено")
+	g.stats["authority"] = 5.0
+	check(g.action_block_reason("embassy_honor", "poland") != "", "без авторитету — не можна")
+	# Унія силою: забрати більше половини полків
+	var g3 := RuinaGame.new(d)
+	g3.start("doroshenko", "chyhyryn", 22)
+	_resolve_events(g3)
+	g3.pending_split = true
+	g3.begin_year()
+	g3.choose_option(0)
+	var rivals: Array = []
+	for id: String in g3.regiments:
+		if g3.regiments[id]["owner"] == RuinaGame.RIVAL:
+			rivals.append(id)
+	for i in rivals.size():
+		if g3.flags.has("united"):
+			break
+		g3.apply_effects({"gain_regiment": rivals[i]})
+	check(g3.flags.has("united"), "більше половини полків — суперник падає")
+	check(g3.own_regiment_count() == 16, "після унії силою всі полки наші")
 	return true

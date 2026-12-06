@@ -128,6 +128,8 @@ func show_event(game: RuinaGame, ev: Dictionary) -> void:
 		var details := UiUtil.effects_text(game.data, opt.get("effects", {}))
 		if opt.has("battle"):
 			details += ("; " if details != "" else "") + ("бій: ворог ~%d тис." if details != "" else "Бій: ворог ~%d тис.") % int(opt["battle"].get("enemy", 0))
+		if str(opt.get("hint", "")) != "":
+			details += ("; " if details != "" else "") + str(opt["hint"])
 		var b := _answer(game.fill(str(opt.get("text", ""))), details)
 		b.disabled = not game.option_available(ev, i)
 		b.pressed.connect(func() -> void: option_chosen.emit(i))

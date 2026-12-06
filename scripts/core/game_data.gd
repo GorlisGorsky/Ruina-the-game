@@ -15,6 +15,8 @@ var powers: Dictionary = {}
 var windows: Dictionary = {}
 ## Геометрія карти: межі полків, міста, річки (data/map.json, малює MapView).
 var map: Dictionary = {}
+## Накази й тексти боїв (data/battles.json).
+var battles: Dictionary = {}
 var errors: PackedStringArray = []
 
 
@@ -29,6 +31,7 @@ func load_all() -> bool:
 	powers = actions_file.get("powers", {})
 	windows = _read("windows.json")
 	map = _read("map.json")
+	battles = _read("battles.json")
 	for e in errors:
 		push_error(e)
 	return errors.is_empty()

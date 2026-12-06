@@ -131,6 +131,14 @@
     "training": "Вишкіл",
     "morale": "Мораль війська",
     "mercenaries": "Загони найманців",
-    "war_years": "Років війни"
+    "war_years": "Років війни",
+    "rival_army": "Військо суперника, тис."
+  },
+  "max_training": 6,
+  "sich_battle": {
+    "hostile_below": 30,
+    "hostile_mult": 0.8,
+    "friendly_from": 70,
+    "friendly_mult": 1.1
   }
 }

@@ -82,6 +82,7 @@ func _refresh() -> void:
 	resources_label.text = "Скарбниця [b][color=#e8c56a]%.0f[/color][/b]  Єдність [b][color=#e8c56a]%d[/color][/b]  Люд [b][color=#e8c56a]%d[/color][/b]  Авторитет [b][color=#e8c56a]%d[/color][/b]  Полків [b][color=#e8c56a]%d/%d[/color][/b]" % [
 		game.stat("money"), roundi(game.stat("unity")), roundi(game.stat("population")), roundi(game.stat("authority")),
 		game.own_regiment_count(), game.regiments.size()]
+	resources_label.tooltip_text = "Авторитет — міжнародний авторитет. " + str(data.windows.get("authority_help", ""))
 	ruler_label.text = "%s · столиця %s · хід %d/%d" % [
 		game.character.get("name", ""), data.regiment(game.capital_id).get("city", ""),
 		mini(game.turn, game.max_turns), game.max_turns]
@@ -328,7 +329,8 @@ func _fill_foreign() -> void:
 	else:
 		t.append("Гетьманщина ще єдина. Ворожнеча берегів росте щороку; ради її гальмують.")
 	t.append("")
-	t.append("[b]Авторитет:[/b] %d. Витрачається на протидію подіям і переговори." % roundi(game.stat("authority")))
+	t.append("[b]Міжнародний авторитет:[/b] %d" % roundi(game.stat("authority")))
+	t.append("[i]%s[/i]" % data.windows.get("authority_help", ""))
 	(infos["foreign"] as RichTextLabel).text = "\n".join(t)
 
 
@@ -345,7 +347,7 @@ func _fill_military() -> void:
 	t.append("[b]Військо[/b]")
 	t.append(_line("army"))
 	t.append(_line("morale"))
-	t.append(_line("training"))
+	t.append(_line("training", "%d з %d" % [roundi(game.stat("training")), int(data.rules.get("max_training", 6))]))
 	t.append(_line("mercenaries"))
 	if game.flags.has("war_moscow"):
 		t.append("[color=#a01010][b]Війна з Москвою[/b][/color], років: %d" % roundi(game.stat("war_years")))
@@ -446,6 +448,8 @@ func _add_action_row(box: VBoxContainer, a: Dictionary) -> void:
 	var cost := "%d ОВ" % int(a.get("pp", 0))
 	if float(a.get("money", 0)) > 0:
 		cost += ", %d тис. зл." % int(a["money"])
+	if float(a.get("authority", 0)) > 0:
+		cost += ", авторитет %d" % int(a["authority"])
 	var details := str(a.get("note", ""))
 	var effects: Dictionary = a.get("effects", {})
 	if game.flags.has("split") and a.has("effects_after_split"):
@@ -521,6 +525,10 @@ func _target_ids(kind: String) -> Array:
 		"tax_rate":
 			for key: String in data.rules.get("tax_rates", {}):
 				ids.append(key)
+		"rival_regiment":
+			for r: Dictionary in data.regiments:
+				if game.regiments[r["id"]]["owner"] == RuinaGame.RIVAL:
+					ids.append(r["id"])
 	return ids
 
 
@@ -528,6 +536,9 @@ func _target_name(kind: String, id: String) -> String:
 	match kind:
 		"power":
 			return str(data.powers.get(id, id))
+		"rival_regiment":
+			var reg := data.regiment(id)
+			return "%s (%s)%s" % [reg.get("name", id), reg.get("city", ""), ", фортеця" if reg.get("fortress", false) else ""]
 		"regiment":
 			var r: Dictionary = game.regiments[id]
 			return "%s (%s): розор. %d, лоял. %d" % [data.regiment(id).get("name", id), data.regiment(id).get("city", ""), int(r["ruin"]), int(r["loyalty"])]

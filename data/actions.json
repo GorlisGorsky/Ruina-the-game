@@ -1,5 +1,5 @@
 {
-  "_note": "Розпорядження гетьмана, прототип v0.2 (ціни в грошах знижено вдвічі). pp — очки влади, money — тис. злотих. Від'ємна напруга від розпоряджень сумарно не більше −8 за рік. window — вкладка, де показано розпорядження: internal, foreign, military, economy.",
+  "_note": "Розпорядження гетьмана, прототип v0.2 (ціни в грошах знижено вдвічі). pp — очки влади, money — тис. злотих. Від'ємна напруга від розпоряджень сумарно не більше −8 за рік. window — вкладка, де показано розпорядження: internal, foreign, military, economy. authority — скільки міжнародного авторитету витрачає дія.",
   "powers": {
     "moscow": "Московське царство",
     "poland": "Річ Посполита",
@@ -98,6 +98,18 @@
       "window": "foreign"
     },
     {
+      "id": "embassy_honor",
+      "name": "Посольство з авторитетом",
+      "pp": 1,
+      "money": 4,
+      "authority": 10,
+      "target": "power",
+      "special": "embassy_honor",
+      "effects": {},
+      "note": "Витрачає 10 авторитету: +2 до кидка, успіх дає відносини +15.",
+      "window": "foreign"
+    },
+    {
       "id": "court_gift",
       "name": "Подарунок двору",
       "pp": 1,
@@ -117,6 +129,30 @@
         "sich": 12
       },
       "window": "internal"
+    },
+    {
+      "id": "recruit",
+      "name": "Набір козаків з полків",
+      "pp": 1,
+      "money": 0,
+      "effects": {
+        "army": 2,
+        "cossacks": 2,
+        "commoners": -2
+      },
+      "note": "Без грошей, але чернь невдоволена.",
+      "window": "military"
+    },
+    {
+      "id": "drill",
+      "name": "Вишкіл війська",
+      "pp": 1,
+      "money": 3,
+      "effects": {
+        "training": 1
+      },
+      "note": "Вишкіл до 6: кожен рівень +10 % сили в бою.",
+      "window": "military"
     },
     {
       "id": "hire_mercenaries",
@@ -178,6 +214,17 @@
         "commoners": 8
       },
       "window": "internal"
+    },
+    {
+      "id": "campaign",
+      "name": "Похід на полк за Дніпром",
+      "pp": 2,
+      "money": 8,
+      "target": "rival_regiment",
+      "special": "campaign",
+      "effects": {},
+      "note": "Бій з військом суперника (фортеця ×1,2). Перемога: полк наш, здобич +8. Захопіть більше половини полків — суперник впаде.",
+      "window": "military"
     }
   ]
 }
