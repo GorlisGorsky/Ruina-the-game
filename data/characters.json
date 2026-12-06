@@ -7,7 +7,11 @@
       "title": "Гетьман",
       "years": "1657–1659",
       "power_points": 4,
-      "bonuses": { "sich": -15, "moscow": -5, "poland": 10 },
+      "bonuses": {
+        "sich": -15,
+        "moscow": -5,
+        "poland": 10
+      },
       "per_year": {},
       "tension_per_year": 2,
       "special": "Досвідчений канцелярист: +1 очко влади щороку.",
@@ -18,9 +22,12 @@
       "id": "yurii_khmelnytsky",
       "name": "Юрій Хмельницький",
       "title": "Гетьман",
-      "years": "1659–1663, 1677–1681",
+      "years": "1657, 1659–1663, 1677–1681 (з волі Порти), 1685",
       "power_points": 2,
-      "bonuses": { "unity": 15, "commoners": 5 },
+      "bonuses": {
+        "unity": 15,
+        "commoners": 5
+      },
       "per_year": {},
       "tension_per_year": 0,
       "special": "Старшина легко ним керує: щороку може статися подія «Тиск старшини».",
@@ -29,15 +36,19 @@
     },
     {
       "id": "somko",
-      "name": "Яків Сомко",
+      "name": "Яким Сомко",
       "title": "Наказний гетьман",
       "years": "1660–1663",
       "power_points": 3,
-      "bonuses": { "starshyna": -10, "commoners": 10, "poland": -5 },
+      "bonuses": {
+        "starshyna": 10,
+        "commoners": -10,
+        "poland": -5
+      },
       "per_year": {},
       "tension_per_year": 0,
       "morale": 5,
-      "special": "Опора на міщан і посполитих.",
+      "special": "Опора на старшину й міщан (міщани поки не окремий стан у грі). Чернь і Січ стояли за Брюховецького.",
       "personal_events": "Ніжинська чорна рада 1663.",
       "bio": "Переяславський полковник, шурин Богдана Хмельницького, наказний гетьман Лівобережжя. Програв Ніжинську чорну раду 1663 року Іванові Брюховецькому і був страчений."
     },
@@ -47,7 +58,12 @@
       "title": "Гетьман",
       "years": "1663–1665",
       "power_points": 3,
-      "bonuses": { "unity": -5, "gentry": 5, "commoners": -15, "poland": 15 },
+      "bonuses": {
+        "unity": -5,
+        "gentry": 5,
+        "commoners": -15,
+        "poland": 15
+      },
       "per_year": {},
       "tension_per_year": 0,
       "special": "Прихильник союзу з Річчю Посполитою.",
@@ -60,8 +76,14 @@
       "title": "Гетьман",
       "years": "1663–1668",
       "power_points": 3,
-      "bonuses": { "starshyna": -10, "sich": 10, "moscow": 15 },
-      "per_year": { "commoners": -2 },
+      "bonuses": {
+        "starshyna": -10,
+        "sich": 10,
+        "moscow": 15
+      },
+      "per_year": {
+        "commoners": -2
+      },
       "tension_per_year": 0,
       "special": "Воєводи й податки: чернь −2 щороку.",
       "personal_events": "Московські статті 1665, повстання проти воєвод 1668.",
@@ -71,9 +93,13 @@
       "id": "doroshenko",
       "name": "Петро Дорошенко",
       "title": "Гетьман",
-      "years": "1665–1676",
+      "years": "1665 (наказний), 1666–1676; 1668 — гетьман обох берегів",
       "power_points": 3,
-      "bonuses": { "commoners": -10, "moscow": -5, "ottomans": 10 },
+      "bonuses": {
+        "commoners": -10,
+        "moscow": -5,
+        "ottomans": 10
+      },
       "per_year": {},
       "tension_per_year": 0,
       "morale": 5,
@@ -85,9 +111,13 @@
       "id": "mnohohrishny",
       "name": "Дем'ян Многогрішний",
       "title": "Гетьман",
-      "years": "1669–1672",
+      "years": "1668 (наказний), 1669–1672",
       "power_points": 3,
-      "bonuses": { "unity": 5, "starshyna": -10, "commoners": 5 },
+      "bonuses": {
+        "unity": 5,
+        "starshyna": -10,
+        "commoners": 5
+      },
       "per_year": {},
       "tension_per_year": 0,
       "special": "Старшина плете змови: щороку може статися «Змова старшини».",
@@ -100,8 +130,14 @@
       "title": "Гетьман",
       "years": "1672–1687",
       "power_points": 3,
-      "bonuses": { "commoners": -5, "sich": -10, "moscow": 10 },
-      "per_year": { "money": 5 },
+      "bonuses": {
+        "commoners": -5,
+        "sich": -10,
+        "moscow": 10
+      },
+      "per_year": {
+        "money": 5
+      },
       "tension_per_year": 0,
       "special": "Господарник: +5 тис. злотих щороку.",
       "personal_events": "Чигиринські походи, «Вічний мир» 1686, Кримський похід 1687.",
@@ -110,16 +146,21 @@
     {
       "id": "bohun",
       "name": "Іван Богун",
-      "title": "Полковник",
-      "years": "не був гетьманом",
+      "title": "Наказний гетьман",
+      "years": "наказний гетьман 1651 (після Берестечка)",
       "power_points": 3,
-      "bonuses": { "commoners": 10, "moscow": -10 },
-      "per_year": { "money": -3 },
+      "bonuses": {
+        "commoners": 10,
+        "moscow": -10
+      },
+      "per_year": {
+        "money": -3
+      },
       "tension_per_year": 0,
       "morale": 15,
       "special": "Славний воєначальник: мораль війська +15.",
       "personal_events": "Оборона Монастирища, конфлікт із Тетерею.",
-      "bio": "Вінницький полковник, один із найславетніших воєначальників Хмельниччини, переможець під Монастирищем. Не прийняв Переяславської присяги. Загинув 1664 року, розстріляний поляками."
+      "bio": "Вінницький полковник, один із найславетніших воєначальників Хмельниччини. 1651 року після Берестецької битви як наказний гетьман вивів військо з оточення. Переможець під Монастирищем. Не прийняв Переяславської присяги. Загинув 1664 року, розстріляний поляками."
     },
     {
       "id": "sirko",
@@ -127,7 +168,10 @@
       "title": "Кошовий отаман",
       "years": "не був гетьманом",
       "power_points": 2,
-      "bonuses": { "starshyna": -10, "sich": 20 },
+      "bonuses": {
+        "starshyna": -10,
+        "sich": 20
+      },
       "per_year": {},
       "tension_per_year": 0,
       "crimea_battle_bonus": 0.2,
