@@ -41,6 +41,8 @@ func test_data_loads() -> bool:
 	for r: Dictionary in d.regiments:
 		banks[r["bank"]] += 1
 	check(banks["right"] == 9 and banks["left"] == 7, "9 полків правого берега, 7 лівого")
+	for r: Dictionary in d.regiments:
+		check(str(r.get("city", "")) != "" and str(r.get("city_loc", "")) != "", "%s має полкове місто" % r["id"])
 	return true
 
 
@@ -54,6 +56,7 @@ func test_start_values() -> bool:
 	check(is_equal_approx(g.stat("unity"), 65.0), "єдність 60 + 5 за Чигирин")
 	check(g.phase() == "events", "перший рік починається з подій")
 	check(g.current_event().get("id", "") == "election_1657", "перша подія — обрання гетьмана")
+	check(g.fill("рада в {capital_loc}") == "рада в Чигирині", "подія називає столицю містом")
 	var g2 := RuinaGame.new(_data())
 	g2.start("samoilovych", "nizhyn", 1)
 	check(is_equal_approx(float(g2.per_year_bonus.get("money", 0)), 8.0), "Самойлович +5 і Ніжин +3 грошей щороку")

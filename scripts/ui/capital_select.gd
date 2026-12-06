@@ -15,8 +15,9 @@ func _ready() -> void:
 	var c := data.character(Session.character_id)
 	title_label.text = "%s: оберіть столицю" % c.get("name", "Гетьмане")
 	for r: Dictionary in data.regiments:
-		var bank := "Правобережжя" if r["bank"] == "right" else "Лівобережжя"
-		var b := UiUtil.make_button("%s\n%s" % [r["name"], bank], 68)
+		var bank := "правий берег" if r["bank"] == "right" else "лівий берег"
+		var b := UiUtil.make_button("%s\n%s полк" % [r["city"], r["name"]], 68)
+		b.tooltip_text = bank
 		b.pressed.connect(_on_regiment_pressed.bind(str(r["id"]), b))
 		grid.add_child(b)
 		_buttons.append(b)
@@ -32,11 +33,12 @@ func _on_regiment_pressed(id: String, button: Button) -> void:
 	var data := Session.data
 	var r := data.regiment(id)
 	var lines: PackedStringArray = []
-	lines.append("[font_size=28][b]%s полк[/b][/font_size]" % r["name"])
-	lines.append("[i]%s[/i]" % ("Правий берег" if r["bank"] == "right" else "Лівий берег"))
+	lines.append("[font_size=28][b]%s[/b][/font_size]" % r["city"])
+	lines.append("[i]Полкове місто %s полку, %s[/i]" % [_genitive(str(r["name"])), "Правобережжя" if r["bank"] == "right" else "Лівобережжя"])
 	if str(r.get("feature", "")) != "":
 		lines.append(str(r["feature"]))
 	lines.append("")
+	lines.append("[b]Полк[/b]")
 	lines.append("[b]Населення:[/b] %d тис. душ" % int(r["population"]))
 	lines.append("[b]Податок:[/b] %d тис. злотих на рік" % int(r["tax"]))
 	lines.append("[b]Козаків у реєстрі 1649:[/b] %d" % int(r["registered_cossacks"]))
@@ -55,3 +57,8 @@ func _on_regiment_pressed(id: String, button: Button) -> void:
 				parts.append("%s %s" % [data.stat_name(key), UiUtil.signed(float(bonus[key]))])
 		lines.append("[b]Бонус столиці:[/b] " + ", ".join(parts))
 	info.text = "\n".join(lines)
+
+
+## «Чигиринський» → «Чигиринського».
+func _genitive(adjective: String) -> String:
+	return adjective.trim_suffix("ий") + "ого" if adjective.ends_with("ий") else adjective

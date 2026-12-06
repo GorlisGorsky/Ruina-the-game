@@ -68,8 +68,9 @@ func _refresh() -> void:
 	resources_label.text = "Скарбниця %.0f  ·  Єдність %d  ·  Населення %d тис.  ·  Авторитет %d  ·  Полків %d з %d" % [
 		game.stat("money"), roundi(game.stat("unity")), roundi(game.stat("population")), roundi(game.stat("authority")),
 		game.own_regiment_count(), game.regiments.size()]
-	ruler_label.text = "Ясновельможний гетьман %s · хід %d з %d" % [
-		game.character.get("name", ""), mini(game.turn, game.max_turns), game.max_turns]
+	ruler_label.text = "Гетьман %s · столиця %s · хід %d з %d" % [
+		game.character.get("name", ""), data.regiment(game.capital_id).get("city", ""),
+		mini(game.turn, game.max_turns), game.max_turns]
 	power_label.text = "Очки влади: %d" % game.power_points
 
 	var phase := game.phase()
@@ -110,8 +111,8 @@ func _fill_year_tab(phase: String) -> void:
 
 
 func _show_event(ev: Dictionary) -> void:
-	_add_header(year_box, str(ev.get("title", "")))
-	_add_text(year_box, str(ev.get("text", "")))
+	_add_header(year_box, game.fill(str(ev.get("title", ""))))
+	_add_text(year_box, game.fill(str(ev.get("text", ""))))
 	if str(ev.get("history", "")) != "":
 		_add_text(year_box, "[i][color=#6b5233]Як було насправді: %s[/color][/i]" % ev["history"], 16)
 	var options: Array = ev.get("options", [])
@@ -124,7 +125,7 @@ func _show_event(ev: Dictionary) -> void:
 
 
 func _option_text(opt: Dictionary) -> String:
-	var text := str(opt.get("text", ""))
+	var text := game.fill(str(opt.get("text", "")))
 	var effects: Dictionary = opt.get("effects", {})
 	var effects_line := UiUtil.effects_text(data, effects)
 	if effects_line != "":
@@ -267,7 +268,7 @@ func _fill_military() -> void:
 		var value := str(loyalty)
 		if loyalty < 40:
 			value = "[color=#a01010][b]%d[/b][/color]" % loyalty
-		t.append("%s — %s%s" % [r["name"], value, ", фортеця" if r["fortress"] else ""])
+		t.append("%s — %s%s" % [_regiment_label(r), value, ", фортеця" if r["fortress"] else ""])
 	(infos["military"] as RichTextLabel).text = "\n".join(t)
 
 
@@ -299,8 +300,16 @@ func _fill_economy() -> void:
 			continue
 		var ruin := int(state["ruin"])
 		var ruin_text := "розорення %d" % ruin if ruin > 0 else "цілий"
-		t.append("%s — %d, %s" % [r["name"], maxi(0, int(r["tax"]) - ruin), ruin_text])
+		t.append("%s — %d, %s" % [_regiment_label(r), maxi(0, int(r["tax"]) - ruin), ruin_text])
 	(infos["economy"] as RichTextLabel).text = "\n".join(t)
+
+
+## «Чигиринський полк (Чигирин, столиця)».
+func _regiment_label(r: Dictionary) -> String:
+	var city := str(r.get("city", ""))
+	if r["id"] == game.capital_id:
+		city += ", столиця"
+	return "%s (%s)" % [r["name"], city]
 
 
 func _line(key: String, value: String = "") -> String:
@@ -426,7 +435,7 @@ func _target_name(kind: String, id: String) -> String:
 			return str(data.powers.get(id, id))
 		"regiment":
 			var r: Dictionary = game.regiments[id]
-			return "%s (розор. %d, лоял. %d)" % [data.regiment(id).get("name", id), int(r["ruin"]), int(r["loyalty"])]
+			return "%s (%s): розор. %d, лоял. %d" % [data.regiment(id).get("name", id), data.regiment(id).get("city", ""), int(r["ruin"]), int(r["loyalty"])]
 		"tax_rate":
 			return str((data.rules.get("tax_rates", {}) as Dictionary).get(id, {}).get("name", id))
 	return id

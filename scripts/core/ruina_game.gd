@@ -80,7 +80,7 @@ func start(character_id: String, capital: String, seed_value: int = -1) -> void:
 			per_year_bonus[base] = float(per_year_bonus.get(base, 0)) + float(capital_bonus[key])
 		else:
 			apply_effects({key: capital_bonus[key]})
-	log_line("[b]%d.[/b] %s бере булаву. Столиця — %s полк." % [year, character.get("name", "?"), capital_data.get("name", "?")])
+	log_line("[b]%d.[/b] %s бере булаву. Столиця — %s (%s полк)." % [year, character.get("name", "?"), capital_data.get("city", "?"), capital_data.get("name", "?")])
 	begin_year()
 
 
@@ -223,7 +223,7 @@ func choose_option(index: int) -> void:
 	var opt: Dictionary = (ev["options"] as Array)[index]
 	event_queue.pop_front()
 	fired_once[ev["id"]] = true
-	log_line("[b]%s.[/b] Рішення: %s." % [ev.get("title", ""), opt.get("text", "")])
+	log_line("[b]%s.[/b] Рішення: %s." % [fill(str(ev.get("title", ""))), fill(str(opt.get("text", "")))])
 	apply_effects(opt.get("effects", {}))
 	for f: String in opt.get("set_flags", []):
 		flags[f] = true
@@ -339,13 +339,13 @@ func do_action(action_id: String, target: String = "") -> bool:
 			add_stat(target, 6)
 		"appoint_colonel":
 			regiments[target]["loyalty"] = 75
-			label += ": " + str(data.regiment(target).get("name", ""))
+			label += ": " + str(data.regiment(target).get("name", "")) + " полк"
 		"punish":
 			regiments[target]["loyalty"] = mini(100, int(regiments[target]["loyalty"]) + 20)
-			label += ": " + str(data.regiment(target).get("name", ""))
+			label += ": " + str(data.regiment(target).get("name", "")) + " полк"
 		"rebuild":
 			regiments[target]["ruin"] = int(regiments[target]["ruin"]) - 1
-			label += ": " + str(data.regiment(target).get("name", ""))
+			label += ": " + str(data.regiment(target).get("name", "")) + " полк"
 	if a.get("target", "") == "tax_rate":
 		tax_rate = target
 		var rate: Dictionary = (data.rules.get("tax_rates", {}) as Dictionary).get(target, {})
@@ -505,6 +505,16 @@ func _lose(title: String, text: String) -> void:
 
 
 # ---------------------------------------------------------------- допоміжне
+
+## Підставляє в текст події назву столиці: {capital}, {capital_loc}, {capital_regiment}.
+func fill(text: String) -> String:
+	var c := data.regiment(capital_id)
+	return text.format({
+		"capital": str(c.get("city", "")),
+		"capital_loc": str(c.get("city_loc", "")),
+		"capital_regiment": str(c.get("name", "")),
+	})
+
 
 func stat(key: String) -> float:
 	return float(stats.get(key, 0.0))
