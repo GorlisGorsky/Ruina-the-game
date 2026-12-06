@@ -1,34 +1,28 @@
 extends Control
-## Екран 2: вибір столиці серед 16 полків.
+## Екран 2: вибір столиці на карті 16 полків. Столиця — полкове місто обраного полку.
 
 @onready var title_label: Label = %Title
-@onready var grid: GridContainer = %RegimentGrid
+@onready var map_view: MapView = %MapView
 @onready var info: RichTextLabel = %Info
 @onready var start_button: Button = %StartButton
 @onready var back_button: Button = %BackButton
-
-var _buttons: Array = []
-
 
 func _ready() -> void:
 	var data := Session.data
 	var c := data.character(Session.character_id)
 	title_label.text = "%s: оберіть столицю" % c.get("name", "Гетьмане")
-	for r: Dictionary in data.regiments:
-		var bank := "правий берег" if r["bank"] == "right" else "лівий берег"
-		var b := UiUtil.make_button("%s\n%s полк" % [r["city"], r["name"]], 68)
-		b.tooltip_text = bank
-		b.pressed.connect(_on_regiment_pressed.bind(str(r["id"]), b))
-		grid.add_child(b)
-		_buttons.append(b)
+	map_view.setup(data)
+	map_view.regiment_pressed.connect(_on_regiment_pressed)
 	back_button.pressed.connect(func() -> void: Session.go_to(Session.CHARACTER_SELECT))
 	start_button.pressed.connect(Session.new_game)
-	(_buttons[0] as Button).grab_focus()
+	if Session.capital_id != "":
+		_on_regiment_pressed(Session.capital_id)
 
 
-func _on_regiment_pressed(id: String, button: Button) -> void:
+func _on_regiment_pressed(id: String) -> void:
 	Session.capital_id = id
-	UiUtil.mark_selected(_buttons, button)
+	map_view.selected = id
+	map_view.capital = id
 	start_button.disabled = false
 	var data := Session.data
 	var r := data.regiment(id)
