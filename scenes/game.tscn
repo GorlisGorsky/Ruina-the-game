@@ -1,0 +1,325 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/game_screen.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://ui/art/parchment.jpg" id="2_paper"]
+[ext_resource type="Script" path="res://scripts/ui/map_view.gd" id="3_map"]
+
+[node name="Game" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_script")
+
+[node name="Background" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("2_paper")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="VBox" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 6
+
+[node name="TopBar" type="PanelContainer" parent="VBox"]
+layout_mode = 2
+theme_type_variation = &"TopBar"
+
+[node name="TopRow" type="HBoxContainer" parent="VBox/TopBar"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="YearLabel" type="Label" parent="VBox/TopBar/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"TopYearLabel"
+text = "Року 1657"
+
+[node name="RulerLabel" type="Label" parent="VBox/TopBar/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"TopLabel"
+theme_override_font_sizes/font_size = 16
+text = "Гетьман"
+clip_text = true
+
+[node name="Resources" type="RichTextLabel" parent="VBox/TopBar/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+bbcode_enabled = true
+fit_content = true
+scroll_active = false
+autowrap_mode = 0
+theme_override_colors/default_color = Color(0.945, 0.886, 0.75, 1)
+theme_override_font_sizes/normal_font_size = 16
+theme_override_font_sizes/bold_font_size = 16
+
+[node name="PowerLabel" type="Label" parent="VBox/TopBar/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"TopPowerLabel"
+text = "Влада 4"
+
+[node name="NewGameButton" type="Button" parent="VBox/TopBar/TopRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(104, 44)
+layout_mode = 2
+theme_type_variation = &"TopBarButton"
+text = "Нова гра"
+
+[node name="Margin" type="MarginContainer" parent="VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
+
+[node name="Inner" type="VBoxContainer" parent="VBox/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Tabs" type="TabContainer" parent="VBox/Margin/Inner"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+current_tab = 0
+
+[node name="Map" type="HBoxContainer" parent="VBox/Margin/Inner/Tabs"]
+layout_mode = 2
+theme_override_constants/separation = 8
+metadata/_tab_index = 0
+
+[node name="MapFrame" type="PanelContainer" parent="VBox/Margin/Inner/Tabs/Map"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.75
+theme_type_variation = &"MapFrame"
+
+[node name="MapView" type="Control" parent="VBox/Margin/Inner/Tabs/Map/MapFrame"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("3_map")
+
+[node name="Side" type="VBoxContainer" parent="VBox/Margin/Inner/Tabs/Map"]
+custom_minimum_size = Vector2(380, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="RegimentPanel" type="PanelContainer" parent="VBox/Margin/Inner/Tabs/Map/Side"]
+layout_mode = 2
+
+[node name="RegimentInfo" type="RichTextLabel" parent="VBox/Margin/Inner/Tabs/Map/Side/RegimentPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+bbcode_enabled = true
+fit_content = true
+scroll_active = false
+theme_override_font_sizes/normal_font_size = 16
+theme_override_font_sizes/bold_font_size = 16
+theme_override_font_sizes/italics_font_size = 15
+
+[node name="ChancelleryPanel" type="PanelContainer" parent="VBox/Margin/Inner/Tabs/Map/Side"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Scroll" type="ScrollContainer" parent="VBox/Margin/Inner/Tabs/Map/Side/ChancelleryPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="YearBox" type="VBoxContainer" parent="VBox/Margin/Inner/Tabs/Map/Side/ChancelleryPanel/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="Internal" type="HBoxContainer" parent="VBox/Margin/Inner/Tabs"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+metadata/_tab_index = 1
+
+[node name="InfoPanel" type="PanelContainer" parent="VBox/Margin/Inner/Tabs/Internal"]
+custom_minimum_size = Vector2(340, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="InternalInfo" type="RichTextLabel" parent="VBox/Margin/Inner/Tabs/Internal/InfoPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+bbcode_enabled = true
+theme_override_font_sizes/normal_font_size = 18
+theme_override_font_sizes/bold_font_size = 18
+theme_override_font_sizes/italics_font_size = 16
+
+[node name="ActionsPanel" type="PanelContainer" parent="VBox/Margin/Inner/Tabs/Internal"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.3
+
+[node name="Scroll" type="ScrollContainer" parent="VBox/Margin/Inner/Tabs/Internal/ActionsPanel"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="InternalActions" type="VBoxContainer" parent="VBox/Margin/Inner/Tabs/Internal/ActionsPanel/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="Foreign" type="HBoxContainer" parent="VBox/Margin/Inner/Tabs"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+metadata/_tab_index = 2
+
+[node name="InfoPanel" type="PanelContainer" parent="VBox/Margin/Inner/Tabs/Foreign"]
+custom_minimum_size = Vector2(340, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ForeignInfo" type="RichTextLabel" parent="VBox/Margin/Inner/Tabs/Foreign/InfoPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+bbcode_enabled = true
+theme_override_font_sizes/normal_font_size = 18
+theme_override_font_sizes/bold_font_size = 18
+theme_override_font_sizes/italics_font_size = 16
+
+[node name="ActionsPanel" type="PanelContainer" parent="VBox/Margin/Inner/Tabs/Foreign"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.3
+
+[node name="Scroll" type="ScrollContainer" parent="VBox/Margin/Inner/Tabs/Foreign/ActionsPanel"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="ForeignActions" type="VBoxContainer" parent="VBox/Margin/Inner/Tabs/Foreign/ActionsPanel/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="Military" type="HBoxContainer" parent="VBox/Margin/Inner/Tabs"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+metadata/_tab_index = 3
+
+[node name="InfoPanel" type="PanelContainer" parent="VBox/Margin/Inner/Tabs/Military"]
+custom_minimum_size = Vector2(340, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="MilitaryInfo" type="RichTextLabel" parent="VBox/Margin/Inner/Tabs/Military/InfoPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+bbcode_enabled = true
+theme_override_font_sizes/normal_font_size = 18
+theme_override_font_sizes/bold_font_size = 18
+theme_override_font_sizes/italics_font_size = 16
+
+[node name="ActionsPanel" type="PanelContainer" parent="VBox/Margin/Inner/Tabs/Military"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.3
+
+[node name="Scroll" type="ScrollContainer" parent="VBox/Margin/Inner/Tabs/Military/ActionsPanel"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="MilitaryActions" type="VBoxContainer" parent="VBox/Margin/Inner/Tabs/Military/ActionsPanel/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="Economy" type="HBoxContainer" parent="VBox/Margin/Inner/Tabs"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+metadata/_tab_index = 4
+
+[node name="InfoPanel" type="PanelContainer" parent="VBox/Margin/Inner/Tabs/Economy"]
+custom_minimum_size = Vector2(340, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="EconomyInfo" type="RichTextLabel" parent="VBox/Margin/Inner/Tabs/Economy/InfoPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+bbcode_enabled = true
+theme_override_font_sizes/normal_font_size = 18
+theme_override_font_sizes/bold_font_size = 18
+theme_override_font_sizes/italics_font_size = 16
+
+[node name="ActionsPanel" type="PanelContainer" parent="VBox/Margin/Inner/Tabs/Economy"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.3
+
+[node name="Scroll" type="ScrollContainer" parent="VBox/Margin/Inner/Tabs/Economy/ActionsPanel"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="EconomyActions" type="VBoxContainer" parent="VBox/Margin/Inner/Tabs/Economy/ActionsPanel/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="ChroniclePanel" type="PanelContainer" parent="VBox/Margin/Inner/Tabs"]
+visible = false
+layout_mode = 2
+metadata/_tab_index = 5
+
+[node name="Chronicle" type="RichTextLabel" parent="VBox/Margin/Inner/Tabs/ChroniclePanel"]
+unique_name_in_owner = true
+layout_mode = 2
+bbcode_enabled = true
+scroll_following = true
+theme_override_font_sizes/normal_font_size = 18
+theme_override_font_sizes/bold_font_size = 18
+
+[node name="Footer" type="HBoxContainer" parent="VBox/Margin/Inner"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="HintLabel" type="Label" parent="VBox/Margin/Inner/Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
+
+[node name="EndYearButton" type="Button" parent="VBox/Margin/Inner/Footer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(240, 52)
+layout_mode = 2
+text = "Завершити рік"
+
+[node name="LetterLayer" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2

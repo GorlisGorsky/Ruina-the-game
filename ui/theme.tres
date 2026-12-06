@@ -1,0 +1,295 @@
+[gd_resource type="Theme" load_steps=25 format=3]
+
+[ext_resource type="FontFile" path="res://fonts/OldStandard-Regular.ttf" id="f_regular"]
+[ext_resource type="FontFile" path="res://fonts/OldStandard-Bold.ttf" id="f_bold"]
+[ext_resource type="FontFile" path="res://fonts/OldStandard-Italic.ttf" id="f_italic"]
+[ext_resource type="FontFile" path="res://fonts/RuslanDisplay-Regular.ttf" id="f_title"]
+
+[sub_resource type="StyleBoxFlat" id="panel"]
+content_margin_left = 16.0
+content_margin_top = 12.0
+content_margin_right = 16.0
+content_margin_bottom = 12.0
+bg_color = Color(0.957, 0.91, 0.8, 0.96)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.23, 0.14, 0.06, 1)
+shadow_color = Color(0.23, 0.14, 0.06, 0.18)
+shadow_size = 3
+shadow_offset = Vector2(2, 2)
+
+[sub_resource type="StyleBoxFlat" id="top_bar"]
+content_margin_left = 18.0
+content_margin_top = 4.0
+content_margin_right = 12.0
+content_margin_bottom = 4.0
+bg_color = Color(0.2, 0.12, 0.05, 1)
+border_width_bottom = 3
+border_color = Color(0.79, 0.63, 0.25, 1)
+
+[sub_resource type="StyleBoxFlat" id="button_normal"]
+content_margin_left = 14.0
+content_margin_top = 8.0
+content_margin_right = 14.0
+content_margin_bottom = 8.0
+bg_color = Color(0.545, 0.1, 0.063, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.23, 0.14, 0.06, 1)
+expand_margin_left = 1.0
+expand_margin_top = 1.0
+expand_margin_right = 1.0
+expand_margin_bottom = 1.0
+
+[sub_resource type="StyleBoxFlat" id="button_hover"]
+content_margin_left = 14.0
+content_margin_top = 8.0
+content_margin_right = 14.0
+content_margin_bottom = 8.0
+bg_color = Color(0.64, 0.15, 0.1, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.79, 0.63, 0.25, 1)
+
+[sub_resource type="StyleBoxFlat" id="button_pressed"]
+content_margin_left = 14.0
+content_margin_top = 8.0
+content_margin_right = 14.0
+content_margin_bottom = 8.0
+bg_color = Color(0.36, 0.06, 0.03, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.79, 0.63, 0.25, 1)
+
+[sub_resource type="StyleBoxFlat" id="button_disabled"]
+content_margin_left = 14.0
+content_margin_top = 8.0
+content_margin_right = 14.0
+content_margin_bottom = 8.0
+bg_color = Color(0.71, 0.64, 0.53, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.48, 0.4, 0.3, 1)
+
+[sub_resource type="StyleBoxFlat" id="button_selected"]
+content_margin_left = 14.0
+content_margin_top = 8.0
+content_margin_right = 14.0
+content_margin_bottom = 8.0
+bg_color = Color(0.93, 0.84, 0.62, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.545, 0.1, 0.063, 1)
+
+[sub_resource type="StyleBoxFlat" id="answer_normal"]
+content_margin_left = 14.0
+content_margin_top = 6.0
+content_margin_right = 14.0
+content_margin_bottom = 6.0
+bg_color = Color(1, 0.97, 0.9, 0.55)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.23, 0.14, 0.06, 1)
+
+[sub_resource type="StyleBoxFlat" id="answer_hover"]
+content_margin_left = 14.0
+content_margin_top = 6.0
+content_margin_right = 14.0
+content_margin_bottom = 6.0
+bg_color = Color(0.545, 0.1, 0.063, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.23, 0.14, 0.06, 1)
+
+[sub_resource type="StyleBoxFlat" id="answer_disabled"]
+content_margin_left = 14.0
+content_margin_top = 6.0
+content_margin_right = 14.0
+content_margin_bottom = 6.0
+bg_color = Color(0.8, 0.74, 0.62, 0.4)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.55, 0.47, 0.36, 1)
+
+[sub_resource type="StyleBoxFlat" id="top_button"]
+content_margin_left = 12.0
+content_margin_top = 4.0
+content_margin_right = 12.0
+content_margin_bottom = 4.0
+bg_color = Color(0.2, 0.12, 0.05, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.79, 0.63, 0.25, 1)
+
+[sub_resource type="StyleBoxEmpty" id="empty"]
+
+[sub_resource type="StyleBoxFlat" id="tab_selected"]
+content_margin_left = 16.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 8.0
+bg_color = Color(0.545, 0.1, 0.063, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_color = Color(0.23, 0.14, 0.06, 1)
+
+[sub_resource type="StyleBoxFlat" id="tab_unselected"]
+content_margin_left = 16.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 8.0
+bg_color = Color(0.92, 0.85, 0.7, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_color = Color(0.23, 0.14, 0.06, 1)
+
+[sub_resource type="StyleBoxFlat" id="tab_panel"]
+content_margin_left = 6.0
+content_margin_top = 6.0
+content_margin_right = 6.0
+content_margin_bottom = 6.0
+bg_color = Color(0.85, 0.77, 0.6, 0.5)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.23, 0.14, 0.06, 1)
+
+[sub_resource type="StyleBoxFlat" id="map_frame"]
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+bg_color = Color(0.945, 0.894, 0.776, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.23, 0.14, 0.06, 1)
+
+[sub_resource type="StyleBoxFlat" id="popup"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(0.957, 0.91, 0.8, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.23, 0.14, 0.06, 1)
+
+[resource]
+default_font = ExtResource("f_regular")
+default_font_size = 20
+Button/colors/font_color = Color(0.98, 0.93, 0.8, 1)
+Button/colors/font_hover_color = Color(1, 0.97, 0.88, 1)
+Button/colors/font_pressed_color = Color(1, 0.97, 0.88, 1)
+Button/colors/font_focus_color = Color(1, 0.97, 0.88, 1)
+Button/colors/font_disabled_color = Color(0.36, 0.29, 0.2, 1)
+Button/fonts/font = ExtResource("f_bold")
+Button/styles/normal = SubResource("button_normal")
+Button/styles/hover = SubResource("button_hover")
+Button/styles/pressed = SubResource("button_pressed")
+Button/styles/disabled = SubResource("button_disabled")
+Button/styles/focus = SubResource("empty")
+SelectedButton/base_type = &"Button"
+SelectedButton/colors/font_color = Color(0.36, 0.06, 0.03, 1)
+SelectedButton/colors/font_hover_color = Color(0.36, 0.06, 0.03, 1)
+SelectedButton/colors/font_focus_color = Color(0.36, 0.06, 0.03, 1)
+SelectedButton/colors/font_pressed_color = Color(0.36, 0.06, 0.03, 1)
+SelectedButton/styles/normal = SubResource("button_selected")
+SelectedButton/styles/hover = SubResource("button_selected")
+SelectedButton/styles/pressed = SubResource("button_selected")
+LetterAnswer/base_type = &"Button"
+LetterAnswer/colors/font_color = Color(0.17, 0.1, 0.05, 1)
+LetterAnswer/colors/font_hover_color = Color(0.98, 0.93, 0.8, 1)
+LetterAnswer/colors/font_pressed_color = Color(0.98, 0.93, 0.8, 1)
+LetterAnswer/colors/font_focus_color = Color(0.17, 0.1, 0.05, 1)
+LetterAnswer/colors/font_disabled_color = Color(0.45, 0.38, 0.28, 1)
+LetterAnswer/font_sizes/font_size = 17
+LetterAnswer/styles/normal = SubResource("answer_normal")
+LetterAnswer/styles/hover = SubResource("answer_hover")
+LetterAnswer/styles/pressed = SubResource("answer_hover")
+LetterAnswer/styles/disabled = SubResource("answer_disabled")
+LetterSmallButton/base_type = &"Button"
+LetterSmallButton/font_sizes/font_size = 15
+LetterSmallButton/fonts/font = ExtResource("f_italic")
+LetterSmallButton/colors/font_color = Color(0.36, 0.26, 0.15, 1)
+LetterSmallButton/colors/font_hover_color = Color(0.545, 0.1, 0.063, 1)
+LetterSmallButton/colors/font_pressed_color = Color(0.545, 0.1, 0.063, 1)
+LetterSmallButton/styles/normal = SubResource("empty")
+LetterSmallButton/styles/hover = SubResource("empty")
+LetterSmallButton/styles/pressed = SubResource("empty")
+TopBarButton/base_type = &"Button"
+TopBarButton/font_sizes/font_size = 16
+TopBarButton/colors/font_color = Color(0.91, 0.77, 0.42, 1)
+TopBarButton/styles/normal = SubResource("top_button")
+TopBarButton/styles/hover = SubResource("button_hover")
+TopBarButton/styles/pressed = SubResource("button_pressed")
+Label/colors/font_color = Color(0.17, 0.1, 0.05, 1)
+TitleLabel/base_type = &"Label"
+TitleLabel/colors/font_color = Color(0.545, 0.1, 0.063, 1)
+TitleLabel/fonts/font = ExtResource("f_title")
+TitleLabel/font_sizes/font_size = 32
+HeaderLabel/base_type = &"Label"
+HeaderLabel/colors/font_color = Color(0.545, 0.1, 0.063, 1)
+HeaderLabel/fonts/font = ExtResource("f_title")
+HeaderLabel/font_sizes/font_size = 22
+TopYearLabel/base_type = &"Label"
+TopYearLabel/colors/font_color = Color(0.91, 0.77, 0.42, 1)
+TopYearLabel/fonts/font = ExtResource("f_title")
+TopYearLabel/font_sizes/font_size = 30
+TopLabel/base_type = &"Label"
+TopLabel/colors/font_color = Color(0.945, 0.886, 0.75, 1)
+TopLabel/fonts/font = ExtResource("f_italic")
+TopLabel/font_sizes/font_size = 17
+TopPowerLabel/base_type = &"Label"
+TopPowerLabel/colors/font_color = Color(0.91, 0.77, 0.42, 1)
+TopPowerLabel/fonts/font = ExtResource("f_title")
+TopPowerLabel/font_sizes/font_size = 18
+TopBar/base_type = &"PanelContainer"
+TopBar/styles/panel = SubResource("top_bar")
+MapFrame/base_type = &"PanelContainer"
+MapFrame/styles/panel = SubResource("map_frame")
+PanelContainer/styles/panel = SubResource("panel")
+RichTextLabel/colors/default_color = Color(0.17, 0.1, 0.05, 1)
+RichTextLabel/fonts/normal_font = ExtResource("f_regular")
+RichTextLabel/fonts/bold_font = ExtResource("f_bold")
+RichTextLabel/fonts/italics_font = ExtResource("f_italic")
+OptionButton/colors/font_color = Color(0.98, 0.93, 0.8, 1)
+PopupMenu/styles/panel = SubResource("popup")
+PopupMenu/colors/font_color = Color(0.17, 0.1, 0.05, 1)
+PopupMenu/colors/font_hover_color = Color(0.545, 0.1, 0.063, 1)
+TabContainer/colors/font_selected_color = Color(0.98, 0.93, 0.8, 1)
+TabContainer/colors/font_unselected_color = Color(0.23, 0.14, 0.06, 1)
+TabContainer/colors/font_hovered_color = Color(0.545, 0.1, 0.063, 1)
+TabContainer/fonts/font = ExtResource("f_bold")
+TabContainer/font_sizes/font_size = 18
+TabContainer/styles/tab_selected = SubResource("tab_selected")
+TabContainer/styles/tab_unselected = SubResource("tab_unselected")
+TabContainer/styles/tab_hovered = SubResource("tab_unselected")
+TabContainer/styles/tab_focus = SubResource("empty")
+TabContainer/styles/panel = SubResource("tab_panel")
