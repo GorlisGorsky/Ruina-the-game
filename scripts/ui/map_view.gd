@@ -37,6 +37,11 @@ var owners: Dictionary = {}:
 	set(v):
 		owners = v
 		queue_redraw()
+## Полки, на які цього року наступає ворог (позначка схрещених шабель).
+var threatened: Array = []:
+	set(v):
+		threatened = v
+		queue_redraw()
 
 var _geo: Dictionary = {}
 var _bank: Dictionary = {}
@@ -107,7 +112,7 @@ func _draw() -> void:
 			draw_arc(pos, 6.0 * k, 0, TAU, 24, INK, 1.5 * k, true)
 			draw_circle(pos, 2.2 * k, INK)
 		var font: Font = FONT_TOWN_BOLD if is_capital or id == selected else FONT_TOWN
-		var fs := roundi((17.0 if is_capital else 14.0) * k)
+		var fs := roundi((21.0 if is_capital else 18.0) * k)
 		var col := RED if is_capital or id == selected else Color("2a1a0c")
 		# Підпис: зсув від знака й край, яким текст прилягає до знака (data/map.json).
 		var spec: Array = r.get("label", [10, -9, "left_edge"])
@@ -119,6 +124,8 @@ func _draw() -> void:
 			at.x -= font.get_string_size(town, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		draw_string_outline(font, at, town, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(2, roundi(4 * k)), PAPER)
 		draw_string(font, at, town, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+		if threatened.has(id):
+			_draw_sabres(pos + Vector2(0, -22) * k, k)
 
 
 func _hatch_kind(id: String) -> String:
@@ -163,3 +170,12 @@ func regiment_at(point: Vector2) -> String:
 		if Geometry2D.is_point_in_polygon(p, _polys[id]):
 			return id
 	return ""
+
+
+## Схрещені шаблі над полком, на який наступає ворог.
+func _draw_sabres(at: Vector2, k: float) -> void:
+	var r := 11.0 * k
+	draw_circle(at, r + 3.0 * k, PAPER)
+	draw_arc(at, r + 3.0 * k, 0, TAU, 24, RED, 2.0 * k, true)
+	draw_line(at + Vector2(-r, -r) * 0.7, at + Vector2(r, r) * 0.7, RED, 3.0 * k, true)
+	draw_line(at + Vector2(r, -r) * 0.7, at + Vector2(-r, r) * 0.7, RED, 3.0 * k, true)

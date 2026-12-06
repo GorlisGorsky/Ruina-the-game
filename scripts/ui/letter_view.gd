@@ -91,7 +91,7 @@ func show_event(game: RuinaGame, ev: Dictionary) -> void:
 	body.fit_content = true
 	body.scroll_active = false
 	body.add_theme_font_override("normal_font", FONT_LETTER)
-	body.add_theme_font_size_override("normal_font_size", 20)
+	body.add_theme_font_size_override("normal_font_size", 23)
 	body.add_theme_color_override("default_color", Color("2a1a0c"))
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var text := game.fill(str(ev.get("text", "")))
@@ -139,7 +139,7 @@ func show_event(game: RuinaGame, ev: Dictionary) -> void:
 		hist.bbcode_enabled = true
 		hist.fit_content = true
 		hist.scroll_active = false
-		hist.add_theme_font_size_override("italics_font_size", 15)
+		hist.add_theme_font_size_override("italics_font_size", 19)
 		hist.text = "[i][color=#6b5233]Як було насправді: %s[/color][/i]" % ev["history"]
 		_box.add_child(hist)
 

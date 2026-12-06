@@ -44,6 +44,12 @@ var initial_rival_regiments: int = 0
 var last_fired: Dictionary = {}
 ## Підсумок останнього бою (для інтерфейсу й тестів).
 var last_battle: Dictionary = {}
+## Рахунок кожної війни (перемоги +, поразки −) і рік її початку (data/diplomacy.json).
+var war_score: Dictionary = {}
+var war_started: Dictionary = {}
+## Листи наступного року: оголошення війн і звістки з-за Дніпра.
+var pending_war_news: Array = []
+var rival_news: Dictionary = {}
 var low_estate_years: int = 0
 var per_year_bonus: Dictionary = {}
 var game_over: bool = false
@@ -77,6 +83,7 @@ func start(character_id: String, capital: String, seed_value: int = -1) -> void:
 	for r: Dictionary in data.regiments:
 		regiments[r["id"]] = {"owner": PLAYER, "ruin": int(r["ruin"]), "loyalty": int(r["loyalty"])}
 	per_year_bonus = (character.get("per_year", {}) as Dictionary).duplicate()
+	flags["pereiaslav"] = true
 	apply_effects(character.get("bonuses", {}))
 	stats["morale"] = float(stats.get("morale", 50)) + float(character.get("morale", 0))
 	var capital_bonus: Dictionary = capital_data.get("capital_bonus", {})
@@ -99,6 +106,13 @@ func begin_year() -> void:
 	event_queue.clear()
 	if pending_split:
 		event_queue.append(data.event("split"))
+	for p: String in pending_war_news:
+		event_queue.append(_war_declared_event(p))
+	pending_war_news.clear()
+	_queue_war_events()
+	if not rival_news.is_empty():
+		event_queue.append(rival_news)
+		rival_news = {}
 	var forced := repeat_next_year.duplicate()
 	repeat_next_year.clear()
 	var situational: Array = []
@@ -159,7 +173,7 @@ func end_year() -> void:
 
 	# (в) гроші
 	var income := float(income_breakdown()["core"])
-	var at_war := flags.has("war_moscow")
+	var at_war := not active_wars().is_empty()
 	add_stat("money", income)
 	report.append("скарбниця %+.1f" % income)
 
@@ -205,6 +219,10 @@ func end_year() -> void:
 	if flags.has("crimea_alliance") and stat("crimea") < 40:
 		flags.erase("crimea_alliance")
 		log_line("Хан розірвав союз: орда знову дивиться на наші полки як на здобич.")
+	_treaties_year()
+	_ai_declare_wars()
+	if split and not flags.has("united"):
+		_rival_turn()
 	log_line("[b]Кінець %d року:[/b] %s." % [year, ", ".join(report)])
 
 	if _check_defeat():
@@ -257,15 +275,14 @@ func choose_option(index: int) -> void:
 	log_line("[b]%s.[/b] Рішення: %s." % [fill(str(ev.get("title", ""))), fill(str(opt.get("text", "")))])
 	apply_effects(opt.get("effects", {}))
 	for f: String in opt.get("set_flags", []):
-		flags[f] = true
+		set_flag(f)
 	for f: String in opt.get("clear_flags", []):
-		flags.erase(f)
+		clear_flag(f)
 	if opt.has("chance_flags"):
 		var cf: Dictionary = opt["chance_flags"]
 		if rng.randf() < float(cf.get("chance", 0.5)):
 			for f: String in cf.get("flags", []):
-				flags[f] = true
-			log_line("Москва відповіла війною.")
+				set_flag(f)
 	if opt.has("battle"):
 		event_queue.push_front(battle_event(opt["battle"], fill(str(ev.get("title", "")))))
 	if opt.has("repeat_next_year_chance") and rng.randf() < float(opt["repeat_next_year_chance"]):
@@ -278,6 +295,12 @@ func choose_option(index: int) -> void:
 		"deposition_risk":
 			if roll("1d6") == 1:
 				_lose("Раду зі скинення скликано", "Старшина зібрала раду й позбавила вас булави.")
+		"peace":
+			_make_peace(str(opt.get("power", "")))
+		"continue_war":
+			war_score[str(opt.get("power", ""))] = 0
+		"peace_try":
+			_peace_talks(str(opt.get("power", "")))
 	if ev["id"] == "split" and not flags.has("split"):
 		pending_split = false
 	changed.emit()
@@ -290,13 +313,23 @@ func battle_event(b: Dictionary, title: String) -> Dictionary:
 	var enemy := rival_army if str(b.get("enemy", "")) == "rival" else float(b.get("enemy", 10))
 	enemy *= float(b.get("fortress_mult", 1.0))
 	battle["enemy_value"] = enemy
-	var ally := float(b.get("ally", 0))
+	var treaty_allies := treaty_allies_for(str(b.get("enemy_side", "")))
+	var ally := float(b.get("ally", 0)) + float(treaty_allies.get("total", 0))
+	battle["ally"] = ally
 	var ours := our_strength(battle)
 	var enemy_name := str((bt.get("enemy_names", {}) as Dictionary).get(str(b.get("enemy_side", "")), "ворог"))
 	var lines: PackedStringArray = []
+	if b.has("intro"):
+		lines.append(str(b["intro"]))
 	lines.append("Наше військо: %d тис. козаків, мораль %d, вишкіл %d." % [roundi(stat("army")), roundi(stat("morale")), roundi(stat("training"))])
 	if ally > 0:
-		lines.append("Союзники: ще %d тис." % roundi(ally))
+		var who: PackedStringArray = []
+		for t: String in (treaty_allies.get("by", {}) as Dictionary):
+			who.append("%s — %d тис." % [t, roundi(float(treaty_allies["by"][t]))])
+		var extra := float(b.get("ally", 0))
+		if extra > 0:
+			who.append("інші — %d тис." % roundi(extra))
+		lines.append("Союзники: %s." % "; ".join(who))
 	var sich_note := _sich_note()
 	if sich_note != "":
 		lines.append(sich_note)
@@ -379,8 +412,14 @@ func _resolve_battle(ev: Dictionary, index: int) -> void:
 	add_stat("army", -losses)
 	if str(b.get("enemy_side", "")) == "rival":
 		rival_army = maxf(5.0, rival_army - (losses * 1.5 if outcome == "win" else 1.0))
+	if b.has("war"):
+		_war_battle_result(str(b["war"]), key, bool(b.get("campaign", false)))
 	var effects: Dictionary = {}
-	if outcome == "retreat":
+	if outcome == "retreat" and b.has("retreat"):
+		effects = (b["retreat"] as Dictionary).duplicate()
+	elif key == "crushed" and b.has("crushed"):
+		effects = (b["crushed"] as Dictionary).duplicate()
+	elif outcome == "retreat":
 		for k: String in (b.get("loss", {}) as Dictionary):
 			var v: Variant = b["loss"][k]
 			if typeof(v) == TYPE_FLOAT or typeof(v) == TYPE_INT:
@@ -431,12 +470,20 @@ func action_block_reason(action_id: String, target: String = "") -> String:
 				return "Оберіть, до кого."
 			if target == "other_bank" and not flags.has("split"):
 				return "Інший берег з'явиться лише після розколу."
+			if a.get("special", "") == "declare_war":
+				if not (data.diplomacy.get("wars", {}) as Dictionary).has(target):
+					return "Цій державі війну не оголосити."
+				if at_war(target):
+					return "Війна вже йде."
 		"regiment":
 			if not regiments.has(target) or regiments[target]["owner"] != PLAYER:
 				return "Оберіть свій полк."
+		"war_power":
+			if not at_war(target):
+				return "Оберіть державу, з якою йде війна."
 		"rival_regiment":
 			if not flags.has("split") or flags.has("united"):
-				return "Походи на інший берег — лише після розколу."
+				return "Лише після розколу, поки інший берег під суперником."
 			if not regiments.has(target) or regiments[target]["owner"] != RIVAL:
 				return "Оберіть полк суперника."
 			if a.get("special", "") == "rebuild" and int(regiments[target]["ruin"]) <= 0:
@@ -481,6 +528,19 @@ func do_action(action_id: String, target: String = "") -> bool:
 		"gift":
 			label += ": " + str(data.powers.get(target, target))
 			add_stat(target, 6)
+		"declare_war":
+			label += ": " + str(data.powers.get(target, target))
+			add_stat(target, -30)
+			set_flag("war_" + target)
+		"peace_talks":
+			label += ": " + str(data.powers.get(target, target))
+			_peace_talks(target)
+		"campaign_war":
+			label += ": " + str(data.powers.get(target, target))
+			event_queue.push_front(battle_event(_war_campaign_battle(target), "похід на %s" % _war_info(target).get("name", target)))
+		"lure_colonel":
+			label += ": " + str(data.regiment(target).get("name", "")) + " полк"
+			_lure_colonel(target)
 		"appoint_colonel":
 			regiments[target]["loyalty"] = 75
 			label += ": " + str(data.regiment(target).get("name", "")) + " полк"
@@ -545,7 +605,8 @@ func income_breakdown() -> Dictionary:
 		"base": float(rules.get("base_income", 7)),
 		"upkeep": -float(rules.get("upkeep_per_regiment", 2.4)) * own,
 		"mercenaries": -float(rules.get("mercenary_upkeep", 4)) * stat("mercenaries"),
-		"war": -float(rules.get("war_cost", 6)) if flags.has("war_moscow") else 0.0,
+		"war": -float(rules.get("war_cost", 6)) * active_wars().size(),
+		"treaties": treaty_income(),
 	}
 	var core := 0.0
 	for key: String in result:
@@ -683,6 +744,12 @@ func apply_effects(effects: Dictionary) -> void:
 				_lose_regiment()
 			"gain_regiment":
 				_gain_regiment(str(effects[key]))
+			"loyalty":
+				for id: String in (effects[key] as Dictionary):
+					if regiments.has(id):
+						regiments[id]["loyalty"] = clampi(int(regiments[id]["loyalty"]) + int(effects[key][id]), 0, 100)
+			"defect_check":
+				_defect_check(str(effects[key]))
 			_:
 				add_stat(key, float(effects[key]))
 
@@ -807,3 +874,359 @@ func _condition(c: Array) -> bool:
 		"==":
 			return is_equal_approx(value, target)
 	return false
+
+
+# ---------------------------------------------------------------- війни й договори
+
+## Держави, з якими зараз війна (ключі data/diplomacy.json → wars).
+func active_wars() -> Array:
+	var result: Array = []
+	var wars: Dictionary = data.diplomacy.get("wars", {})
+	for p: String in wars:
+		if flags.has(str(wars[p].get("flag", "war_" + p))):
+			result.append(p)
+	return result
+
+
+func at_war(power: String) -> bool:
+	return active_wars().has(power)
+
+
+func _war_info(power: String) -> Dictionary:
+	return (data.diplomacy.get("wars", {}) as Dictionary).get(power, {})
+
+
+func _war_rule(key: String, default_value: float) -> float:
+	return float((data.diplomacy.get("war_rules", {}) as Dictionary).get(key, default_value))
+
+
+## Ставить прапорець і запускає наслідки: війну чи договір.
+func set_flag(f: String) -> void:
+	if flags.has(f):
+		return
+	flags[f] = true
+	if f.begins_with("war_"):
+		_start_war(f.trim_prefix("war_"))
+	var treaties: Dictionary = data.diplomacy.get("treaties", {})
+	if treaties.has(f):
+		for other: String in treaties[f].get("replaces", []):
+			if flags.has(other):
+				flags.erase(other)
+				log_line("Договір «%s» втратив силу." % treaties[other].get("title", other))
+
+
+func clear_flag(f: String) -> void:
+	if not flags.has(f):
+		return
+	flags.erase(f)
+	if f.begins_with("war_"):
+		var p := f.trim_prefix("war_")
+		war_score.erase(p)
+		war_started.erase(p)
+
+
+func _start_war(power: String) -> void:
+	war_score[power] = 0
+	war_started[power] = year
+	var treaties: Dictionary = data.diplomacy.get("treaties", {})
+	for t: String in treaties:
+		if flags.has(t) and str(treaties[t].get("ends_on_war", "")) == power:
+			flags.erase(t)
+			log_line("Війна розірвала договір «%s»." % treaties[t].get("title", t))
+	log_line("[b]Війна![/b] %s — тепер ворог. Чекайте наступу на прикордонні полки." % _war_info(power).get("name", power))
+
+
+func _make_peace(power: String) -> void:
+	if not at_war(power):
+		return
+	clear_flag(str(_war_info(power).get("flag", "war_" + power)))
+	stats[power] = maxf(stat(power), _war_rule("relations_after_peace", 30))
+	log_line("[b]Мир.[/b] Війну з державою «%s» завершено." % _war_info(power).get("name", power))
+
+
+## Договори, що діють зараз (ключі treaties у data/diplomacy.json — це прапорці).
+func active_treaties() -> Array:
+	var result: Array = []
+	for t: String in (data.diplomacy.get("treaties", {}) as Dictionary):
+		if flags.has(t):
+			result.append(t)
+	return result
+
+
+## Скільки союзних військ дають договори проти цього ворога: total і by (назва договору → тис.).
+func treaty_allies_for(enemy_side: String) -> Dictionary:
+	var by: Dictionary = {}
+	var total := 0.0
+	var treaties: Dictionary = data.diplomacy.get("treaties", {})
+	for t: String in active_treaties():
+		var n := float((treaties[t].get("allies", {}) as Dictionary).get(enemy_side, 0))
+		if n > 0:
+			by[str(treaties[t].get("title", t))] = n
+			total += n
+	return {"total": total, "by": by}
+
+
+func treaty_income() -> float:
+	var total := 0.0
+	var treaties: Dictionary = data.diplomacy.get("treaties", {})
+	for t: String in active_treaties():
+		total += float(treaties[t].get("income", 0))
+	return total
+
+
+func _treaties_year() -> void:
+	var treaties: Dictionary = data.diplomacy.get("treaties", {})
+	for t: String in active_treaties():
+		var per_year: Dictionary = treaties[t].get("per_year", {})
+		for key: String in per_year:
+			add_stat(key, float(per_year[key]))
+
+
+## Сусід із дуже поганими відносинами може сам оголосити війну.
+func _ai_declare_wars() -> void:
+	var wars: Dictionary = data.diplomacy.get("wars", {})
+	var treaties: Dictionary = data.diplomacy.get("treaties", {})
+	for p: String in wars:
+		if at_war(p) or stat(p) >= float(wars[p].get("declare_below", 15)):
+			continue
+		var protected := false
+		for t: String in active_treaties():
+			if str(treaties[t].get("ends_on_war", "")) == p:
+				protected = true
+		if protected or rng.randf() >= _war_rule("declare_chance", 0.34):
+			continue
+		set_flag(str(wars[p].get("flag", "war_" + p)))
+		pending_war_news.append(p)
+
+
+func _war_declared_event(power: String) -> Dictionary:
+	var name := str(_war_info(power).get("name", power))
+	return {
+		"id": "war_news", "kind": "special", "title": "%s оголошує війну" % name,
+		"letter": {"from": "Генеральний писар", "signature": "Писар генеральний", "place": "З канцелярії", "seal": "starshyna"},
+		"text": "Посли повернулися з недоброю звісткою: %s розірвало мир і збирає військо. Наступу чекати на прикордонні полки. Мир можна вибороти перемогами або перемовинами (вкладка «Зовнішня політика»)." % name,
+		"options": [
+			{"text": "Готуватися до оборони", "effects": {"morale": 3}},
+			{"text": "Одразу слати послів про мир (2 тис. зл.)", "requires": [["money", ">=", 2]], "effects": {"money": -2}, "special": "peace_try", "power": power},
+		],
+	}
+
+
+## Щороку на кожній війні: або ворог пропонує мир, або наступає на прикордонний полк.
+func _queue_war_events() -> void:
+	for p: String in active_wars():
+		var score := int(war_score.get(p, 0))
+		if score >= int(_war_rule("peace_offer_at", 3)):
+			event_queue.append(_peace_event(p, true))
+		elif score <= int(_war_rule("forced_peace_at", -3)):
+			event_queue.append(_peace_event(p, false))
+		elif rng.randf() < float(_war_info(p).get("offensive_chance", 0.8)):
+			var b := _war_offensive_battle(p)
+			if not b.is_empty():
+				event_queue.append(battle_event(b, fill_regiment(str(_war_info(p).get("offensive_title", "Наступ")), str(b["target"]))))
+
+
+func fill_regiment(text: String, regiment_id: String) -> String:
+	var r := data.regiment(regiment_id)
+	return text.format({"regiment": str(r.get("name", "")), "regiment_loc": str(r.get("city_loc", r.get("city", "")))})
+
+
+func _enemy_army(power: String) -> float:
+	var info := _war_info(power)
+	var range_arr: Array = info.get("army", [15, 25])
+	var years := year - int(war_started.get(power, year))
+	return float(rng.randi_range(int(range_arr[0]), int(range_arr[1]))) + float(info.get("army_per_war_year", 1)) * years
+
+
+func _war_offensive_battle(power: String) -> Dictionary:
+	var info := _war_info(power)
+	var front: Array = []
+	for id: String in info.get("front", []):
+		if regiments.has(id) and regiments[id]["owner"] == PLAYER:
+			front.append(id)
+	if front.is_empty():
+		for id: String in regiments:
+			if regiments[id]["owner"] == PLAYER:
+				front.append(id)
+	if front.is_empty():
+		return {}
+	var target: String = front[rng.randi_range(0, front.size() - 1)]
+	var loss_ruin := int(_war_rule("loss_ruin", 1))
+	var crushed_ruin := int(_war_rule("crushed_ruin", 2))
+	var pop := _war_rule("loss_population", -10)
+	return {
+		"enemy": _enemy_army(power), "enemy_side": power, "war": power, "target": target,
+		"intro": fill_regiment(str(info.get("offensive_text", "")), target),
+		"win": {"authority": 3, "morale": 3, "unity": 2},
+		"draw": {"population": pop / 2.0, "ruin": {target: 1}},
+		"loss": {"population": pop, "unity": -2, "ruin": {target: loss_ruin}, "loyalty": {target: -10}},
+		"crushed": {"population": pop * 1.5, "unity": -4, "morale": -5, "ruin": {target: crushed_ruin}, "loyalty": {target: -20}},
+		"retreat": {"population": pop * 0.7, "unity": -1, "ruin": {target: loss_ruin}},
+	}
+
+
+func _war_campaign_battle(power: String) -> Dictionary:
+	return {
+		"enemy": _enemy_army(power) * 0.9, "enemy_side": power, "war": power, "campaign": true,
+		"intro": "Військо виступило в похід на землі ворога.",
+		"win": {"money": 12, "authority": 5, "morale": 5, "cossacks": 3},
+		"draw": {"morale": -2},
+		"loss": {"unity": -3, "morale": -5, "authority": -3},
+	}
+
+
+func _war_battle_result(power: String, key: String, campaign: bool) -> void:
+	var delta := 0
+	match key:
+		"rout":
+			delta = int(_war_rule("rout_score", 2)) + (1 if campaign else 0)
+		"win":
+			delta = int(_war_rule("campaign_win_score", 2)) if campaign else int(_war_rule("win_score", 1))
+		"loss":
+			delta = int(_war_rule("loss_score", -1))
+		"crushed":
+			delta = int(_war_rule("crushed_score", -2))
+		"retreat":
+			delta = -1
+	war_score[power] = int(war_score.get(power, 0)) + delta
+
+
+func _peace_event(power: String, favourable: bool) -> Dictionary:
+	var name := str(_war_info(power).get("name", power))
+	if favourable:
+		return {
+			"id": "war_peace", "kind": "special", "title": "%s просить миру" % name,
+			"letter": {"from": "Генеральний писар", "signature": "Писар генеральний", "place": "З канцелярії", "seal": "starshyna"},
+			"text": "Після наших перемог посли держави «%s» приїхали просити миру й обіцяють відкуп." % name,
+			"options": [
+				{"text": "Укласти мир на наших умовах", "effects": {"money": 12, "authority": 10, "unity": 4}, "special": "peace", "power": power},
+				{"text": "Воювати далі, доки не розіб'ємо вщент", "effects": {"cossacks": 3, "commoners": -3}, "special": "continue_war", "power": power},
+			],
+		}
+	var opts: Array = [
+		{"text": "Прийняти тяжкий мир", "effects": {"money": -12, "authority": -10, "unity": -5}, "special": "peace", "power": power},
+		{"text": "Битися до останнього", "effects": {"morale": 5, "commoners": -5}, "special": "continue_war", "power": power},
+	]
+	if power == "moscow":
+		opts[0]["set_flags"] = ["voevody"]
+		opts[0]["text"] = "Прийняти тяжкий мир (воєводи в містах)"
+	return {
+		"id": "war_peace", "kind": "special", "title": "%s диктує мир" % name,
+		"letter": {"from": "Генеральний писар", "signature": "Писар генеральний", "place": "З канцелярії", "seal": "starshyna"},
+		"text": "Військо зазнало важких поразок. Держава «%s» готова замиритися, але на своїх умовах." % name,
+		"options": opts,
+	}
+
+
+## Мирні перемовини: 2d6 + рахунок війни × 2 + авторитет / 10 ≥ 10.
+func _peace_talks(power: String) -> void:
+	var score := roll("2d6") + int(war_score.get(power, 0)) * 2 + stat("authority") / 10.0
+	if score >= 10.0:
+		_make_peace(power)
+	else:
+		add_stat(power, -3)
+		log_line("Перемовини про мир зірвалися.")
+
+
+# ---------------------------------------------------------------- гетьман з-за Дніпра
+
+## Покровитель суперника: лівобережний тримається Москви, правобережний — Корони.
+func rival_patron() -> String:
+	return "moscow" if player_bank == "right" else "poland"
+
+
+func _rival_turn() -> void:
+	var ai: Dictionary = data.diplomacy.get("rival_ai", {})
+	var acts: Array = ai.get("actions", [])
+	var total := 0
+	for a: Dictionary in acts:
+		total += int(a.get("weight", 1))
+	var pick := rng.randi_range(1, maxi(total, 1))
+	var chosen: Dictionary = {}
+	for a: Dictionary in acts:
+		pick -= int(a.get("weight", 1))
+		if pick <= 0:
+			chosen = a
+			break
+	var id := str(chosen.get("id", "muster"))
+	if id == "envoy" and stat("other_bank") < 30:
+		id = "agitate"
+	var own: Array = []
+	for rid: String in regiments:
+		if regiments[rid]["owner"] == PLAYER and rid != capital_id:
+			own.append(rid)
+	if own.is_empty() and id in ["agitate", "raid"]:
+		id = "muster"
+	var reg: String = own[rng.randi_range(0, own.size() - 1)] if not own.is_empty() else ""
+	var patron := rival_patron()
+	var text := str(chosen.get("text", ""))
+	for a: Dictionary in acts:
+		if a.get("id", "") == id:
+			text = str(a.get("text", ""))
+	text = text.format({"rival": str(rival_character.get("name", "Суперник")), "regiment": str(data.regiment(reg).get("name", "")),
+		"power": str(data.powers.get(patron, patron))})
+	var opts: Array = []
+	match id:
+		"agitate":
+			var hit := int(ai.get("agitate_loyalty", -12))
+			opts = [
+				{"text": "Послати полковникові дарунок (5 тис. зл.)", "requires": [["money", ">=", 5]], "effects": {"money": -5, "loyalty": {reg: 10}}},
+				{"text": "Схопити підбурювачів", "effects": {"starshyna": -3, "loyalty": {reg: 5}, "other_bank": -3}},
+				{"text": "Не зважати", "effects": {"loyalty": {reg: hit}, "defect_check": reg}},
+			]
+			text += " Вірність полковника зараз %d." % int(regiments[reg]["loyalty"])
+		"patron":
+			opts = [
+				{"text": "Послати своїх послів навздогін (3 тис. зл.)", "requires": [["money", ">=", 3]], "effects": {"money": -3}},
+				{"text": "Не зважати", "effects": {patron: float(ai.get("patron_relations", -4))}},
+			]
+		"muster":
+			rival_army += 2.0
+			opts = [{"text": "Взяти до відома", "effects": {}}]
+			text += " Тепер у нього близько %d тис." % roundi(rival_army)
+		"raid":
+			opts = [
+				{"text": "Вислати погоню (мораль −3)", "requires": [["army", ">=", 5]], "effects": {"morale": -3, "population": -3, "other_bank": -3}},
+				{"text": "Терпіти", "effects": {"population": -6, "ruin": {reg: 1}, "commoners": -2}},
+			]
+		"envoy":
+			opts = [
+				{"text": "Прийняти послів", "effects": {"other_bank": float(ai.get("envoy_relations", 6))}},
+				{"text": "Прогнати: жодних перемовин із самозванцем", "effects": {"other_bank": -6, "cossacks": 2}},
+			]
+	rival_news = {
+		"id": "rival_news", "kind": "special", "title": "Звістки з-за Дніпра",
+		"letter": {"from": "Сотник прикордонної сотні", "signature": "Сотник", "place": "З прикордоння", "seal": "cossacks"},
+		"text": text, "options": opts,
+	}
+
+
+## Полк із низькою вірністю може перейти до суперника.
+func _defect_check(regiment_id: String) -> void:
+	if not regiments.has(regiment_id) or regiments[regiment_id]["owner"] != PLAYER or regiment_id == capital_id:
+		return
+	var limit := int((data.diplomacy.get("rival_ai", {}) as Dictionary).get("defect_loyalty", 25))
+	if int(regiments[regiment_id]["loyalty"]) < limit and roll("1d6") <= 3:
+		regiments[regiment_id]["owner"] = RIVAL
+		regiments[regiment_id]["loyalty"] = 50
+		log_line("[b]Зрада![/b] %s полк перейшов під булаву гетьмана з-за Дніпра." % data.regiment(regiment_id).get("name", regiment_id))
+
+
+## Переманити полковника з-за Дніпра: 2d6 + відносини/10 + єдність/20 − вірність/20 ≥ 9.
+func _lure_colonel(regiment_id: String) -> void:
+	var score := roll("2d6") + stat("other_bank") / 10.0 + stat("unity") / 20.0 - float(regiments[regiment_id]["loyalty"]) / 20.0
+	if score >= 9.0:
+		_gain_regiment(regiment_id)
+	else:
+		add_stat("other_bank", -3)
+		log_line("Полковник відкинув наші листи й переслав їх своєму гетьманові.")
+
+
+## Полки, на які цього року наступає ворог (для позначок на карті).
+func threatened_regiments() -> Array:
+	var result: Array = []
+	for ev: Dictionary in event_queue:
+		var b: Dictionary = ev.get("battle", {})
+		if b.has("target"):
+			result.append(str(b["target"]))
+	return result

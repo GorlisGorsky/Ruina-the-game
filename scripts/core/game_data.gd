@@ -17,6 +17,8 @@ var windows: Dictionary = {}
 var map: Dictionary = {}
 ## Накази й тексти боїв (data/battles.json).
 var battles: Dictionary = {}
+## Війни, договори й поведінка суперника (data/diplomacy.json).
+var diplomacy: Dictionary = {}
 var errors: PackedStringArray = []
 
 
@@ -32,6 +34,7 @@ func load_all() -> bool:
 	windows = _read("windows.json")
 	map = _read("map.json")
 	battles = _read("battles.json")
+	diplomacy = _read("diplomacy.json")
 	for e in errors:
 		push_error(e)
 	return errors.is_empty()

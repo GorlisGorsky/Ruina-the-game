@@ -121,6 +121,31 @@
       "window": "foreign"
     },
     {
+      "id": "peace_talks",
+      "name": "Мирні перемовини",
+      "pp": 1,
+      "money": 6,
+      "target": "war_power",
+      "special": "peace_talks",
+      "effects": {},
+      "note": "Успіх (2d6 + рахунок війни × 2 + авторитет/10 ≥ 10): мир. Невдача: відносини −3.",
+      "window": "foreign"
+    },
+    {
+      "id": "declare_war",
+      "name": "Оголосити війну",
+      "pp": 1,
+      "money": 0,
+      "target": "power",
+      "special": "declare_war",
+      "effects": {
+        "authority": -5,
+        "cossacks": 3
+      },
+      "note": "Відносини −30, авторитет −5. Чинний договір із цією державою розірветься. Ворог наступатиме щороку.",
+      "window": "foreign"
+    },
+    {
       "id": "sich_pay",
       "name": "Жалування Січі",
       "pp": 1,
@@ -225,6 +250,28 @@
       "effects": {},
       "note": "Бій з військом суперника (фортеця ×1,2). Перемога: полк наш, здобич +8. Захопіть більше половини полків — суперник впаде.",
       "window": "military"
+    },
+    {
+      "id": "campaign_war",
+      "name": "Похід на ворожі землі",
+      "pp": 2,
+      "money": 8,
+      "target": "war_power",
+      "special": "campaign_war",
+      "effects": {},
+      "note": "Бій з військом ворога. Перемога: здобич +12, авторитет +5, рахунок війни +2. Три очки рахунку — ворог просить миру.",
+      "window": "military"
+    },
+    {
+      "id": "lure_colonel",
+      "name": "Переманити полковника з-за Дніпра",
+      "pp": 1,
+      "money": 6,
+      "target": "rival_regiment",
+      "special": "lure_colonel",
+      "effects": {},
+      "note": "Без бою: 2d6 + відносини з іншим берегом/10 + єдність/20 − вірність полковника/20 ≥ 9 — полк переходить до нас.",
+      "window": "internal"
     }
   ]
 }

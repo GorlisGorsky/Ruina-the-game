@@ -225,7 +225,6 @@
           "text": "Дати бій разом із ханом",
           "battle": {
             "enemy": 24,
-            "ally": 8,
             "enemy_side": "moscow",
             "win": {
               "authority": 15,
@@ -241,7 +240,8 @@
               "unity": -10,
               "authority": -10,
               "population": -20
-            }
+            },
+            "war": "moscow"
           }
         }
       ]
@@ -988,7 +988,7 @@
           "text": "Іти з Шереметєвим",
           "battle": {
             "enemy": 30,
-            "ally": 15,
+            "ally": 5,
             "enemy_side": "poland",
             "win": {
               "moscow": 10,
@@ -1208,7 +1208,7 @@
           "text": "Іти в похід із султаном",
           "battle": {
             "enemy": 25,
-            "ally": 40,
+            "ally": 25,
             "enemy_side": "poland",
             "win": {
               "ottomans": 10,
@@ -1267,7 +1267,7 @@
           "text": "Дати бій під стінами",
           "battle": {
             "enemy": 45,
-            "ally": 20,
+            "ally": 10,
             "enemy_side": "ottomans",
             "win": {
               "authority": 15,
