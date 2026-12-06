@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -169,3 +169,20 @@ func _simple_ai(g: RuinaGame) -> void:
 	if g.flags.has("split"):
 		g.do_action("embassy", "other_bank")
 	g.do_action("embassy", "poland")
+
+
+func test_windows() -> bool:
+	var d := _data()
+	var windows := ["internal", "foreign", "military", "economy"]
+	for a: Dictionary in d.actions:
+		check(windows.has(a.get("window", "")), "%s розкладено по вікну" % a["id"])
+	check((d.windows.get("tabs", []) as Array).size() == 5, "5 вкладок")
+	check((d.windows.get("estates", []) as Array).size() == 4, "4 стани у внутрішній політиці")
+	var g := RuinaGame.new(d)
+	g.start("samoilovych", "nizhyn", 4)
+	_resolve_events(g)
+	var forecast := float(g.income_breakdown()["total"])
+	var money := g.stat("money")
+	g.end_year()
+	check(absf(g.stat("money") - money - forecast) < 0.01, "прогноз скарбниці збігся з підсумком року")
+	return true

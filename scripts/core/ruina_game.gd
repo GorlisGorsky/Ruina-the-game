@@ -146,21 +146,8 @@ func end_year() -> void:
 	report.append("єдність %+d" % (shift - decline))
 
 	# (в) гроші
-	var tax_info: Dictionary = (rules.get("tax_rates", {}) as Dictionary).get(tax_rate, {})
-	var taxes := 0.0
-	var own := 0
-	for id: String in regiments:
-		var r: Dictionary = regiments[id]
-		if r["owner"] != PLAYER:
-			continue
-		own += 1
-		taxes += maxf(0.0, float(data.regiment(id).get("tax", 0)) - float(r["ruin"]))
-	var income := taxes * float(tax_info.get("mult", 1.0)) + float(rules.get("base_income", 7))
-	income -= float(rules.get("upkeep_per_regiment", 2.4)) * own
-	income -= float(rules.get("mercenary_upkeep", 4)) * stat("mercenaries")
+	var income := float(income_breakdown()["core"])
 	var at_war := flags.has("war_moscow")
-	if at_war:
-		income -= float(rules.get("war_cost", 6))
 	add_stat("money", income)
 	report.append("скарбниця %+.1f" % income)
 
@@ -170,6 +157,7 @@ func end_year() -> void:
 	if at_war:
 		add_stat("war_years", 1)
 
+	var tax_info: Dictionary = (rules.get("tax_rates", {}) as Dictionary).get(tax_rate, {})
 	# (ґ) Січ, (д) ставка податку, особисті й щорічні ефекти
 	add_stat("sich", float(rules.get("sich_drift", -4)))
 	add_stat("commoners", float(tax_info.get("commoners", 0)))
@@ -390,6 +378,38 @@ func _embassy(target: String) -> void:
 		if success:
 			add_stat("authority", 2)
 	log_line("Посольство " + ("успішне." if success else "повернулося ні з чим."))
+
+
+# ---------------------------------------------------------------- економіка
+
+## Прогноз скарбниці на кінець року, за статтями (для вікна економіки).
+## core — те, що end_year додає до скарбниці одним рядком; щорічні бонуси
+## персонажа й столиці (per_year) додаються окремо.
+func income_breakdown() -> Dictionary:
+	var rules := data.rules
+	var tax_info: Dictionary = (rules.get("tax_rates", {}) as Dictionary).get(tax_rate, {})
+	var taxes := 0.0
+	var own := 0
+	for id: String in regiments:
+		var r: Dictionary = regiments[id]
+		if r["owner"] != PLAYER:
+			continue
+		own += 1
+		taxes += maxf(0.0, float(data.regiment(id).get("tax", 0)) - float(r["ruin"]))
+	var result := {
+		"taxes": taxes * float(tax_info.get("mult", 1.0)),
+		"base": float(rules.get("base_income", 7)),
+		"upkeep": -float(rules.get("upkeep_per_regiment", 2.4)) * own,
+		"mercenaries": -float(rules.get("mercenary_upkeep", 4)) * stat("mercenaries"),
+		"war": -float(rules.get("war_cost", 6)) if flags.has("war_moscow") else 0.0,
+	}
+	var core := 0.0
+	for key: String in result:
+		core += float(result[key])
+	result["core"] = core
+	result["bonus"] = float(per_year_bonus.get("money", 0))
+	result["total"] = core + float(result["bonus"])
+	return result
 
 
 # ---------------------------------------------------------------- розкол і унія

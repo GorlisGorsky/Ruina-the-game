@@ -11,6 +11,8 @@ var regiments: Array = []
 var events: Array = []
 var actions: Array = []
 var powers: Dictionary = {}
+## Тексти вкладок: стани, Січ, держави (data/windows.json).
+var windows: Dictionary = {}
 var errors: PackedStringArray = []
 
 
@@ -23,6 +25,7 @@ func load_all() -> bool:
 	var actions_file := _read("actions.json")
 	actions = actions_file.get("actions", [])
 	powers = actions_file.get("powers", {})
+	windows = _read("windows.json")
 	for e in errors:
 		push_error(e)
 	return errors.is_empty()

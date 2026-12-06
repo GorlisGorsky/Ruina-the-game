@@ -28,18 +28,18 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 24
-theme_override_constants/margin_top = 12
-theme_override_constants/margin_right = 24
-theme_override_constants/margin_bottom = 12
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 10
 
 [node name="VBox" type="VBoxContainer" parent="Margin"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
 [node name="TopBar" type="HBoxContainer" parent="Margin/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 24
+theme_override_constants/separation = 20
 
 [node name="YearLabel" type="Label" parent="Margin/VBox/TopBar"]
 unique_name_in_owner = true
@@ -62,44 +62,181 @@ text = "Очки влади: 3"
 
 [node name="NewGameButton" type="Button" parent="Margin/VBox/TopBar"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(160, 48)
+custom_minimum_size = Vector2(150, 48)
 layout_mode = 2
 text = "Нова гра"
+
+[node name="Resources" type="Label" parent="Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HeaderLabel"
+text = "Скарбниця"
+clip_text = true
 
 [node name="Body" type="HBoxContainer" parent="Margin/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 12
+theme_override_constants/separation = 10
 
-[node name="StatsPanel" type="PanelContainer" parent="Margin/VBox/Body"]
-custom_minimum_size = Vector2(330, 0)
-layout_mode = 2
-
-[node name="Stats" type="RichTextLabel" parent="Margin/VBox/Body/StatsPanel"]
+[node name="Tabs" type="TabContainer" parent="Margin/VBox/Body"]
 unique_name_in_owner = true
 layout_mode = 2
-bbcode_enabled = true
-theme_override_font_sizes/normal_font_size = 18
-theme_override_font_sizes/bold_font_size = 18
-
-[node name="PhasePanel" type="PanelContainer" parent="Margin/VBox/Body"]
-layout_mode = 2
 size_flags_horizontal = 3
-size_flags_stretch_ratio = 2.0
+current_tab = 0
 
-[node name="Scroll" type="ScrollContainer" parent="Margin/VBox/Body/PhasePanel"]
+[node name="Year" type="PanelContainer" parent="Margin/VBox/Body/Tabs"]
+layout_mode = 2
+metadata/_tab_index = 0
+
+[node name="Scroll" type="ScrollContainer" parent="Margin/VBox/Body/Tabs/Year"]
 unique_name_in_owner = true
 layout_mode = 2
 horizontal_scroll_mode = 0
 
-[node name="PhaseBox" type="VBoxContainer" parent="Margin/VBox/Body/PhasePanel/Scroll"]
+[node name="YearBox" type="VBoxContainer" parent="Margin/VBox/Body/Tabs/Year/Scroll"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 10
 
+[node name="Internal" type="HBoxContainer" parent="Margin/VBox/Body/Tabs"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+metadata/_tab_index = 1
+
+[node name="InfoPanel" type="PanelContainer" parent="Margin/VBox/Body/Tabs/Internal"]
+custom_minimum_size = Vector2(340, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="InternalInfo" type="RichTextLabel" parent="Margin/VBox/Body/Tabs/Internal/InfoPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+bbcode_enabled = true
+theme_override_font_sizes/normal_font_size = 18
+theme_override_font_sizes/bold_font_size = 18
+theme_override_font_sizes/italics_font_size = 16
+
+[node name="ActionsPanel" type="PanelContainer" parent="Margin/VBox/Body/Tabs/Internal"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.3
+
+[node name="Scroll" type="ScrollContainer" parent="Margin/VBox/Body/Tabs/Internal/ActionsPanel"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="InternalActions" type="VBoxContainer" parent="Margin/VBox/Body/Tabs/Internal/ActionsPanel/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="Foreign" type="HBoxContainer" parent="Margin/VBox/Body/Tabs"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+metadata/_tab_index = 2
+
+[node name="InfoPanel" type="PanelContainer" parent="Margin/VBox/Body/Tabs/Foreign"]
+custom_minimum_size = Vector2(340, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ForeignInfo" type="RichTextLabel" parent="Margin/VBox/Body/Tabs/Foreign/InfoPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+bbcode_enabled = true
+theme_override_font_sizes/normal_font_size = 18
+theme_override_font_sizes/bold_font_size = 18
+theme_override_font_sizes/italics_font_size = 16
+
+[node name="ActionsPanel" type="PanelContainer" parent="Margin/VBox/Body/Tabs/Foreign"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.3
+
+[node name="Scroll" type="ScrollContainer" parent="Margin/VBox/Body/Tabs/Foreign/ActionsPanel"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="ForeignActions" type="VBoxContainer" parent="Margin/VBox/Body/Tabs/Foreign/ActionsPanel/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="Military" type="HBoxContainer" parent="Margin/VBox/Body/Tabs"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+metadata/_tab_index = 3
+
+[node name="InfoPanel" type="PanelContainer" parent="Margin/VBox/Body/Tabs/Military"]
+custom_minimum_size = Vector2(340, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="MilitaryInfo" type="RichTextLabel" parent="Margin/VBox/Body/Tabs/Military/InfoPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+bbcode_enabled = true
+theme_override_font_sizes/normal_font_size = 18
+theme_override_font_sizes/bold_font_size = 18
+theme_override_font_sizes/italics_font_size = 16
+
+[node name="ActionsPanel" type="PanelContainer" parent="Margin/VBox/Body/Tabs/Military"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.3
+
+[node name="Scroll" type="ScrollContainer" parent="Margin/VBox/Body/Tabs/Military/ActionsPanel"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="MilitaryActions" type="VBoxContainer" parent="Margin/VBox/Body/Tabs/Military/ActionsPanel/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="Economy" type="HBoxContainer" parent="Margin/VBox/Body/Tabs"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+metadata/_tab_index = 4
+
+[node name="InfoPanel" type="PanelContainer" parent="Margin/VBox/Body/Tabs/Economy"]
+custom_minimum_size = Vector2(340, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="EconomyInfo" type="RichTextLabel" parent="Margin/VBox/Body/Tabs/Economy/InfoPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+bbcode_enabled = true
+theme_override_font_sizes/normal_font_size = 18
+theme_override_font_sizes/bold_font_size = 18
+theme_override_font_sizes/italics_font_size = 16
+
+[node name="ActionsPanel" type="PanelContainer" parent="Margin/VBox/Body/Tabs/Economy"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.3
+
+[node name="Scroll" type="ScrollContainer" parent="Margin/VBox/Body/Tabs/Economy/ActionsPanel"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="EconomyActions" type="VBoxContainer" parent="Margin/VBox/Body/Tabs/Economy/ActionsPanel/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
 [node name="ChroniclePanel" type="PanelContainer" parent="Margin/VBox/Body"]
-custom_minimum_size = Vector2(300, 0)
+custom_minimum_size = Vector2(270, 0)
 layout_mode = 2
 
 [node name="ChronicleBox" type="VBoxContainer" parent="Margin/VBox/Body/ChroniclePanel"]
