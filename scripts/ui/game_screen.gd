@@ -5,7 +5,12 @@ extends Control
 ## Події року приходять листами (LetterView) поверх екрана.
 ## У кожному вікні ліворуч показники, праворуч його розпорядження.
 
+## Цілі-полки: такі розпорядження віддають з карти, а не з вкладок.
+const MAP_TARGETS := ["regiment", "rival_regiment", "rebel_regiment", "occupied_regiment"]
 const WINDOW_TABS := ["internal", "foreign", "military", "economy"]
+## Порядок показників у прогнозі кінця року.
+const FORECAST_KEYS := ["unity", "money", "population", "starshyna", "gentry", "cossacks", "commoners", "sich",
+	"authority", "moscow", "poland", "crimea", "ottomans", "other_bank", "tension"]
 
 @onready var year_label: Label = %YearLabel
 @onready var resources_label: RichTextLabel = %Resources
@@ -45,6 +50,16 @@ var _letter_event_id: String = ""
 var _letter_hidden: bool = false
 ## Кнопки розпоряджень під карткою обраного полку.
 var _regiment_actions: VBoxContainer
+## Перше натискання «Завершити рік» з невитраченою владою лише попереджає.
+var _confirm_end: bool = false
+## Графік партії над літописом.
+var _chart: HistoryChart
+## Рекорд уже записано (щоб не писати двічі).
+var _record_saved: bool = false
+## Карта зовнішньої політики й обрана на ній держава ("hetmanate" — огляд).
+var _dip_map: DiplomacyMap
+var _dip_selected: String = "hetmanate"
+var _dip_strip: HFlowContainer
 
 
 func _ready() -> void:
@@ -70,13 +85,40 @@ func _ready() -> void:
 	_regiment_actions.add_theme_constant_override("separation", 4)
 	vb.add_child(_regiment_actions)
 	map_view.regiment_pressed.connect(_on_regiment_pressed)
+	_build_foreign_tab()
+	var chron_panel := chronicle.get_parent()
+	var chron_box := VBoxContainer.new()
+	chron_panel.remove_child(chronicle)
+	_chart = HistoryChart.new()
+	chron_box.add_child(_chart)
+	chronicle.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	chron_box.add_child(chronicle)
+	chron_panel.add_child(chron_box)
 	for line in game.chronicle:
 		chronicle.append_text(line + "\n")
 	game.logged.connect(_on_logged)
 	game.changed.connect(_refresh)
-	end_year_button.pressed.connect(game.end_year)
+	end_year_button.pressed.connect(_on_end_year)
 	new_game_button.pressed.connect(_on_new_game)
 	_refresh()
+
+
+func _on_end_year() -> void:
+	var left := _available_total()
+	if not _confirm_end and game.power_points > 0 and left > 0:
+		_confirm_end = true
+		end_year_button.text = "Ще %d ОВ. Завершити?" % game.power_points
+		hint_label.text = "Лишилось очок влади: %d, доступних розпоряджень: %d. Натисніть ще раз, щоб завершити рік." % [game.power_points, left]
+		return
+	_confirm_end = false
+	game.end_year()
+
+
+func _available_total() -> int:
+	var n := 0
+	for w: String in WINDOW_TABS:
+		n += _available_count(w)
+	return n
 
 
 func _on_logged(text: String) -> void:
@@ -90,15 +132,20 @@ func _on_new_game() -> void:
 
 func _refresh() -> void:
 	year_label.text = "Року %d" % game.year
-	resources_label.text = "Скарбниця [b][color=#e8c56a]%.0f[/color][/b]  Єдність [b][color=#e8c56a]%d[/color][/b]  Люд [b][color=#e8c56a]%d[/color][/b]  Авторитет [b][color=#e8c56a]%d[/color][/b]  Полків [b][color=#e8c56a]%d/%d[/color][/b]" % [
-		game.stat("money"), roundi(game.stat("unity")), roundi(game.stat("population")), roundi(game.stat("authority")),
+	var fc := game.forecast()
+	resources_label.text = "Скарбниця [b][color=#e8c56a]%.0f[/color][/b]%s  Єдність [b][color=#e8c56a]%d[/color][/b]%s  Люд [b][color=#e8c56a]%d[/color][/b]  Авторитет [b][color=#e8c56a]%d[/color][/b]  Полків [b][color=#e8c56a]%d/%d[/color][/b]" % [
+		game.stat("money"), _delta_mark("money", fc), roundi(game.stat("unity")), _delta_mark("unity", fc),
+		roundi(game.stat("population")), roundi(game.stat("authority")),
 		game.controlled_count(), game.regiments.size()]
-	resources_label.tooltip_text = "Авторитет — міжнародний авторитет. " + str(data.windows.get("authority_help", ""))
+	resources_label.tooltip_text = "Стрілки — зміна до кінця року, якщо нічого не робити.\n\n%s\n\nАвторитет — міжнародний авторитет. %s" % [
+		_forecast_plain(fc), str(data.windows.get("authority_help", ""))]
 	ruler_portrait.texture = UiUtil.portrait(str(game.character.get("id", "")))
 	ruler_label.text = str(game.character.get("name", ""))
 	ruler_label.tooltip_text = "Столиця — %s" % data.regiment(game.capital_id).get("city", "")
 	ruler_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	power_label.text = "Влада %d" % game.power_points
+	var y0 := int(data.rules.get("start_year", 1657))
+	_chart.set_history(game.history, y0, y0 + game.max_turns - 1)
 	_refresh_map()
 
 	var phase := game.phase()
@@ -108,7 +155,8 @@ func _refresh() -> void:
 	_fill_military()
 	_fill_economy()
 	for w: String in WINDOW_TABS:
-		_fill_actions(w)
+		if w != "foreign":
+			_fill_actions(w)
 
 	# Нові події року відкривають вкладку «Рік».
 	if phase != "orders" and phase != _last_phase:
@@ -116,6 +164,8 @@ func _refresh() -> void:
 	_last_phase = phase
 	_refresh_letter(phase)
 	end_year_button.disabled = phase != "orders"
+	_confirm_end = false
+	end_year_button.text = "Завершити рік"
 	match phase:
 		"events":
 			hint_label.text = "Листів цього року: %d. Дайте відповідь на кожен." % game.event_queue.size()
@@ -248,14 +298,14 @@ func _fill_regiment_actions() -> void:
 	else:
 		kinds = ["regiment"]
 	for a: Dictionary in data.actions:
-		if not kinds.has(str(a.get("target", ""))):
+		if not kinds.has(str(a.get("target", ""))) or not game.action_relevant(a):
 			continue
 		var reason := game.action_block_reason(a["id"], id)
 		if reason.begins_with("Цей полк не розорений"):
 			continue
-		var cost := "%d ОВ" % int(a.get("pp", 0))
-		if float(a.get("money", 0)) > 0:
-			cost += ", %d зл." % int(a["money"])
+		var cost := "%d ОВ" % game.action_pp(a)
+		if game.action_money(a) > 0:
+			cost += ", %s зл." % _num(game.action_money(a))
 		var b := Button.new()
 		b.text = "%s · %s" % [a["name"], cost]
 		var effects_line := ", ".join(game.describe_effects(a.get("effects", {})))
@@ -323,7 +373,12 @@ func _show_overview() -> void:
 		var id: String = tab_list[i]["id"]
 		lines.append("• %s — доступно %d" % [tab_list[i]["title"], _available_count(id)])
 	lines.append("")
-	lines.append("[b]Прогноз скарбниці:[/b] %s за рік" % _money(float(game.income_breakdown()["total"])))
+	lines.append("[b]Прогноз на кінець року[/b] [i](якщо нічого не робити)[/i]:")
+	var fc := game.forecast()
+	for key: String in FORECAST_KEYS:
+		if not fc.has(key):
+			continue
+		lines.append(_forecast_line(key, fc))
 	var warnings := _warnings()
 	if not warnings.is_empty():
 		lines.append("")
@@ -335,6 +390,9 @@ func _show_overview() -> void:
 
 func _warnings() -> PackedStringArray:
 	var w: PackedStringArray = []
+	var dep := game.deposition_warning()
+	if dep != "":
+		w.append("[b]%s[/b]" % dep)
 	for key in ["unity", "starshyna", "gentry", "cossacks", "commoners", "sich"]:
 		if game.stat(key) < 30:
 			w.append("%s: лише %d" % [data.stat_name(key), roundi(game.stat(key))])
@@ -357,7 +415,7 @@ func _warnings() -> PackedStringArray:
 func _available_count(window: String) -> int:
 	var n := 0
 	for a: Dictionary in data.actions:
-		if a.get("window", "") != window:
+		if game.action_window(a) != window or not game.action_relevant(a):
 			continue
 		var kind := str(a.get("target", ""))
 		var ids: Array = [""] if kind == "" else _target_ids(kind)
@@ -372,6 +430,23 @@ func _show_result() -> void:
 	_add_header(year_box, game.result_title)
 	_add_text(year_box, game.result_text)
 	_add_text(year_box, "Рік: %d. Єдність: %d. Полків під булавою: %d." % [game.year, roundi(game.stat("unity")), game.controlled_count()])
+	var sc := game.score()
+	var cid := str(game.character.get("id", ""))
+	var best := _best_score(cid)
+	if not _record_saved:
+		_record_saved = true
+		if int(sc["total"]) > best:
+			_save_best(cid, int(sc["total"]))
+	var lines: PackedStringArray = []
+	lines.append("[b]Підсумковий бал: %d[/b]%s" % [int(sc["total"]), "  [color=#2f6b1f][b]Новий рекорд за цього гетьмана![/b][/color]" if int(sc["total"]) > best else "  (рекорд — %d)" % best])
+	var parts: PackedStringArray = []
+	for k: String in sc["parts"]:
+		if int(sc["parts"][k]) != 0:
+			parts.append("%s %d" % [k, int(sc["parts"][k])])
+	lines.append("[i]%s[/i]" % ", ".join(parts))
+	lines.append("")
+	lines.append("[b]А в історії:[/b] %s гетьманував %s. %s" % [game.character.get("name", ""), game.character.get("years", ""), _history_note()])
+	_add_text(year_box, "\n".join(lines))
 	var again := UiUtil.make_button("Почати нову партію")
 	again.pressed.connect(_on_new_game)
 	year_box.add_child(again)
@@ -381,6 +456,7 @@ func _show_result() -> void:
 
 func _fill_internal() -> void:
 	var t: PackedStringArray = []
+	_append_goal(t)
 	t.append("[b]Стани[/b] (вага — вплив на єдність)")
 	var weights: Dictionary = data.rules.get("estate_weights", {})
 	for e: Dictionary in data.windows.get("estates", []):
@@ -398,58 +474,62 @@ func _fill_internal() -> void:
 
 
 func _fill_foreign() -> void:
-	var t: PackedStringArray = []
-	t.append("[b]Сусідні держави[/b]")
-	for p: Dictionary in data.windows.get("powers", []):
-		var key: String = p["id"]
-		t.append("%s — %s" % [_line(key), _power_status(p)])
-		t.append("[i]%s[/i]" % p.get("text", ""))
-	t.append("")
-	t.append("[b]Війни[/b]")
-	var wars := game.active_wars()
-	if wars.is_empty():
-		t.append("Миру ніхто не порушує.")
-	for p: String in wars:
-		t.append("[color=#a01010][b]%s[/b][/color]: рахунок війни %+d. При +3 ворог просить миру, при −3 диктує свій." % [data.powers.get(p, p), int(game.war_score.get(p, 0))])
-	t.append("")
-	t.append("[b]Чинні договори[/b]")
-	var treaties: Dictionary = data.diplomacy.get("treaties", {})
-	var active := game.active_treaties()
-	if active.is_empty():
-		t.append("Жодного: Гетьманщина сама по собі.")
-	for tid: String in active:
-		var tr: Dictionary = treaties[tid]
-		t.append("[b]%s[/b]" % tr.get("title", tid))
-		var parts: PackedStringArray = []
-		for enemy: String in (tr.get("allies", {}) as Dictionary):
-			parts.append("%s %d тис." % [_enemy_short(enemy), int(tr["allies"][enemy])])
-		var eff := UiUtil.effects_text(data, tr.get("per_year", {}))
-		var extra := ""
-		if float(tr.get("income", 0)) > 0:
-			extra = ", скарбниця +%d" % int(tr["income"])
-		t.append("[i]%s[/i]" % tr.get("summary", ""))
-		t.append("Союзне військо в бою проти: %s" % ", ".join(parts))
-		t.append("Щороку: %s%s." % [eff, extra])
-	t.append("")
-	t.append("[b]Інший берег[/b]")
-	if game.flags.has("united"):
-		t.append("Береги знову разом під вашою булавою.")
-	elif game.flags.has("split"):
-		t.append("%s, гетьман %s" % [_line("other_bank"), game.rival_character.get("name", "?")])
-		t.append("Його військо ~%d тис., покровитель — %s. Щороку він діє проти вас: підбурює полковників, шле посольства, ходить у набіги." % [
-			roundi(game.rival_army), data.powers.get(game.rival_patron(), "")])
-		var cond := game.union_conditions()
-		t.append("Умови унії:")
-		t.append("%s відносини з іншим берегом ≥ 80" % _mark(cond["relations"]))
-		t.append("%s авторитет ≥ 40" % _mark(cond["authority"]))
-		t.append("%s військо ≥ 1,3 суперника або протектор ≥ 70" % _mark(cond["army_or_protector"]))
-		t.append("Далі — чекати нагоди (смерть, полон чи скинення суперника).")
-	else:
-		t.append("Гетьманщина ще єдина. Ворожнеча берегів росте щороку; ради її гальмують.")
-	t.append("")
-	t.append("[b]Міжнародний авторитет:[/b] %d" % roundi(game.stat("authority")))
-	t.append("[i]%s[/i]" % data.windows.get("authority_help", ""))
-	(infos["foreign"] as RichTextLabel).text = "\n".join(t)
+	ForeignCard.fill(self, action_boxes["foreign"], _dip_selected)
+	if _dip_map != null:
+		_dip_map.selected = _dip_selected
+		_dip_map.queue_redraw()
+	_fill_dip_strip()
+
+
+## Вкладка «Зовнішня політика»: ліворуч карта держав, праворуч картка обраної.
+func _build_foreign_tab() -> void:
+	var info_label: RichTextLabel = infos["foreign"]
+	var panel := info_label.get_parent()
+	panel.remove_child(info_label)
+	info_label.queue_free()
+	infos.erase("foreign")
+	(panel as Control).size_flags_stretch_ratio = 1.25
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 6)
+	panel.add_child(vb)
+	_dip_map = DiplomacyMap.new()
+	_dip_map.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_dip_map.custom_minimum_size = Vector2(300, 240)
+	_dip_map.setup(game)
+	_dip_map.power_pressed.connect(_on_power_pressed)
+	vb.add_child(_dip_map)
+	_dip_strip = HFlowContainer.new()
+	_dip_strip.add_theme_constant_override("h_separation", 4)
+	_dip_strip.add_theme_constant_override("v_separation", 4)
+	vb.add_child(_dip_strip)
+	var actions_panel := (action_boxes["foreign"] as Control).get_parent().get_parent() as Control
+	actions_panel.size_flags_stretch_ratio = 1.0
+
+
+func _fill_dip_strip() -> void:
+	if _dip_strip == null:
+		return
+	_clear(_dip_strip)
+	for pid: String in _dip_map.visible_powers():
+		var b := Button.new()
+		var label := _dip_map.short_name(pid)
+		if pid != "hetmanate":
+			label += " %d" % roundi(game.stat(pid))
+		if game.at_war(pid):
+			label += " ⚔"
+		b.text = label
+		b.custom_minimum_size = Vector2(0, 46)
+		b.add_theme_font_size_override("font_size", 18)
+		b.theme_type_variation = &"SelectedButton" if pid == _dip_selected else &""
+		b.pressed.connect(_on_power_pressed.bind(pid))
+		_dip_strip.add_child(b)
+
+
+func _on_power_pressed(pid: String) -> void:
+	_dip_selected = pid
+	_fill_foreign()
+	var scroll := (action_boxes["foreign"] as Control).get_parent() as ScrollContainer
+	scroll.scroll_vertical = 0
 
 
 func _power_status(p: Dictionary) -> String:
@@ -471,7 +551,8 @@ func _fill_military() -> void:
 	if wars.is_empty():
 		t.append("Війни немає.")
 	for p: String in wars:
-		t.append("[color=#a01010][b]Війна: %s[/b][/color], рахунок %+d" % [data.powers.get(p, p), int(game.war_score.get(p, 0))])
+		t.append("[color=#a01010][b]Війна: %s[/b][/color]: %s" % [data.powers.get(p, p), game.war_summary(p)])
+		t.append("[code]%s[/code]" % game.war_score_bar(p))
 	if game.flags.has("split") and not game.flags.has("united"):
 		t.append("Військо суперника: ~%d тис." % roundi(game.rival_army))
 	t.append("")
@@ -506,6 +587,8 @@ func _fill_economy() -> void:
 		t.append("Війна: %s" % _money(b["war"]))
 	if float(b["treaties"]) != 0.0:
 		t.append("Договори: %s" % _money(b["treaties"]))
+	if float(b.get("relations", 0)) != 0.0:
+		t.append("Дружба держав: %s" % _money(b["relations"]))
 	if float(b["bonus"]) != 0.0:
 		t.append("Бонус гетьмана й столиці: %s" % _money(b["bonus"]))
 	t.append("[b]Разом: %s[/b]" % _money(b["total"]))
@@ -560,18 +643,27 @@ func _fill_actions(window: String) -> void:
 	_add_header(box, "Розпорядження")
 	if game.phase() == "events":
 		_add_text(box, "[i]Спершу дайте відповідь на листи року (вкладка «Карта»).[/i]", 20)
-	for a: Dictionary in data.actions:
-		if a.get("window", "") == window:
-			_add_action_row(box, a)
+	# Дії з полками (призначити полковника, відбудувати, похід…) — лише на карті, у картці полку.
+	var on_map := false
+	# Власне розпорядження гетьмана — першим.
+	for own: bool in [true, false]:
+		for a: Dictionary in data.actions:
+			if game.action_window(a) == window and game.action_relevant(a) and own != (a.get("characters", []) as Array).is_empty():
+				if str(a.get("target", "")) in MAP_TARGETS:
+					on_map = true
+					continue
+				_add_action_row(box, a)
+	if on_map:
+		_add_text(box, "[i]Дії з окремими полками — на вкладці «Карта»: торкніться полку.[/i]", 19)
 
 
-func _add_action_row(box: VBoxContainer, a: Dictionary) -> void:
+func _add_action_row(box: VBoxContainer, a: Dictionary, fixed_target: String = "", use_fixed: bool = false) -> void:
 	var id: String = a["id"]
 	var row := VBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
-	var cost := "%d ОВ" % int(a.get("pp", 0))
-	if float(a.get("money", 0)) > 0:
-		cost += ", %d тис. зл." % int(a["money"])
+	var cost := "%d ОВ" % game.action_pp(a)
+	if game.action_money(a) > 0:
+		cost += ", %s тис. зл." % _num(game.action_money(a))
 	if float(a.get("authority", 0)) > 0:
 		cost += ", авторитет %d" % int(a["authority"])
 	var details := str(a.get("note", ""))
@@ -581,7 +673,10 @@ func _add_action_row(box: VBoxContainer, a: Dictionary) -> void:
 	var effects_line := ", ".join(game.describe_effects(effects))
 	if effects_line != "":
 		details = effects_line + (". " + details if details != "" else "")
-	var button := UiUtil.make_button("%s (%s)\n%s" % [a["name"], cost, details])
+	var title := str(a["name"])
+	if not (a.get("characters", []) as Array).is_empty():
+		title = "★ " + title + " — лише ваш гетьман"
+	var button := UiUtil.make_button("%s (%s)\n%s" % [title, cost, details])
 	row.add_child(button)
 	if str(a.get("desc", "")) != "":
 		var desc := Label.new()
@@ -592,7 +687,7 @@ func _add_action_row(box: VBoxContainer, a: Dictionary) -> void:
 		row.add_child(desc)
 
 	var target_kind := str(a.get("target", ""))
-	if target_kind != "":
+	if target_kind != "" and not use_fixed:
 		var picker := OptionButton.new()
 		picker.custom_minimum_size = Vector2(0, 48)
 		picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -604,14 +699,19 @@ func _add_action_row(box: VBoxContainer, a: Dictionary) -> void:
 		if not ids.has(current) and not ids.is_empty():
 			current = ids[0]
 		_targets[id] = current
-		picker.select(maxi(0, ids.find(current)))
+		if not ids.is_empty():
+			picker.select(maxi(0, ids.find(current)))
 		picker.item_selected.connect(_on_target_selected.bind(id, ids))
 		row.add_child(picker)
 
-	var reason := game.action_block_reason(id, str(_targets.get(id, "")))
+	var target := fixed_target if use_fixed else str(_targets.get(id, ""))
+	var reason := game.action_block_reason(id, target)
 	button.disabled = reason != ""
 	button.tooltip_text = reason
-	button.pressed.connect(_on_action_pressed.bind(id))
+	if use_fixed:
+		button.pressed.connect(func() -> void: game.do_action(id, fixed_target))
+	else:
+		button.pressed.connect(_on_action_pressed.bind(id))
 	box.add_child(row)
 	if reason != "" and game.phase() == "orders":
 		var why := Label.new()
@@ -680,7 +780,7 @@ func _target_name(kind: String, id: String) -> String:
 		"power":
 			return str(data.powers.get(id, id))
 		"war_power":
-			return "%s (рахунок війни %+d)" % [data.powers.get(id, id), int(game.war_score.get(id, 0))]
+			return "%s (рахунок війни %+d %%)" % [data.powers.get(id, id), game.war_score_of(id)]
 		"occupied_regiment":
 			return "%s полк (%s)" % [data.regiment(id).get("name", id), data.powers.get(game.occupier(id), "")]
 		"rebel_regiment":
@@ -729,3 +829,111 @@ func _add_text(box: VBoxContainer, bbcode: String, font_size: int = 22) -> void:
 func _enemy_short(side: String) -> String:
 	var names := {"moscow": "Москви", "poland": "Корони", "crimea": "орди", "ottomans": "турків", "rival": "суперника з-за Дніпра"}
 	return str(names.get(side, side))
+
+
+# ---------------------------------------------------------------- прогноз
+
+## Стрілка зміни показника до кінця року для верхньої панелі.
+func _delta_mark(key: String, fc: Dictionary) -> String:
+	if game.game_over:
+		return ""
+	var d := game.forecast_change(key, fc)
+	if absf(d) < 0.5:
+		return ""
+	var up := d > 0
+	return " [font_size=16][color=%s]%s%d[/color][/font_size]" % ["#9fd08a" if up else "#f08a72", "▲" if up else "▼", absi(roundi(d))]
+
+
+## Рядок прогнозу: «Єдність 65 → 61 (−4): настрій станів +1, Руїна −3, ...».
+func _forecast_line(key: String, fc: Dictionary) -> String:
+	var d := game.forecast_change(key, fc)
+	var now := game.stat(key)
+	var good := d >= 0.0
+	if key == "tension":
+		good = d <= 0.0
+	var reasons: PackedStringArray = []
+	for p: Array in fc[key]:
+		reasons.append("%s %s" % [str(p[0]), _signed_num(float(p[1]))])
+	return "• %s %d → %d ([color=%s]%s[/color]): %s" % [data.stat_name(key).get_slice(",", 0), roundi(now), roundi(now + d),
+		"#2f6b1f" if good else "#a01010", _signed_num(d), ", ".join(reasons)]
+
+
+func _forecast_plain(fc: Dictionary) -> String:
+	var out: PackedStringArray = []
+	for key: String in FORECAST_KEYS:
+		if not fc.has(key):
+			continue
+		var reasons: PackedStringArray = []
+		for p: Array in fc[key]:
+			reasons.append("%s %s" % [str(p[0]), _signed_num(float(p[1]))])
+		out.append("%s %s: %s" % [data.stat_name(key).get_slice(",", 0), _signed_num(game.forecast_change(key, fc)), ", ".join(reasons)])
+	return "\n".join(out)
+
+
+static func _signed_num(v: float) -> String:
+	var r := roundi(v)
+	if absf(v - r) > 0.05 and absf(v) < 10.0:
+		return ("+%.1f" % v if v > 0 else "−%.1f" % absf(v)).replace(".", ",")
+	return "+%d" % r if r > 0 else ("−%d" % absi(r) if r < 0 else "0")
+
+
+## Гетьман: стиль, особливість, слабкість і особиста мета з поступом.
+func _append_goal(t: PackedStringArray) -> void:
+	var c := game.character
+	t.append("[b]Гетьман: %s[/b] — %s" % [c.get("name", ""), c.get("style", "")])
+	t.append("[i]%s[/i]" % c.get("special", ""))
+	if str(c.get("weakness", "")) != "":
+		t.append("[color=#a01010]Слабкість:[/color] %s" % c["weakness"])
+	var goal: Dictionary = c.get("goal", {})
+	if not goal.is_empty():
+		var state := ""
+		match game.goal_state:
+			"done":
+				state = " [color=#2f6b1f][b]— досягнуто![/b][/color]"
+			"failed":
+				state = " [color=#a01010][b]— не вдалося[/b][/color]"
+		t.append("[b]Особиста мета: «%s»[/b]%s" % [goal.get("title", ""), state])
+		t.append("%s Нагорода: %s" % [goal.get("text", ""), goal.get("reward_text", "")])
+		if game.goal_state == "":
+			for item: Array in game.goal_progress():
+				t.append("%s %s" % [_mark(bool(item[1])), item[0]])
+	t.append("")
+
+
+static func _num(v: float) -> String:
+	if is_equal_approx(v, roundf(v)):
+		return str(roundi(v))
+	return ("%.1f" % v).replace(".", ",")
+
+
+# ---------------------------------------------------------------- рекорди
+
+const RECORDS_PATH := "user://records.cfg"
+
+
+func _best_score(cid: String) -> int:
+	var cfg := ConfigFile.new()
+	if cfg.load(RECORDS_PATH) != OK:
+		return 0
+	return int(cfg.get_value("best", cid, 0))
+
+
+func _save_best(cid: String, value: int) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(RECORDS_PATH)
+	cfg.set_value("best", cid, value)
+	cfg.save(RECORDS_PATH)
+
+
+## Коротке порівняння з історією: скільки ви протрималися проти історичного гетьмана.
+func _history_note() -> String:
+	var years := str(game.character.get("years", ""))
+	var last := 0
+	for part in years.replace("–", " ").replace(",", " ").replace("(", " ").split(" ", false):
+		if part.is_valid_int() and int(part) > 1600:
+			last = maxi(last, int(part))
+	if last == 0:
+		return ""
+	if game.year > last:
+		return "Ви втримали булаву на %d р. довше, ніж він в історії." % (game.year - last)
+	return "Історія була до нього не ласкавіша."

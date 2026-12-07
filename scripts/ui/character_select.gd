@@ -12,7 +12,7 @@ var _buttons: Array = []
 func _ready() -> void:
 	var data := Session.data
 	for c: Dictionary in data.characters:
-		var b := UiUtil.make_button("%s\n%s, %s" % [c["name"], c["title"], c["years"]], 72)
+		var b := UiUtil.make_button("%s\nСкладність: %s" % [c["name"], UiUtil.difficulty(c)], 72)
 		b.icon = UiUtil.portrait(str(c["id"]))
 		b.add_theme_constant_override("icon_max_width", 54)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -41,6 +41,9 @@ func _on_character_pressed(id: String, button: Button) -> void:
 	var lines: PackedStringArray = []
 	lines.append("[font_size=28][b]%s[/b][/font_size]" % c["name"])
 	lines.append("[i]%s, %s[/i]" % [c["title"], c["years"]])
+	var diff: Dictionary = c.get("difficulty", {})
+	if not diff.is_empty():
+		lines.append("[b]Складність: %s.[/b] %s" % [UiUtil.difficulty(c), diff.get("note", "")])
 	lines.append("")
 	lines.append(str(c["bio"]))
 	lines.append("")
@@ -55,7 +58,17 @@ func _on_character_pressed(id: String, button: Button) -> void:
 		lines.append("[b]Розкол:[/b] напруга між берегами росте швидше")
 	if float(c.get("morale", 0)) != 0.0:
 		lines.append("[b]Мораль війська:[/b] " + UiUtil.signed(float(c["morale"])))
+	if str(c.get("style", "")) != "":
+		lines.append("[b]Стиль гри:[/b] " + str(c["style"]))
 	lines.append("[b]Особливість:[/b] " + str(c["special"]))
+	var unique := data.action(str(c.get("unique_action", "")))
+	if not unique.is_empty():
+		lines.append("[b]Власне розпорядження:[/b] %s — %s" % [unique.get("name", ""), unique.get("desc", "")])
+	if str(c.get("weakness", "")) != "":
+		lines.append("[b][color=#8b1a10]Слабкість:[/color][/b] " + str(c["weakness"]))
+	var goal: Dictionary = c.get("goal", {})
+	if not goal.is_empty():
+		lines.append("[b]Особиста мета «%s»:[/b] %s Нагорода: %s" % [goal.get("title", ""), goal.get("text", ""), goal.get("reward_text", "")])
 	lines.append("[b]Особисті події:[/b] " + str(c["personal_events"]))
 	info.text = "\n".join(lines)
 	info.scroll_to_line(0)

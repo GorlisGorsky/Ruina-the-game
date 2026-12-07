@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -75,7 +75,9 @@ func test_actions() -> bool:
 	check(not g.do_action("both_banks_council"), "рада обох берегів лише раз на рік")
 	check(g.do_action("embassy", "poland"), "посольство до РП")
 	check(not g.do_action("embassy", "other_bank"), "до іншого берега — лише після розколу")
-	check(g.power_points == 0, "очки влади витрачено")
+	check(g.power_points == 1, "перше посольство Виговського щороку без очка влади")
+	check(g.do_action("embassy", "moscow"), "друге посольство")
+	check(g.power_points == 0, "друге посольство вже коштує очко влади")
 	check(not g.do_action("elders_council"), "без ОВ нічого не зробиш")
 	# Гальмо напруги не більше −8 за рік
 	var g2 := RuinaGame.new(_data())
@@ -234,46 +236,114 @@ func test_battles() -> bool:
 	_resolve_events(g)
 	g.event_queue = [d.event("tatar_raid")]
 	g.choose_option(0)
-	check(g.current_event().get("id", "") == "battle", "вибір «бій» відкриває лист обозного з наказами")
-	check((g.current_event()["options"] as Array).size() == 4, "4 накази")
+	check(g.current_event().get("id", "") == "battle", "вибір «бій» відкриває лист обозного")
+	var opts: Array = g.current_event()["options"]
+	check(opts.size() == 6, "5 тактик і відступ")
+	check(str(g.current_event()["text"]).contains("Розвідка"), "у листі є донесення розвідки")
+	check(str(g.current_event()["text"]).contains("Лінія бою"), "у листі є лінія бою")
 	var army := g.stat("army")
 	g.choose_option(0)
-	check(g.current_event().get("id", "") == "battle_report", "після наказу приходить звістка з поля бою")
+	var rounds := 1
+	while g.current_event().get("id", "") == "battle":
+		check(str(g.current_event()["title"]).contains("раунд"), "наступний раунд бою")
+		g.choose_option(0)
+		rounds += 1
+	check(rounds <= 3, "не більше трьох раундів (%d)" % rounds)
+	check(g.current_event().get("id", "") == "battle_report", "після бою приходить звістка з поля")
 	check(g.stat("army") < army, "бій забирає людей")
 	check(["win", "draw", "loss"].has(g.last_battle.get("outcome", "")), "у бою є результат")
 	g.choose_option(0)
 	check(g.phase() == "orders", "звістка закриває бій")
-	# Відступ: без бою, малі втрати
+	# Відступ з першого раунду: малі втрати
 	g.event_queue = [d.event("tatar_raid")]
 	g.choose_option(0)
 	army = g.stat("army")
-	g.choose_option(3)
+	g.choose_option(5)
 	check(g.last_battle.get("outcome", "") == "retreat", "відступ без бою")
 	check(is_equal_approx(g.stat("army"), army - 1.0), "відступ коштує 1 тис.")
 	g.choose_option(0)
-	# Маневр недоступний за низької моралі
+	# Засідка недоступна за низької моралі, гармати — без вишколу
 	g.stats["morale"] = 40.0
+	g.stats["training"] = 0.0
 	g.event_queue = [d.event("tatar_raid")]
 	g.choose_option(0)
-	check(not g.option_available(g.current_event(), 2), "маневр потребує моралі ≥ 55")
+	var ids: Array = []
+	for o: Dictionary in g.current_event()["options"]:
+		ids.append(str(o.get("tactic", o.get("order", ""))))
+	check(not g.option_available(g.current_event(), ids.find("ambush")), "засідка потребує моралі ≥ 50")
+	check(not g.option_available(g.current_event(), ids.find("artillery")), "гармати потребують вишколу")
+	g.event_queue.clear()
+	# Тактика, що б'є задум ворога, зсуває лінію на нашу користь
+	var better := 0
+	for i in 40:
+		var g2 := RuinaGame.new(d)
+		g2.start("samoilovych", "nizhyn", 300 + i)
+		g2.stats["army"] = 15.0
+		g2.stats["morale"] = 60.0
+		g2.stats["training"] = 2.0
+		var ev := g2.battle_event({"enemy": 15, "enemy_side": "poland", "win": {}, "draw": {}, "loss": {}}, "тест")
+		var plan := str(ev["battle"]["enemy_plan"])
+		var counter := -1
+		var weak := -1
+		for k in (ev["options"] as Array).size():
+			var tid := str(ev["options"][k].get("tactic", ""))
+			if tid == "":
+				continue
+			if (g2._tactic(tid).get("beats", []) as Array).has(plan):
+				counter = k
+			if g2.loses_to(tid, plan):
+				weak = k
+		var g3 := RuinaGame.new(d)
+		g3.start("samoilovych", "nizhyn", 300 + i)
+		g3.stats = g2.stats.duplicate()
+		g2.event_queue = [ev]
+		g2.choose_option(counter)
+		g3.event_queue = [ev.duplicate(true)]
+		g3.choose_option(weak)
+		if float(g2.current_event()["battle"].get("line", 0)) > float(g3.current_event()["battle"].get("line", 0)):
+			better += 1
+	check(better >= 38, "контртактика краща за слабку (%d з 40)" % better)
 	# Ворожа Січ послаблює військо
 	var b := {"enemy": 10}
 	g.stats["sich"] = 50.0
 	var normal := g.our_strength(b)
 	g.stats["sich"] = 10.0
 	check(g.our_strength(b) < normal, "ворожа Січ − сила")
-	# Сильне військо майже завжди перемагає
+	# Сильне військо майже завжди перемагає, хоч би яку тактику обрало
 	var wins := 0
 	for i in 40:
-		var g2 := RuinaGame.new(d)
-		g2.start("bohun", "chyhyryn", 100 + i)
-		g2.stats["army"] = 40.0
-		g2.event_queue = [g2.battle_event({"enemy": 10, "win": {}, "draw": {}, "loss": {}}, "тест")]
-		g2.choose_option(0)
-		if g2.last_battle["outcome"] == "win":
+		var g4 := RuinaGame.new(d)
+		g4.start("bohun", "chyhyryn", 100 + i)
+		g4.stats["army"] = 40.0
+		g4.event_queue = [g4.battle_event({"enemy": 10, "win": {}, "draw": {}, "loss": {}}, "тест")]
+		_fight(g4, 0)
+		if g4.last_battle["outcome"] == "win":
 			wins += 1
-	check(wins >= 38, "40 тис. проти 10 тис. — перемога (%d з 40)" % wins)
+	check(wins >= 36, "40 тис. проти 10 тис. — перемога (%d з 40)" % wins)
+	# Рівні сили: результат залежить від тактики, а не наперед відомий
+	var outcomes := {}
+	for i in 60:
+		var g5 := RuinaGame.new(d)
+		g5.start("samoilovych", "nizhyn", 500 + i)
+		g5.stats["army"] = 15.0
+		g5.stats["morale"] = 50.0
+		g5.event_queue = [g5.battle_event({"enemy": 15, "enemy_side": "moscow", "win": {}, "draw": {}, "loss": {}}, "тест")]
+		_fight(g5, 2)
+		outcomes[g5.last_battle["key"]] = true
+	check(outcomes.size() >= 3, "за рівних сил бувають різні наслідки (%s)" % str(outcomes.keys()))
 	return true
+
+
+## Довести бій до кінця, щоразу обираючи варіант idx (або перший доступний).
+func _fight(g: RuinaGame, idx: int) -> void:
+	var guard := 0
+	while g.phase() == "events" and g.current_event().get("id", "") == "battle" and guard < 10:
+		guard += 1
+		var ev := g.current_event()
+		if g.option_available(ev, idx):
+			g.choose_option(idx)
+		else:
+			_choose_first_available(g)
 
 
 func test_campaign_and_authority() -> bool:
@@ -296,7 +366,7 @@ func test_campaign_and_authority() -> bool:
 	g.stats["morale"] = 80.0
 	check(g.do_action("campaign", rival_ids[0]), "похід на полк суперника")
 	check(g.current_event().get("id", "") == "battle", "похід — це бій")
-	g.choose_option(0)
+	_fight(g, 0)
 	if g.last_battle["outcome"] == "win":
 		check(g.regiments[rival_ids[0]]["owner"] == RuinaGame.PLAYER, "перемога — полк наш")
 	_resolve_events(g)
@@ -349,11 +419,11 @@ func test_wars_and_treaties() -> bool:
 	check(offensive, "ворог наступає листом із наказами")
 	var target := str(g.current_event()["battle"].get("target", ""))
 	check(g.threatened_regiments().has(target), "полк під ударом позначено на карті")
-	g.choose_option(3)
+	g.choose_option(5)
 	check(int(g.war_score["crimea"]) < 0, "відступ псує рахунок війни")
 	g.event_queue.clear()
 	# Перемоги ведуть до миру
-	g.war_score["crimea"] = 3
+	g.war_score["crimea"] = 60
 	g._queue_war_events()
 	check(g.current_event().get("id", "") == "war_peace", "після перемог ворог просить миру")
 	var money := g.stat("money")
@@ -403,14 +473,27 @@ func test_rival_turn() -> bool:
 	g.begin_year()
 	g.choose_option(0)
 	_resolve_events(g)
-	g._rival_turn()
-	check(not g.rival_news.is_empty(), "суперник щороку щось робить")
+	var tries := 0
+	while g.rival_news.is_empty() and tries < 20:
+		tries += 1
+		g._rival_turn()
+	check(not g.rival_news.is_empty(), "суперник діє листом (не кожного року)")
 	g.begin_year()
 	var found := false
 	for ev: Dictionary in g.event_queue:
 		if ev.get("id", "") == "rival_news":
 			found = true
 	check(found, "звістки з-за Дніпра приходять листом")
+	# 0.3.9: «збирає військо» — лише рядок у літописі, без листа.
+	var quiet := 0
+	for i in 40:
+		g.rival_news = {}
+		var before := g.rival_army
+		g._rival_turn()
+		if g.rival_news.is_empty():
+			quiet += 1
+			check(g.rival_army > before, "тихий рік: військо суперника росте")
+	check(quiet > 5 and quiet < 40, "частина років без листа з-за Дніпра (%d з 40)" % quiet)
 	_resolve_events(g)
 	# Зрада полку з низькою вірністю
 	var own := ""
@@ -485,7 +568,7 @@ func test_occupation() -> bool:
 		if str(b["target"]) == g.capital_id:
 			continue
 		g.event_queue = [g.battle_event(b, "тест")]
-		g.choose_option(0)
+		_fight(g, 0)
 		if g.occupier(str(b["target"])) == "moscow":
 			occupied = true
 			break
@@ -502,7 +585,7 @@ func test_occupation() -> bool:
 	g.regiments[occ_id]["owner"] = "moscow"
 	# Мир після перемог повертає землі
 	g.event_queue.clear()
-	g.war_score["moscow"] = 3
+	g.war_score["moscow"] = 60
 	g._queue_war_events()
 	check(g.describe_option(g.current_event()["options"][0]).contains("повернуться"), "опис миру каже про повернення полків")
 	g.choose_option(0)
@@ -510,7 +593,7 @@ func test_occupation() -> bool:
 	# Тяжкий мир залишає землі ворогові
 	g.set_flag("war_poland")
 	g.regiments[occ_id]["owner"] = "poland"
-	g.war_score["poland"] = -3
+	g.war_score["poland"] = -60
 	g.event_queue.clear()
 	g._queue_war_events()
 	g.choose_option(0)
@@ -663,6 +746,12 @@ func test_event_consistency() -> bool:
 						var ev := g.current_event()
 						var id := str(ev.get("id", ""))
 						var from_data := not d.event(id).is_empty() and id != "split"
+						if from_data and not g.event_still_valid(ev):
+							bad += 1
+							push_error("%d: подія %s уже не відповідає стану (війна чи договір змінилися цього року)" % [g.year, id])
+						if not from_data and not g._dynamic_still_valid(ev):
+							bad += 1
+							push_error("%d: лист %s про війну чи договір, яких уже немає" % [g.year, id])
 						if from_data:
 							seen[id] = true
 							var problem := _event_problem(g, ev, groups, once_seen)
@@ -709,7 +798,8 @@ func test_event_consistency() -> bool:
 	var never: PackedStringArray = []
 	for ev: Dictionary in d.events:
 		var id := str(ev["id"])
-		if id in ["split", "union_chance", "rival_attack"]:
+		# Ремство станів тут не настає: тест тримає старшину й козацтво ≥ 35 (перевірено в test_forecast).
+		if id in ["split", "union_chance", "rival_attack", "starshyna_grumble", "cossacks_grumble"]:
 			continue
 		if not seen.has(id):
 			never.append(id)
@@ -745,3 +835,322 @@ func _event_problem(g: RuinaGame, ev: Dictionary, groups: Dictionary, once_seen:
 	if not in_window:
 		return "поза роками подій"
 	return ""
+
+
+## 0.3.6: прогноз кінця року збігається з тим, що end_year справді робить.
+func test_forecast() -> bool:
+	var d := _data()
+	var checked := 0
+	for c: Dictionary in d.characters:
+		for seed_value in [3, 9]:
+			var g := RuinaGame.new(d)
+			g.start(c["id"], "chyhyryn", seed_value)
+			for y in 6:
+				if g.game_over:
+					break
+				_resolve_events(g)
+				if g.game_over or g.phase() != "orders":
+					break
+				var fc := g.forecast()
+				var money_before := g.stat("money")
+				var unity_before := g.stat("unity")
+				var rebels_before := g._count_where("rebel")
+				var exp_money := g.forecast_change("money", fc)
+				var exp_unity := g.forecast_change("unity", fc)
+				g.end_year()
+				if g.game_over:
+					break
+				check(absf(g.stat("money") - (money_before + exp_money)) < 0.01, "%s %d: скарбниця як у прогнозі (%.1f → %.1f, прогноз %+.1f)" % [c["id"], g.year, money_before, g.stat("money"), exp_money])
+				# Єдність: прогноз точний, якщо за рік не змінився склад бунтівних полків.
+				if g._count_where("rebel") == rebels_before:
+					check(absf(g.stat("unity") - (unity_before + exp_unity)) < 1.01, "%s %d: єдність як у прогнозі (%.0f → %.0f, прогноз %+.0f)" % [c["id"], g.year, unity_before, g.stat("unity"), exp_unity])
+				checked += 1
+	check(checked > 50, "прогноз перевірено на %d роках" % checked)
+	var g2 := RuinaGame.new(d)
+	g2.start("vyhovsky", "chyhyryn", 1)
+	g2.stats["starshyna"] = 8.0
+	check(g2.deposition_warning().contains("два роки"), "попередження про скинення при старшині < 10")
+	g2.low_estate_years = 1
+	check(g2.deposition_warning().begins_with("Останнє попередження"), "останнє попередження на другий рік")
+	g2.stats["starshyna"] = 15.0
+	g2.low_estate_years = 0
+	check(g2.deposition_warning().contains("ремствує"), "старшина ремствує при < 20")
+	g2.event_queue.clear()
+	g2.begin_year()
+	var ids: Array = []
+	for ev: Dictionary in g2.event_queue:
+		ids.append(ev.get("id", ""))
+	check(ids.has("starshyna_grumble"), "лист «Старшина ремствує» при старшині < 20")
+	g2.stats["starshyna"] = 50.0
+	g2.stats["cossacks"] = 50.0
+	check(g2.deposition_warning() == "", "немає попередження, коли стани спокійні")
+	return true
+
+
+## 0.3.8: у кожного гетьмана власне розпорядження, правило й мета.
+func test_hetmans() -> bool:
+	var d := _data()
+	for c: Dictionary in d.characters:
+		var unique := d.action(str(c.get("unique_action", "")))
+		check(not unique.is_empty(), "%s: власне розпорядження є в actions.json" % c["id"])
+		check((unique.get("characters", []) as Array) == [c["id"]], "%s: розпорядження лише для нього" % c["id"])
+		check(not (c.get("goal", {}) as Dictionary).is_empty(), "%s: є особиста мета" % c["id"])
+		check(str(c.get("weakness", "")) != "" and str(c.get("style", "")) != "", "%s: є стиль і слабкість" % c["id"])
+		var g := RuinaGame.new(d)
+		g.start(c["id"], "chyhyryn", 5)
+		_resolve_events(g)
+		check(g.action_block_reason(str(c["unique_action"]), "") != "Невідоме розпорядження.", "%s: бачить своє розпорядження" % c["id"])
+		check(not g.goal_progress().is_empty(), "%s: мета має умови" % c["id"])
+		for other: Dictionary in d.characters:
+			if other["id"] != c["id"]:
+				check(g.action_block_reason(str(other["unique_action"]), "") == "Невідоме розпорядження.", "%s не бачить розпорядження «%s»" % [c["id"], other["unique_action"]])
+				break
+	# Мета: Богун після 5 перемог.
+	var b := RuinaGame.new(d)
+	b.start("bohun", "chyhyryn", 1)
+	_resolve_events(b)
+	b.stats["battles_won"] = 5.0
+	var morale := b.stat("morale")
+	b._check_goal()
+	check(b.goal_state == "done", "мета Богуна досягнута після 5 перемог")
+	check(b.stat("morale") > morale, "нагорода за мету застосована")
+	b.end_year()
+	var ids: Array = []
+	for ev: Dictionary in b.event_queue:
+		ids.append(ev.get("id", ""))
+	check(ids.has("goal_done"), "лист про досягнуту мету наступного року")
+	# Мета з терміном: Дорошенко без унії до 1676 — не вдалося.
+	var dr := RuinaGame.new(d)
+	dr.start("doroshenko", "chyhyryn", 1)
+	dr.year = 1677
+	dr._check_goal()
+	check(dr.goal_state == "failed", "мета з терміном провалюється після by_year")
+	check(is_equal_approx(dr.union_relations_needed(), 55.0), "Дорошенкові для унії досить відносин 55")
+	# Юрій: єдність падає на 1 повільніше.
+	var y := RuinaGame.new(d)
+	y.start("yurii_khmelnytsky", "chyhyryn", 1)
+	var parts := y.year_parts()
+	check(RuinaGame._sum_parts(parts["unity"]) > RuinaGame._sum_parts(RuinaGame.new(d).year_parts().get("unity", [])) - 5.0, "Юрій: правило єдності в прогнозі")
+	var has_name := false
+	for p: Array in parts["unity"]:
+		if str(p[0]) == "ім'я гетьмана":
+			has_name = true
+	check(has_name, "Юрій: «ім'я гетьмана» в прогнозі єдності")
+	# Самойлович: відбудова вдвічі дешевша.
+	var s := RuinaGame.new(d)
+	s.start("samoilovych", "chyhyryn", 1)
+	check(is_equal_approx(s.action_money(d.action("rebuild_regiment")), 2.5), "Самойлович відбудовує за 2,5")
+	# Сірко: похід на Крим рахує вдалі походи.
+	var k := RuinaGame.new(d)
+	k.start("sirko", "chyhyryn", 2)
+	_resolve_events(k)
+	k.stats["sich"] = 100.0
+	k.power_points = 10
+	var raids_ok := 0
+	for i in 5:
+		k.actions_used.clear()
+		if k.do_action("crimea_raid"):
+			raids_ok += 1
+	check(raids_ok == 5 and k.stat("crimea_raids") >= 1, "Сірко ходить на Крим (вдалих: %d)" % int(k.stat("crimea_raids")))
+	return true
+
+
+## 0.3.9: графік літопису й підсумковий бал.
+func test_history_and_score() -> bool:
+	var g := RuinaGame.new(_data())
+	g.start("somko", "pereiaslav", 4)
+	var years := 0
+	while not g.game_over and years < 5:
+		_resolve_events(g)
+		if g.game_over:
+			break
+		_simple_ai(g)
+		g.end_year()
+		years += 1
+	check(g.history.size() == years, "щороку один запис у графіку (%d / %d)" % [g.history.size(), years])
+	check((g.history[0] as Dictionary).has("unity"), "запис має єдність")
+	var sc := g.score()
+	check(int(sc["total"]) > 0 and (sc["parts"] as Dictionary).has("унія"), "бал рахується з частин")
+	return true
+
+
+## Зовнішня політика 0.4: договори з картки, обов'язки, відносини щороку, нові дії.
+func test_diplomacy() -> bool:
+	var d := _data()
+	var g := RuinaGame.new(d)
+	g.start("samoilovych", "nizhyn", 11)
+	_resolve_events(g)
+	# Торговельний договір: умови й наслідки.
+	g.stats["moscow"] = 40.0
+	check(g.treaty_sign_reason("trade_moscow").begins_with("Відносини"), "торгівля з Москвою потребує відносин")
+	g.stats["moscow"] = 55.0
+	g.power_points = 3
+	var income := g.treaty_income()
+	check(g.sign_treaty("trade_moscow"), "торговельні статті укладено")
+	check(g.flags.has("trade_moscow") and g.treaty_income() == income + 2.0, "торгівля дає +2 до скарбниці")
+	check(g.treaty_sign_reason("trade_moscow") == "Договір уже діє.", "двічі не укладеш")
+	check(g.break_treaty("trade_moscow") and not g.flags.has("trade_moscow"), "договір розірвано")
+	check(g.stat("moscow") == 30.0, "розрив ображає партнера (−25)")
+	# Протекторат: удар по суперниках партнера й щорічний дрейф.
+	g.power_points = 3
+	g.stats["poland"] = 70.0
+	g.stats["authority"] = 30.0
+	g.stats["ottomans"] = 60.0
+	check(g.sign_treaty("hadiach"), "Гадяч укладено з картки Корони")
+	check(not g.flags.has("pereiaslav"), "Гадяч скасовує Переяслав")
+	check(g.stat("ottomans") == 45.0, "Порта невдоволена союзом із Короною (−15)")
+	var parts: Dictionary = g.year_parts()
+	var drift := 0.0
+	for p: Array in parts.get("ottomans", []):
+		drift += float(p[1])
+	check(drift < 0.0, "договір з Короною щороку псує відносини з Портою")
+	# Обов'язок за договором — лист з двома відповідями.
+	var ev := g.treaty_request_event("hadiach")
+	check((ev["options"] as Array).size() == 2 and str(ev["options"][1].get("special", "")) == "treaty_refuse", "лист-обов'язок: виконати чи відмовити")
+	g.stats["poland"] = 35.0
+	g.event_queue.append(ev)
+	g.choose_option(1)
+	check(not g.flags.has("hadiach"), "відмова при поганих відносинах розриває договір")
+	# Дружба й ворожнеча дають щорічні наслідки.
+	g.stats["crimea"] = 10.0
+	check(g.relation_effect("crimea").get("kind", "") == "hostile", "ворожий Крим — набіги")
+	g.stats["moscow"] = 80.0
+	check(g.relations_income() >= 2.0, "дружба з Москвою — царське жалування")
+	check(g.relation_level("moscow") == "дружба", "рівень відносин «дружба»")
+	# Перемир'я не дає оголосити війну.
+	g.stats["crimea"] = 40.0
+	g.power_points = 3
+	check(g.do_action("truce", "crimea") and g.flags.has("truce_crimea"), "перемир'я з Кримом")
+	g.stats["crimea"] = 0.0
+	g._ai_declare_wars()
+	check(not g.at_war("crimea"), "під час перемир'я орда не нападає")
+	# Поміч і «нацькувати» — лише під час війни.
+	g.power_points = 5
+	g.stats["poland"] = 70.0
+	check(g.action_block_reason("ask_aid", "poland") != "", "без війни помочі не просять")
+	g.set_flag("war_moscow")
+	check(g.do_action("ask_aid", "poland"), "Корона шле військо проти Москви")
+	check(float(g.treaty_allies_for("moscow")["total"]) >= 8.0, "союзне військо в бою проти Москви")
+	var score := int(g.war_score.get("moscow", 0))
+	g.stats["poland"] = 70.0
+	check(g.do_action("incite", "poland"), "нацькували Корону на Москву")
+	check(int(g.war_score.get("moscow", 0)) == score + 15, "рахунок війни +15 %")
+	# Дії з іншим берегом до розколу — у внутрішній політиці.
+	check(g.action_window(d.action("both_banks_council")) == "internal", "рада обох берегів до розколу — внутрішня політика")
+	g.flags["split"] = true
+	check(g.action_window(d.action("both_banks_council")) == "foreign", "після розколу — картка іншого берега")
+	# Картка держави: дії без списку вибору, недоречні сховано.
+	var ids: Array = []
+	for pair: Array in ForeignCard.card_actions(g, d, "crimea"):
+		ids.append(str(pair[0]["id"]))
+	check(ids.has("embassy") and ids.has("court_gift"), "посольство й подарунок на картці Криму")
+	check(not ids.has("peace_talks") and not ids.has("ask_king"), "мир і королівська поміч не на картці Криму")
+	var sich_ids: Array = []
+	for pair: Array in ForeignCard.card_actions(g, d, "sich"):
+		sich_ids.append(str(pair[0]["id"]))
+	check(sich_ids.has("sich_pay"), "жалування Січі — на картці Січі")
+	return true
+
+
+
+## Мета війни, рахунок у відсотках і мир за вимогами.
+func test_war_goals_and_terms() -> bool:
+	var d := _data()
+	var g := RuinaGame.new(d)
+	g.start("vyhovsky", "chyhyryn", 5)
+	g.event_queue.clear()
+	g.power_points = 5
+	g.stats["money"] = 60.0
+	check(g.do_action("declare_war", "crimea"), "оголошено війну")
+	check(g.current_event().get("id", "") == "war_goal", "після оголошення — лист про мету війни")
+	var goal_idx := -1
+	var opts: Array = g.current_event()["options"]
+	for i in opts.size():
+		if str(opts[i].get("goal", "")) == "glory":
+			goal_idx = i
+	check(goal_idx >= 0, "серед цілей є «Слава»")
+	var land_offered := false
+	for o: Dictionary in opts:
+		land_offered = land_offered or str(o.get("goal", "")) == "land"
+	check(not land_offered, "«Повернути полки» не пропонують, коли ворог полків не тримає")
+	g.choose_option(goal_idx)
+	check(g.war_goal.get("crimea", "") == "glory", "мету обрано")
+	g.event_queue.clear()
+	# Рахунок у відсотках: перемога +20, межі ±100
+	g._war_battle_result("crimea", "win", false)
+	check(g.war_score_of("crimea") == 20, "перемога дає +20 %")
+	g._war_battle_result("crimea", "rout", true)
+	check(g.war_score_of("crimea") == 65, "розгром у поході +45 %")
+	g.add_war_score("crimea", 500)
+	check(g.war_score_of("crimea") == 100, "рахунок не більший за +100 %")
+	g.war_score["crimea"] = 60
+	check(g.do_action("peace_talks", "crimea"), "послали послів")
+	var ev := g.current_event()
+	check(ev.get("id", "") == "war_peace", "лист з умовами миру")
+	var rec := -1
+	var tri := -1
+	for i in (ev["options"] as Array).size():
+		match str(ev["options"][i].get("terms", "")):
+			"recognition":
+				rec = i
+			"triumph":
+				tri = i
+	check(rec >= 0 and tri >= 0, "є умови «визнання» і «тріумф»")
+	check(not g.option_available(ev, tri), "тріумф вимагає ≥ 80 %")
+	check(g.option_block_reason(ev, tri).contains("рахунок війни"), "причина недоступності — рахунок війни")
+	check(g.option_available(ev, rec), "визнання доступне при 60 %")
+	var auth := g.stat("authority")
+	g.choose_option(rec)
+	check(not g.at_war("crimea"), "мир укладено")
+	check(g.stat("authority") >= auth + 12 + 8 - 0.01, "умова миру + нагорода за мету «Слава»")
+	# Ворог диктує: що гірший рахунок, то тяжчі умови
+	g.set_flag("war_poland")
+	g.war_score["poland"] = -55
+	var mild: Dictionary = g.peace_terms_event("poland", "dictate")
+	g.war_score["poland"] = -90
+	var harsh: Dictionary = g.peace_terms_event("poland", "dictate")
+	check(float(harsh["options"][0]["effects"]["authority"]) < float(mild["options"][0]["effects"]["authority"]), "при −90 % умови тяжчі, ніж при −55 %")
+	# Відмова від миру: наступного року лист не повторюється
+	g.event_queue.clear()
+	g.event_queue.append(harsh)
+	g.choose_option((harsh["options"] as Array).size() - 1)
+	check(g.at_war("poland") and g.war_score_of("poland") == -90, "битися далі — рахунок не скидається")
+	g.event_queue.clear()
+	g._queue_war_events()
+	var again := false
+	for e2: Dictionary in g.event_queue:
+		again = again or str(e2.get("id", "")) == "war_peace"
+	check(not again, "після відмови ворог не диктує мир щороку")
+	# Окупований полк щороку псує рахунок
+	g.set_flag("war_moscow")
+	g.regiments["chernihiv"]["owner"] = "moscow"
+	g.event_queue.clear()
+	g._queue_war_events()
+	check(g.war_score_of("moscow") == -5, "окупований полк: −5 % на рік")
+	return true
+
+
+## Мир, укладений цього року, прибирає з черги інші листи про ту саму війну (історичні теж).
+func test_same_year_peace() -> bool:
+	var d := _data()
+	var g := RuinaGame.new(d)
+	g.start("vyhovsky", "chyhyryn", 3)
+	g.event_queue.clear()
+	g.set_flag("war_moscow")
+	g.stats["war_years"] = 3.0
+	g.war_score["moscow"] = 60
+	g.event_queue.append(g.peace_terms_event("moscow", "offer"))
+	g.event_queue.append(d.event("moscow_peace"))
+	g.event_queue.append(g._white_peace_event("moscow"))
+	check(g.event_queue.size() == 3, "три листи про мир у черзі")
+	g.choose_option(0)
+	check(not g.at_war("moscow"), "мир на наших умовах укладено")
+	check(g.event_queue.is_empty(), "історичний «мир з воєводами» і другий мир зникли з черги")
+	check(not g.flags.has("voevody"), "воєвод у містах немає")
+	# Обов'язок за договором зникає, якщо договір розірвано раніше в тому ж році.
+	g.set_flag("crimea_alliance")
+	g.event_queue.append(g.treaty_request_event("crimea_alliance"))
+	g.flags.erase("crimea_alliance")
+	g._prune_queue()
+	check(g.event_queue.is_empty(), "прохання за розірваним договором не приходить")
+	return true

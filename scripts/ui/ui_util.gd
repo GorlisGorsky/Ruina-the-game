@@ -44,3 +44,12 @@ static func effects_text(data: GameData, effects: Dictionary) -> String:
 static func portrait(character_id: String) -> Texture2D:
 	var path := "res://ui/art/portraits/%s.jpg" % character_id
 	return load(path) if ResourceLoader.exists(path) else null
+
+
+## Складність гетьмана: «●●○○ Середньо» (рівень 1–4 з data/characters.json, difficulty).
+static func difficulty(c: Dictionary) -> String:
+	var level := int((c.get("difficulty", {}) as Dictionary).get("level", 0))
+	if level <= 0:
+		return ""
+	var names := ["", "Легко", "Середньо", "Важко", "Дуже важко"]
+	return "●".repeat(level) + "○".repeat(4 - level) + " " + str(names[mini(level, 4)])

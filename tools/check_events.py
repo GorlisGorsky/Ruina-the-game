@@ -44,7 +44,8 @@ TREATIES = set(diplomacy["treaties"])
 ALLEGIANCE = {"pereiaslav", "voevody", "hadiach", "porte_protectorate"}
 WAR_FLAGS = {w.get("flag", "war_" + p) for p, w in diplomacy["wars"].items()}
 # Прапорці, які ставить код гри, і рік, з якого це можливо.
-CODE_FLAGS = {"split": 1659, "united": 1660, "pereiaslav": START, "voevody": START + 1}
+CODE_FLAGS = {"split": 1659, "united": 1660, "pereiaslav": START, "voevody": START + 1,
+              "hetman_fear": START}  # hetman_fear — «Тверда рука» Многогрішного (actions.json)
 CODE_FLAGS.update({f: START for f in WAR_FLAGS})  # війну може оголосити сусід або гравець
 for fid, f in figures.items():
     if f.get("death") == "natural" and "died" in f:

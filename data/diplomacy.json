@@ -86,19 +86,30 @@
     }
   },
   "war_rules": {
-    "win_score": 1,
-    "rout_score": 2,
-    "loss_score": -1,
-    "crushed_score": -2,
-    "campaign_win_score": 2,
-    "peace_offer_at": 3,
-    "forced_peace_at": -3,
+    "peace_offer_at": 50,
+    "forced_peace_at": -50,
     "loss_ruin": 1,
     "crushed_ruin": 2,
     "loss_population": -10,
     "relations_after_peace": 30,
     "declare_chance": 0.34,
-    "occupy_ruin": 2
+    "occupy_ruin": 2,
+    "tired_from": 4,
+    "tired_chance": 0.35,
+    "_score": "Рахунок війни у відсотках від −100 до +100.",
+    "score_rout": 35,
+    "score_win": 20,
+    "score_draw": 0,
+    "score_loss": -20,
+    "score_crushed": -35,
+    "score_retreat": -10,
+    "score_campaign_bonus": 10,
+    "score_retake": 15,
+    "score_incite": 15,
+    "score_occupied_per_year": -5,
+    "score_max": 100,
+    "white_peace_min": -10,
+    "goal_failed_authority": 3
   },
   "treaties": {
     "pereiaslav": {
@@ -117,7 +128,33 @@
         "voevody",
         "hadiach",
         "porte_protectorate"
-      ]
+      ],
+      "partner": "moscow",
+      "sign": {
+        "relations": 65,
+        "authority": 10,
+        "pp": 2,
+        "kind": "protectorate"
+      },
+      "kind": "protectorate",
+      "request": {
+        "title": "Цар кличе в похід",
+        "text": "Із Москви прибув стольник: цар іде війною й велить гетьманові слати полки на поміч, як записано в статтях.",
+        "comply": {
+          "text": "Послати полки цареві",
+          "effects": {
+            "army": -1,
+            "money": -3,
+            "moscow": 8
+          }
+        },
+        "refuse": {
+          "text": "Відмовити: полки потрібні вдома",
+          "effects": {
+            "moscow": -12
+          }
+        }
+      }
     },
     "voevody": {
       "title": "Переяславські статті (воєводи в містах)",
@@ -137,7 +174,28 @@
         "pereiaslav",
         "hadiach",
         "porte_protectorate"
-      ]
+      ],
+      "partner": "moscow",
+      "kind": "protectorate",
+      "request": {
+        "title": "Воєводи вимагають провіанту",
+        "text": "Московські воєводи в полкових містах вимагають хліба й підвід для ратних людей. Люд ремствує.",
+        "comply": {
+          "text": "Дати провіант",
+          "effects": {
+            "money": -4,
+            "commoners": -3,
+            "moscow": 6
+          }
+        },
+        "refuse": {
+          "text": "Відмовити воєводам",
+          "effects": {
+            "moscow": -12,
+            "commoners": 2
+          }
+        }
+      }
     },
     "hadiach": {
       "title": "Гадяцький договір (Велике князівство Руське)",
@@ -159,7 +217,35 @@
         "pereiaslav",
         "voevody",
         "porte_protectorate"
-      ]
+      ],
+      "partner": "poland",
+      "sign": {
+        "relations": 65,
+        "authority": 10,
+        "pp": 2,
+        "kind": "protectorate"
+      },
+      "kind": "protectorate",
+      "request": {
+        "title": "Король скликає посполите рушення",
+        "text": "Посланець короля нагадує: Велике князівство Руське має слати військо, коли Корона воює.",
+        "comply": {
+          "text": "Послати козаків до коронного табору",
+          "effects": {
+            "army": -1,
+            "money": -2,
+            "cossacks": -2,
+            "poland": 8
+          }
+        },
+        "refuse": {
+          "text": "Відмовити: козаки не підуть за панів",
+          "effects": {
+            "poland": -12,
+            "cossacks": 2
+          }
+        }
+      }
     },
     "crimea_alliance": {
       "title": "Союз із ханом",
@@ -173,7 +259,32 @@
         "poland": 10,
         "rival": 6
       },
-      "ends_on_war": "crimea"
+      "ends_on_war": "crimea",
+      "partner": "crimea",
+      "sign": {
+        "relations": 55,
+        "pp": 2,
+        "money": 5,
+        "kind": "alliance"
+      },
+      "kind": "alliance",
+      "request": {
+        "title": "Хан просить упоминків",
+        "text": "Мурза від хана нагадує про союз і просить «упоминків» — щорічних подарунків. Без них орда стає неспокійною.",
+        "comply": {
+          "text": "Послати упоминки",
+          "effects": {
+            "money": -5,
+            "crimea": 8
+          }
+        },
+        "refuse": {
+          "text": "Не платити",
+          "effects": {
+            "crimea": -15
+          }
+        }
+      }
     },
     "porte_protectorate": {
       "title": "Протекторат Порти",
@@ -192,11 +303,87 @@
         "pereiaslav",
         "voevody",
         "hadiach"
-      ]
+      ],
+      "partner": "ottomans",
+      "sign": {
+        "relations": 65,
+        "authority": 10,
+        "pp": 2,
+        "kind": "protectorate"
+      },
+      "kind": "protectorate",
+      "request": {
+        "title": "Султан вимагає служби",
+        "text": "Чауш привіз фірман: султан іде на ляхів і кличе гетьмана з військом, як належить васалові.",
+        "comply": {
+          "text": "Іти з військом за султаном",
+          "effects": {
+            "army": -1,
+            "money": -3,
+            "commoners": -2,
+            "ottomans": 8,
+            "poland": -5
+          }
+        },
+        "refuse": {
+          "text": "Відмовитися від походу",
+          "effects": {
+            "ottomans": -15
+          }
+        }
+      }
+    },
+    "trade_moscow": {
+      "title": "Торговельні статті з Москвою",
+      "summary": "Купці вільно возять хліб, сіль і горілку до Москви. Мито йде до скарбниці.",
+      "partner": "moscow",
+      "kind": "trade",
+      "per_year": {},
+      "income": 2,
+      "allies": {},
+      "ends_on_war": "moscow",
+      "sign": {
+        "relations": 50,
+        "pp": 1,
+        "money": 3
+      }
+    },
+    "trade_poland": {
+      "title": "Торговельний договір з Короною",
+      "summary": "Валки чумаків і шляхетські маєтки торгують через Київ і Львів. Шляхта задоволена.",
+      "partner": "poland",
+      "kind": "trade",
+      "per_year": {
+        "gentry": 1
+      },
+      "income": 2,
+      "allies": {},
+      "ends_on_war": "poland",
+      "sign": {
+        "relations": 50,
+        "pp": 1,
+        "money": 3
+      }
+    },
+    "trade_ottomans": {
+      "title": "Чорноморська торгівля з Портою",
+      "summary": "Козацькі купці торгують у Кафі й Стамбулі. Багато грошей, але Москва й Корона косо дивляться.",
+      "partner": "ottomans",
+      "kind": "trade",
+      "per_year": {},
+      "income": 3,
+      "allies": {},
+      "ends_on_war": "ottomans",
+      "sign": {
+        "relations": 50,
+        "pp": 1,
+        "money": 3
+      }
     }
   },
   "rival_ai": {
     "_note": "Що щороку робить гетьман з-за Дніпра. Ваги — частота вибору.",
+    "quiet_chance": 0.35,
     "actions": [
       {
         "id": "agitate",
@@ -227,6 +414,298 @@
     "defect_loyalty": 25,
     "agitate_loyalty": -12,
     "patron_relations": -4,
-    "envoy_relations": 6
-  }
+    "envoy_relations": 6,
+    "patron_friend": 60,
+    "patron_friend_resistance_mult": 0.0
+  },
+  "treaty_rules": {
+    "_note": "Договори з картки держави: укласти (умови sign) чи розірвати. Обов'язки (request) — щорічний лист від партнера з шансом request_chance, не частіше ніж раз на request_cooldown років; відмова, після якої відносини нижче break_below, розриває договір.",
+    "request_chance": 0.2,
+    "request_cooldown": 3,
+    "break_below": 30,
+    "break_relations": -25,
+    "break_authority": 5,
+    "break_pp": 1,
+    "rival_shock": {
+      "protectorate": -15,
+      "alliance": -8,
+      "trade": -3
+    },
+    "aid_army": 8,
+    "truce_years": 5
+  },
+  "rivals": {
+    "_note": "Хто з ким ворогує: договір з однією державою псує відносини з її суперниками, а спільний ворог зближує.",
+    "moscow": [
+      "poland",
+      "crimea",
+      "ottomans"
+    ],
+    "poland": [
+      "moscow",
+      "ottomans",
+      "crimea"
+    ],
+    "crimea": [
+      "moscow",
+      "poland"
+    ],
+    "ottomans": [
+      "moscow",
+      "poland"
+    ]
+  },
+  "relation_rules": {
+    "rival_treaty_per_year": -1,
+    "rival_treaty_kinds": [
+      "protectorate",
+      "alliance"
+    ],
+    "common_enemy_per_year": 1,
+    "cooling_above": 70,
+    "cooling": -1,
+    "rival_treaty_floor": 40
+  },
+  "relation_levels": [
+    [
+      70,
+      "дружба"
+    ],
+    [
+      50,
+      "приязнь"
+    ],
+    [
+      35,
+      "холод"
+    ],
+    [
+      15,
+      "неприязнь"
+    ],
+    [
+      0,
+      "ворожнеча"
+    ]
+  ],
+  "relation_effects": {
+    "_note": "Що дають дуже добрі (friend: від from) і дуже погані (hostile: нижче below) відносини щороку. Показується в прогнозі й на картці держави.",
+    "moscow": {
+      "friend": {
+        "from": 70,
+        "per_year": {
+          "money": 2
+        },
+        "text": "царське жалування: скарбниця +2"
+      },
+      "hostile": {
+        "below": 25,
+        "per_year": {
+          "starshyna": -1,
+          "unity": -1
+        },
+        "text": "московські агенти мутять старшину: старшина −1, єдність −1"
+      }
+    },
+    "poland": {
+      "friend": {
+        "from": 70,
+        "per_year": {
+          "gentry": 2
+        },
+        "text": "шляхта вертається до маєтків: шляхта +2"
+      },
+      "hostile": {
+        "below": 25,
+        "per_year": {
+          "gentry": -2
+        },
+        "text": "шляхта тікає за кордон: шляхта −2"
+      }
+    },
+    "crimea": {
+      "friend": {
+        "from": 70,
+        "per_year": {
+          "commoners": 1
+        },
+        "text": "орда не нападає: чернь +1"
+      },
+      "hostile": {
+        "below": 20,
+        "per_year": {
+          "population": -3,
+          "commoners": -1
+        },
+        "text": "набіги орди: населення −3, чернь −1"
+      }
+    },
+    "ottomans": {
+      "friend": {
+        "from": 70,
+        "per_year": {
+          "money": 2
+        },
+        "text": "торгівля з Портою: скарбниця +2"
+      },
+      "hostile": {
+        "below": 25,
+        "per_year": {
+          "cossacks": -1
+        },
+        "text": "турецькі фортеці закривають шляхи на низ: козацтво −1"
+      }
+    }
+  },
+  "war_goals": {
+    "_note": "Мета війни: обирається після оголошення війни (declare false — лише для війн, оголошених нам). check: terms — мир на одній з умов; land — усі полки повернуто; no_loss — жоден полк не лишився за ворогом.",
+    "defend": {
+      "title": "Оборона",
+      "desc": "не віддати ворогові жодного полку",
+      "declare": false,
+      "check": "no_loss",
+      "reward": {
+        "unity": 3,
+        "morale": 3
+      },
+      "reward_text": "єдність +3, бойовий дух +3"
+    },
+    "land": {
+      "title": "Повернути полки",
+      "desc": "мир, після якого жоден наш полк не лишиться за ворогом",
+      "check": "land",
+      "effects": {
+        "unity": 2
+      },
+      "reward": {
+        "authority": 5,
+        "unity": 4
+      },
+      "reward_text": "авторитет +5, єдність +4"
+    },
+    "plunder": {
+      "title": "Здобич",
+      "desc": "мир із відкупом або тріумф",
+      "check": "terms",
+      "terms": [
+        "tribute",
+        "triumph"
+      ],
+      "effects": {
+        "cossacks": 3
+      },
+      "reward": {
+        "money": 8,
+        "cossacks": 3
+      },
+      "reward_text": "скарб +8, козацтво +3"
+    },
+    "glory": {
+      "title": "Слава",
+      "desc": "мир із визнанням прав гетьмана або тріумф",
+      "check": "terms",
+      "terms": [
+        "recognition",
+        "triumph"
+      ],
+      "effects": {
+        "starshyna": -2
+      },
+      "reward": {
+        "authority": 8,
+        "unity": 3,
+        "starshyna": 4
+      },
+      "reward_text": "авторитет +8, єдність +3, старшина +4"
+    }
+  },
+  "war_peace_terms": [
+    {
+      "id": "white",
+      "text": "Мир без переможців: кожен при своєму",
+      "min": -10,
+      "return_land": false,
+      "effects": {
+        "unity": 2
+      }
+    },
+    {
+      "id": "return",
+      "text": "Повернути всі наші полки",
+      "min": 20,
+      "needs_held": true,
+      "return_land": true,
+      "effects": {
+        "unity": 3
+      }
+    },
+    {
+      "id": "tribute",
+      "text": "Відкуп 12 тис. зл. і полки назад",
+      "min": 40,
+      "return_land": true,
+      "effects": {
+        "money": 12,
+        "authority": 4
+      }
+    },
+    {
+      "id": "recognition",
+      "text": "Визнати права гетьмана: авторитет +12, полки назад",
+      "min": 55,
+      "return_land": true,
+      "effects": {
+        "authority": 12,
+        "unity": 3
+      }
+    },
+    {
+      "id": "triumph",
+      "text": "Тріумф: відкуп 20 тис., авторитет +15, полки назад, довше перемир'я",
+      "min": 80,
+      "return_land": true,
+      "effects": {
+        "money": 20,
+        "authority": 15,
+        "unity": 5
+      }
+    }
+  ],
+  "war_dictated_terms": [
+    {
+      "max_score": -10,
+      "text": "Сплатити відкуп 6 тис. зл. (окуповані полки лишаються ворогу)",
+      "effects": {
+        "money": -6,
+        "authority": -4
+      }
+    },
+    {
+      "max_score": -50,
+      "text": "Прийняти тяжкий мир: відкуп 12 тис., полки лишаються ворогу",
+      "effects": {
+        "money": -12,
+        "authority": -10,
+        "unity": -5
+      },
+      "moscow_flags": [
+        "voevody"
+      ],
+      "moscow_text": "Прийняти тяжкий мир: відкуп 12 тис., воєводи в містах"
+    },
+    {
+      "max_score": -80,
+      "text": "Прийняти ганебний мир: відкуп 15 тис., авторитет −15, полки лишаються ворогу",
+      "effects": {
+        "money": -15,
+        "authority": -15,
+        "unity": -8,
+        "starshyna": -5
+      },
+      "moscow_flags": [
+        "voevody"
+      ],
+      "moscow_text": "Прийняти ганебний мир: відкуп 15 тис., воєводи в містах"
+    }
+  ]
 }
