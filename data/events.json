@@ -837,7 +837,7 @@
         {
           "text": "Визнати де-факто",
           "effects": {
-            "unity": -20
+            "unity": -12
           },
           "special": "split",
           "other_bank": 40
@@ -845,7 +845,7 @@
         {
           "text": "Оголосити суперника самозванцем",
           "effects": {
-            "unity": -20,
+            "unity": -12,
             "cossacks": 5
           },
           "special": "split",
@@ -897,13 +897,13 @@
           ],
           "chance": {
             "dice": "1d6",
-            "max": 1
+            "max": 2
           }
         }
       ],
       "options": [
         {
-          "text": "Скликати раду про унію (авторитет −40)",
+          "text": "Скликати раду про унію (авторитет −30)",
           "special": "union_council",
           "effects": {},
           "requires_union": true

@@ -47,8 +47,13 @@
     "commoners": 0.2
   },
   "unity_decline": 3,
-  "unity_decline_after_split": 5,
+  "unity_decline_after_split": 4,
   "base_income": 7,
+  "army_muster": {
+    "_note": "Щороку полки під булавою дають козаків: per_regiment тис. з полку, доки військо менше cap_per_regiment × полків.",
+    "per_regiment": 0.15,
+    "cap_per_regiment": 2.0
+  },
   "upkeep_per_regiment": 2.4,
   "mercenary_upkeep": 4,
   "war_cost": 6,
@@ -91,14 +96,15 @@
   "rival": {
     "army": 20,
     "army_growth_chance": 0.3333,
-    "resistance": -3
+    "resistance": -2
   },
   "union": {
-    "relations": 80,
-    "authority": 40,
-    "army_ratio": 1.3,
-    "protector": 70,
-    "council_target": 7
+    "relations": 65,
+    "authority": 30,
+    "army_ratio": 1.2,
+    "protector": 75,
+    "council_target": 7,
+    "fail_relations": -5
   },
   "defeat": {
     "min_regiments": 3,

@@ -252,6 +252,10 @@ func year_parts() -> Dictionary:
 		"mercenaries": "найманці", "war": "війни", "treaties": "договори"}
 	for k: String in money_names:
 		_part(parts, "money", str(money_names[k]), float(inc.get(k, 0)))
+	var muster: Dictionary = rules.get("army_muster", {})
+	var regs := controlled_count()
+	var room := float(muster.get("cap_per_regiment", 2.5)) * regs - stat("army")
+	_part(parts, "army", "козаки з полків", clampf(float(muster.get("per_regiment", 0.3)) * regs, 0.0, maxf(room, 0.0)))
 	var at_war := not active_wars().is_empty()
 	var pop_change := -float(rules.get("population_loss_war", 0.03)) if at_war else float(rules.get("population_growth_peace", 0.01))
 	_part(parts, "population", "війна" if at_war else "мирний приріст", stat("population") * pop_change)
@@ -382,7 +386,10 @@ func option_block_reason(ev: Dictionary, index: int) -> String:
 	if conflict != "":
 		parts.append(conflict)
 	if bool(opt.get("requires_union", false)):
-		var names := {"relations": "відносини з іншим берегом ≥ 80", "authority": "авторитет ≥ 40", "army_or_protector": "військо ≥ 1,3 суперника або протектор ≥ 70"}
+		var u: Dictionary = data.rules.get("union", {})
+		var names := {"relations": "відносини з іншим берегом ≥ %d" % int(u.get("relations", 65)),
+			"authority": "авторитет ≥ %d" % int(u.get("authority", 30)),
+			"army_or_protector": ("військо ≥ %s суперника або протектор ≥ %d" % [str(u.get("army_ratio", 1.3)).replace(".", ","), int(u.get("protector", 70))])}
 		var cond := union_conditions()
 		for k: String in cond:
 			if not cond[k]:
@@ -781,7 +788,7 @@ func _apply_action_effects(effects: Dictionary) -> void:
 func _embassy(target: String, bonus: int = 0, success_gain: int = 12) -> void:
 	var success := roll("2d6") + bonus + stat(target) / 10.0 >= 10.0
 	if target == "other_bank":
-		add_stat(target, (5 + success_gain - 12) if success else 1)
+		add_stat(target, (8 + success_gain - 12) if success else 2)
 	else:
 		add_stat(target, success_gain if success else 3)
 		if success:
@@ -871,7 +878,7 @@ func _union_council() -> void:
 		add_stat("unity", 10)
 		log_line("[b]Унія![/b] Рада обох берегів визнала вашу булаву. Гетьманщина знову єдина.")
 	else:
-		add_stat("other_bank", -10)
+		add_stat("other_bank", float(u.get("fail_relations", -5)))
 		log_line("Рада про унію розійшлася без згоди.")
 
 
@@ -1421,6 +1428,8 @@ func _queue_war_events() -> void:
 			event_queue.append(_peace_event(p, true))
 		elif score <= int(_war_rule("forced_peace_at", -3)):
 			event_queue.append(_peace_event(p, false))
+		elif year - int(war_started.get(p, year)) >= int(_war_rule("tired_from", 4)) and rng.randf() < _war_rule("tired_chance", 0.35):
+			event_queue.append(_white_peace_event(p))
 		elif rng.randf() < float(_war_info(p).get("offensive_chance", 0.8)):
 			var b := _war_offensive_battle(p)
 			if not b.is_empty():
@@ -1516,6 +1525,20 @@ func _peace_event(power: String, favourable: bool) -> Dictionary:
 		"letter": {"from": "Генеральний писар", "signature": "Писар генеральний", "place": "З канцелярії", "seal": "starshyna"},
 		"text": "Військо зазнало важких поразок. Держава «%s» готова замиритися, але на своїх умовах." % name,
 		"options": opts,
+	}
+
+
+## Обидві сторони втомилися від довгої війни: мир без переможців.
+func _white_peace_event(power: String) -> Dictionary:
+	var name := str(_war_info(power).get("name", power))
+	return {
+		"id": "war_peace", "kind": "special", "title": "%s втомилася від війни" % name,
+		"letter": {"from": "Генеральний писар", "signature": "Писар генеральний", "place": "З канцелярії", "seal": "starshyna"},
+		"text": "Війна з державою «%s» тягнеться %d років. Обидва війська знекровлені, і посли пропонують мир без переможців: кожен лишається при своєму." % [name, year - int(war_started.get(power, year))],
+		"options": [
+			{"text": "Укласти мир без переможців", "effects": {"unity": 3, "commoners": 3}, "special": "peace", "power": power},
+			{"text": "Воювати далі", "effects": {"cossacks": 2, "commoners": -3}, "special": "continue_war", "power": power},
+		],
 	}
 
 

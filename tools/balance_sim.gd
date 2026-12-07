@@ -1,0 +1,267 @@
+extends SceneTree
+## Бот-симуляція балансу: сотні партій за кожного гетьмана трьома ботами.
+## Запуск (без вікна, ~1–3 хв):
+##   godot --headless --path . --script res://tools/balance_sim.gd -- [партій_на_персонажа]
+## Друкує таблицю: перемога (єдина держава), державність без єдності, поразка,
+## унія, середній рік поразки — загалом і за кожного гетьмана.
+## Боти:
+##   random — випадкові рішення в листах і розпорядження;
+##   simple — ради й посольства щороку, перший доступний варіант у листах;
+##   smart  — читає прогноз і загрози: латає найслабший стан, гальмує напругу,
+##            після розколу йде до унії (посольства, переманювання, походи).
+
+const CAPITALS := ["chyhyryn", "kyiv", "pereiaslav", "poltava"]
+
+var games_per_character := 40
+
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	if not args.is_empty():
+		games_per_character = int(args[0])
+	var d := GameData.new()
+	d.load_all()
+	for bot: String in (["smart"] if OS.get_cmdline_user_args().size() > 1 else ["random", "simple", "smart"]):
+		_run_bot(d, bot)
+	quit(0)
+
+
+func _run_bot(d: GameData, bot: String) -> void:
+	var total := {"win": 0, "kept": 0, "lost": 0, "union": 0, "games": 0}
+	var by_char := {}
+	var defeat_years: Array = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 12345
+	for c: Dictionary in d.characters:
+		var row := {"win": 0, "kept": 0, "lost": 0, "union": 0, "games": 0, "causes": {}}
+		for s in games_per_character:
+			var g := RuinaGame.new(d)
+			g.start(c["id"], CAPITALS[s % CAPITALS.size()], 1000 + s * 7)
+			var safety := 0
+			while not g.game_over and safety < 900:
+				safety += 1
+				if g.phase() == "events":
+					_answer(g, bot, rng)
+				else:
+					_orders(g, bot, rng)
+					g.end_year()
+			var key := "lost"
+			if g.victory:
+				key = "win"
+			elif g.result_title.begins_with("Державність збережено"):
+				key = "kept"
+			else:
+				defeat_years.append(g.year)
+				var ck := g.result_text.substr(0, 14)
+				row["causes"][ck] = int(row["causes"].get(ck, 0)) + 1
+			row[key] += 1
+			row["games"] += 1
+			if g.flags.has("united"):
+				row["union"] += 1
+		by_char[c["id"]] = row
+		for k in ["win", "kept", "lost", "union", "games"]:
+			total[k] += row[k]
+	print("\n=== Бот «%s»: %d партій" % [bot, total["games"]])
+	print("  перемога %s · без єдності %s · поразка %s · унія %s · рік поразки ≈ %d" % [
+		_pct(total["win"], total["games"]), _pct(total["kept"], total["games"]), _pct(total["lost"], total["games"]),
+		_pct(total["union"], total["games"]), roundi(_avg(defeat_years))])
+	for cid: String in by_char:
+		var r: Dictionary = by_char[cid]
+		print("  %-18s перемога %5s  без єдності %5s  поразка %5s  унія %5s  %s" % [cid,
+			_pct(r["win"], r["games"]), _pct(r["kept"], r["games"]), _pct(r["lost"], r["games"]), _pct(r["union"], r["games"]), str(r["causes"])])
+
+
+# ---------------------------------------------------------------- листи
+
+func _answer(g: RuinaGame, bot: String, rng: RandomNumberGenerator) -> void:
+	var ev := g.current_event()
+	var opts: Array = ev.get("options", [])
+	var avail: Array = []
+	for i in opts.size():
+		if g.option_available(ev, i):
+			avail.append(i)
+	if avail.is_empty():
+		g.event_queue.pop_front()
+		return
+	var pick: int = avail[0]
+	if bot == "random":
+		pick = avail[rng.randi_range(0, avail.size() - 1)]
+	elif bot == "smart":
+		if str(ev.get("id", "")) == "battle":
+			pick = _battle_order(g, ev, avail)
+		else:
+			var best := -1e9
+			for i: int in avail:
+				var sc := _score_option(g, opts[i])
+				if sc > best:
+					best = sc
+					pick = i
+	g.choose_option(pick)
+
+
+func _battle_order(g: RuinaGame, ev: Dictionary, avail: Array) -> int:
+	var b: Dictionary = ev.get("battle", {})
+	var ours := g.our_strength(b)
+	var enemy := float(b.get("enemy_strength", b.get("enemy", 10)))
+	var ratio := ours / maxf(enemy, 1.0)
+	# 0 — удар, 1 — оборона, 2 — маневр, 3 — відступ
+	if ratio >= 1.4 and avail.has(0):
+		return 0
+	if ratio >= 0.75 and avail.has(1):
+		return 1
+	if avail.has(3):
+		return 3
+	return avail[0]
+
+
+## Оцінка варіанта листа: що слабший стан, то дорожче кожне очко для нього.
+func _score_option(g: RuinaGame, opt: Dictionary) -> float:
+	if str(opt.get("special", "")) == "deposition_risk":
+		return -30.0
+	if str(opt.get("special", "")) == "union_council":
+		return 100.0
+	var e: Dictionary = opt.get("effects", {})
+	var sc := 0.0
+	for k: String in e:
+		if not (typeof(e[k]) in [TYPE_INT, TYPE_FLOAT]):
+			continue
+		var v := float(e[k])
+		match k:
+			"starshyna", "cossacks":
+				sc += v * (3.0 if g.stat(k) < 30 else 1.2)
+			"commoners", "gentry", "sich":
+				sc += v * (1.5 if g.stat(k) < 25 else 0.6)
+			"unity":
+				sc += v * 2.0
+			"tension":
+				sc -= v * (1.5 if not g.flags.has("split") else 0.0)
+			"money":
+				sc += v * (0.8 if g.stat("money") < 15 else 0.3)
+			"other_bank":
+				sc += v * 1.0
+			"authority":
+				sc += v * 0.6
+			"army":
+				sc += v * 1.0
+			_:
+				sc += v * 0.2
+	if opt.has("battle"):
+		sc -= 2.0
+	return sc
+
+
+# ---------------------------------------------------------------- розпорядження
+
+func _orders(g: RuinaGame, bot: String, rng: RandomNumberGenerator) -> void:
+	match bot:
+		"random":
+			for k in 6:
+				var a: Dictionary = g.data.actions[rng.randi_range(0, g.data.actions.size() - 1)]
+				if a.get("special", "") == "declare_war":
+					continue
+				g.do_action(a["id"], _any_target(g, a, rng))
+		"simple":
+			for id: String in ["general_council", "both_banks_council", "sich_pay", "commoners_decree", "elders_council"]:
+				g.do_action(id)
+			if g.flags.has("split"):
+				g.do_action("embassy", "other_bank")
+			g.do_action("embassy", "poland")
+		"smart":
+			_smart_orders(g)
+
+
+func _smart_orders(g: RuinaGame) -> void:
+	var guard := 0
+	while g.power_points > 0 and guard < 12:
+		guard += 1
+		var done := false
+		for step: Array in _smart_plan(g):
+			if g.do_action(str(step[0]), str(step[1])):
+				done = true
+				break
+		if not done:
+			break
+
+
+## Черга бажаних розпоряджень цього моменту, від найнагальнішого.
+func _smart_plan(g: RuinaGame) -> Array:
+	var plan: Array = []
+	var split := g.flags.has("split") and not g.flags.has("united")
+	for rid: String in g.regiments:
+		if bool(g.regiments[rid].get("rebel", false)):
+			plan.append(["pacify_regiment", rid])
+	for w: String in g.active_wars():
+		if g.year - int(g.war_started.get(w, g.year)) >= 2:
+			plan.append(["peace_talks", w])
+	if g.stat("starshyna") < 30:
+		plan.append(["elders_council", ""])
+	if g.stat("cossacks") < 30:
+		plan.append(["general_council", ""])
+	if g.stat("commoners") < 25:
+		plan.append(["commoners_decree", ""])
+	if g.stat("money") < 6:
+		plan.append(["emergency_tax", ""])
+	if g.stat("unity") < 45:
+		plan.append(["general_council", ""])
+	if not g.flags.has("split"):
+		plan.append(["both_banks_council", ""])
+	if split:
+		if g.stat("other_bank") < 80:
+			plan.append(["both_banks_council", ""])
+			plan.append(["embassy", "other_bank"])
+		var targets: Array = []
+		for rid: String in g.regiments:
+			if g.regiments[rid]["owner"] == RuinaGame.RIVAL:
+				targets.append(rid)
+		var cond := g.union_conditions()
+		if not cond["army_or_protector"]:
+			var prot := "moscow"
+			for p: String in ["moscow", "poland", "ottomans"]:
+				if g.stat(p) > g.stat(prot) and not g.at_war(p):
+					prot = p
+			plan.append(["embassy", prot])
+			plan.append(["recruit", ""])
+		if not targets.is_empty():
+			if g.stat("army") >= g.rival_army * 1.3:
+				plan.append(["campaign", targets[0]])
+			plan.append(["lure_colonel", targets[0]])
+	if g.stat("sich") < 30:
+		plan.append(["sich_pay", ""])
+	if g.stat("authority") < 40:
+		var best := "moscow"
+		for p: String in ["moscow", "poland", "ottomans"]:
+			if g.stat(p) > g.stat(best):
+				best = p
+		plan.append(["embassy", best])
+	plan.append(["recruit", ""])
+	plan.append(["drill", ""])
+	plan.append(["elders_council", ""])
+	return plan
+
+
+func _any_target(g: RuinaGame, a: Dictionary, rng: RandomNumberGenerator) -> String:
+	match str(a.get("target", "")):
+		"power":
+			return ["moscow", "poland", "crimea", "ottomans", "sich", "other_bank"][rng.randi_range(0, 5)]
+		"regiment", "occupied_regiment", "rebel_regiment", "rival_regiment":
+			var ks: Array = g.regiments.keys()
+			return ks[rng.randi_range(0, ks.size() - 1)]
+		"war_power":
+			var aw := g.active_wars()
+			return aw[0] if not aw.is_empty() else ""
+		"tax_rate":
+			return ["low", "normal", "high"][rng.randi_range(0, 2)]
+	return ""
+
+
+func _pct(n: int, total: int) -> String:
+	return "%d%%" % roundi(100.0 * n / maxf(total, 1))
+
+
+func _avg(a: Array) -> float:
+	if a.is_empty():
+		return 0.0
+	var s := 0.0
+	for x in a:
+		s += float(x)
+	return s / a.size()

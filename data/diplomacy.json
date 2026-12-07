@@ -98,7 +98,9 @@
     "loss_population": -10,
     "relations_after_peace": 30,
     "declare_chance": 0.34,
-    "occupy_ruin": 2
+    "occupy_ruin": 2,
+    "tired_from": 4,
+    "tired_chance": 0.35
   },
   "treaties": {
     "pereiaslav": {

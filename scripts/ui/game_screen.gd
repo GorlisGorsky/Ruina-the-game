@@ -476,9 +476,10 @@ func _fill_foreign() -> void:
 			roundi(game.rival_army), data.powers.get(game.rival_patron(), "")])
 		var cond := game.union_conditions()
 		t.append("Умови унії:")
-		t.append("%s відносини з іншим берегом ≥ 80" % _mark(cond["relations"]))
-		t.append("%s авторитет ≥ 40" % _mark(cond["authority"]))
-		t.append("%s військо ≥ 1,3 суперника або протектор ≥ 70" % _mark(cond["army_or_protector"]))
+		var u: Dictionary = data.rules.get("union", {})
+		t.append("%s відносини з іншим берегом ≥ %d (зараз %d)" % [_mark(cond["relations"]), int(u.get("relations", 65)), roundi(game.stat("other_bank"))])
+		t.append("%s авторитет ≥ %d (зараз %d)" % [_mark(cond["authority"]), int(u.get("authority", 30)), roundi(game.stat("authority"))])
+		t.append("%s військо ≥ %s суперника або протектор ≥ %d" % [_mark(cond["army_or_protector"]), str(u.get("army_ratio", 1.3)).replace(".", ","), int(u.get("protector", 70))])
 		t.append("Далі — чекати нагоди (смерть, полон чи скинення суперника).")
 	else:
 		t.append("Гетьманщина ще єдина. Ворожнеча берегів росте щороку; ради її гальмують.")
