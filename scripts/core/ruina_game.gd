@@ -13,6 +13,8 @@ signal changed
 signal logged(text: String)
 
 const PLAYER := "player"
+const SEASONS := ["winter", "spring", "summer", "autumn"]
+const SEASON_NAMES := ["Зима", "Весна", "Літо", "Осінь"]
 const RIVAL := "rival"
 
 var data: GameData
@@ -21,6 +23,10 @@ var rng := RandomNumberGenerator.new()
 var stats: Dictionary = {}
 var flags: Dictionary = {}
 var year: int = 0
+## Сезон: 0 зима, 1 весна, 2 літо, 3 осінь (рік починається взимку).
+var season: int = 3
+## Скільки сезонів-ходів зіграно.
+var season_turns: int = 0
 var turn: int = 0
 var max_turns: int = 30
 var character: Dictionary = {}
@@ -89,6 +95,40 @@ func _init(game_data: GameData) -> void:
 	data = game_data
 
 
+# ---------------------------------------------------------------- збереження
+
+## Поля, які не зберігаємо: дані гри завантажуються окремо, генератор — через стан.
+const SAVE_SKIP := ["data", "rng"]
+
+
+## Увесь стан партії як словник (для файлу збереження).
+func to_save() -> Dictionary:
+	var state: Dictionary = {}
+	for prop: Dictionary in get_property_list():
+		if not (int(prop["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE):
+			continue
+		var n := str(prop["name"])
+		if n in SAVE_SKIP:
+			continue
+		var v: Variant = get(n)
+		state[n] = v.duplicate(true) if (typeof(v) == TYPE_DICTIONARY or typeof(v) == TYPE_ARRAY) else v
+	state["_rng_seed"] = rng.seed
+	state["_rng_state"] = rng.state
+	return state
+
+
+## Відновити партію зі словника to_save().
+func load_save(state: Dictionary) -> void:
+	for n: String in state:
+		if n.begins_with("_"):
+			continue
+		if n in self and not n in SAVE_SKIP:
+			set(n, state[n])
+	rng.seed = int(state.get("_rng_seed", 0))
+	rng.state = int(state.get("_rng_state", 0))
+	changed.emit()
+
+
 # ---------------------------------------------------------------- старт
 
 func start(character_id: String, capital: String, seed_value: int = -1) -> void:
@@ -101,6 +141,8 @@ func start(character_id: String, capital: String, seed_value: int = -1) -> void:
 	year = int(rules.get("start_year", 1657))
 	max_turns = int(rules.get("turns", 30))
 	turn = 1
+	season = SEASONS.find(str(_season_rules().get("start", "autumn")))
+	season_turns = 0
 	character = data.character(character_id)
 	capital_id = capital
 	var capital_data := data.regiment(capital)
@@ -119,17 +161,70 @@ func start(character_id: String, capital: String, seed_value: int = -1) -> void:
 			per_year_bonus[base] = float(per_year_bonus.get(base, 0)) + float(capital_bonus[key])
 		else:
 			apply_effects({key: capital_bonus[key]})
+	_year_start()
 	log_line("[b]%d.[/b] %s бере булаву. Столиця — %s (%s полк)." % [year, character.get("name", "?"), capital_data.get("city", "?"), capital_data.get("name", "?")])
 	begin_year()
 
 
 # ---------------------------------------------------------------- рік
 
-func begin_year() -> void:
-	power_points = int(character.get("power_points", 3)) + bonus_power_points
+## Сезон: id ("winter"…), назва й підпис дати «Осінь 1657».
+func season_id() -> String:
+	return SEASONS[season]
+
+
+func season_name() -> String:
+	return SEASON_NAMES[season]
+
+
+func date_label() -> String:
+	return "%s %d" % [season_name(), year]
+
+
+func _season_rules() -> Dictionary:
+	return data.rules.get("seasons", {})
+
+
+## Частка річної зміни, що припадає на цей сезон (rules.seasons.shares, типово 1/4).
+func season_share(key: String, label: String = "", s: int = -1) -> float:
+	var shares: Dictionary = _season_rules().get("shares", {})
+	var arr: Array = shares.get("%s/%s" % [key, label], shares.get(key, []))
+	if arr.size() != 4:
+		return 0.25
+	return float(arr[season if s < 0 else s])
+
+
+## Множник сезону для чогось (rules.seasons.mult.<what>), типово 1.
+func season_mult(what: String) -> float:
+	var arr: Array = (_season_rules().get("mult", {}) as Dictionary).get(what, [])
+	return float(arr[season]) if arr.size() == 4 else 1.0
+
+
+## Очки влади цього сезону: річний запас ділиться на 4 сезони.
+func season_power_points() -> int:
+	var per_year := roundi((int(character.get("power_points", 3)) + bonus_power_points) * float(_season_rules().get("pp_year_mult", 1.0)))
+	var k := season
+	return int(floor(per_year * (k + 1) / 4.0)) - int(floor(per_year * k / 4.0))
+
+
+## Що оновлюється раз на рік (на початку зими, і на старті партії).
+func _year_start() -> void:
 	tension_brake_used = 0
 	actions_used.clear()
 	contacted.clear()
+
+
+## Сумісність: старий «рік» — тепер один сезон.
+func begin_year() -> void:
+	begin_season()
+
+
+func begin_season() -> void:
+	var carry := mini(power_points, int(_season_rules().get("carry_max", 2)))
+	power_points = carry + season_power_points()
+	var new_year := season == 0
+	if new_year:
+		_year_start()
 	event_queue.clear()
 	if pending_split:
 		event_queue.append(data.event("split"))
@@ -137,7 +232,8 @@ func begin_year() -> void:
 		event_queue.append(_war_declared_event(p))
 	pending_war_news.clear()
 	_queue_war_events()
-	_queue_treaty_requests()
+	if season == int(_season_rules().get("treaty_requests_season", 2)):
+		_queue_treaty_requests()
 	if not goal_news.is_empty():
 		event_queue.append(goal_news)
 		goal_news = {}
@@ -148,10 +244,12 @@ func begin_year() -> void:
 		if regiments.has(rid) and bool(regiments[rid].get("rebel", false)):
 			event_queue.append(_rebellion_event(rid))
 	pending_rebellions.clear()
-	_figures_year()
-	_expire_timed_flags()
-	var forced := repeat_next_year.duplicate()
-	repeat_next_year.clear()
+	if new_year:
+		_figures_year()
+		_expire_timed_flags()
+	var forced := repeat_next_year.duplicate() if new_year else []
+	if new_year:
+		repeat_next_year.clear()
 	var situational: Array = []
 	for ev: Dictionary in data.events:
 		var id: String = ev["id"]
@@ -165,7 +263,10 @@ func begin_year() -> void:
 			continue
 		if bool(ev.get("once", false)) and fired_once.has(id):
 			continue
-		if last_fired.has(id) and year - int(last_fired[id]) < int(ev.get("cooldown", 0)):
+		# Кожна подія — не частіше разу на рік і лише у своєму сезоні (поле season).
+		if last_fired.has(id) and (year - int(last_fired[id]) < maxi(int(ev.get("cooldown", 0)), 1)):
+			continue
+		if not event_in_season(ev):
 			continue
 		if not _event_triggers(ev):
 			continue
@@ -173,11 +274,15 @@ func begin_year() -> void:
 			event_queue.append(ev)
 		else:
 			situational.append(ev)
-	# Не більше двох ситуативних подій на рік, у випадковому порядку.
-	for i in mini(2, situational.size()):
+	# Ситуативні події: у середньому дві на рік, розкидані по сезонах.
+	var picks := 0
+	var chance := float(_season_rules().get("situational_chance", 0.5))
+	var max_per := int(_season_rules().get("situational_max", 1))
+	while picks < max_per and not situational.is_empty() and rng.randf() < chance:
 		var pick := rng.randi_range(0, situational.size() - 1)
 		event_queue.append(situational[pick])
 		situational.remove_at(pick)
+		picks += 1
 	_prune_queue()
 	_queue_news()
 	changed.emit()
@@ -189,6 +294,17 @@ func _queue_news() -> void:
 	var letter := NewsDeck.news_letter(self)
 	if not letter.is_empty():
 		event_queue.append(letter)
+
+
+## Чи може подія статися в цьому сезоні: поле season (рядок або список) у data/events.json.
+## Без поля — у будь-якому сезоні.
+func event_in_season(ev: Dictionary) -> bool:
+	if not ev.has("season"):
+		return true
+	var v: Variant = ev["season"]
+	if typeof(v) == TYPE_ARRAY:
+		return (v as Array).has(season_id())
+	return str(v) == season_id()
 
 
 func phase() -> String:
@@ -203,26 +319,34 @@ func current_event() -> Dictionary:
 	return event_queue[0] if not event_queue.is_empty() else {}
 
 
+## Сумісність: «Завершити рік» тепер завершує сезон.
 func end_year() -> void:
+	end_turn()
+
+
+## Кінець сезону: сезонна частка річних змін, напруга, а наприкінці осені — річні справи.
+func end_turn() -> void:
 	if game_over or not event_queue.is_empty():
 		return
 	var rules := data.rules
 	var report: PackedStringArray = []
 	var split := flags.has("split")
+	var year_end := season == 3
 
-	# (а)–(д) єдність, гроші, населення, Січ, податок, особисті й договірні щорічні зміни.
-	# Ті самі числа показує прогноз (year_parts), тож гравець бачить їх заздалегідь.
-	var parts := year_parts()
+	# (а)–(д) єдність, гроші, населення, Січ, податок, особисті й договірні зміни — частка сезону.
+	# Ті самі числа показує прогноз (season_parts), тож гравець бачить їх заздалегідь.
+	var parts := season_parts()
 	for key: String in parts:
 		for p: Array in parts[key]:
 			add_stat(key, float(p[1]))
 	report.append("єдність %+d" % roundi(_sum_parts(parts.get("unity", []))))
 	report.append("скарбниця %+.1f" % _sum_parts(parts.get("money", [])))
-	if not active_wars().is_empty():
+	if year_end and not active_wars().is_empty():
 		add_stat("war_years", 1)
 
-	# (е) напруга до розколу або опір суперника після
+	# (е) напруга до розколу або опір суперника після — по чверті річної на сезон
 	var tension_rules: Dictionary = rules.get("tension", {})
+	var q := season_share("tension")
 	if not split:
 		if year <= int(tension_rules.get("check_to", 1663)):
 			var grow := float(tension_rules.get("per_year", 10)) + roll(str(tension_rules.get("dice", "2d6")))
@@ -233,7 +357,7 @@ func end_year() -> void:
 			var low_st: Dictionary = tension_rules.get("accel_low_starshyna", {})
 			if stat("starshyna") < float(low_st.get("below", 30)):
 				grow += float(low_st.get("add", 3))
-			add_stat("tension", grow)
+			add_stat("tension", grow * q)
 			if year >= int(tension_rules.get("check_from", 1659)) and stat("tension") >= float(tension_rules.get("threshold", 60)):
 				pending_split = true
 	elif not flags.has("united"):
@@ -243,32 +367,39 @@ func end_year() -> void:
 			resistance *= 2.0  # Андрусівський поділ закріпив берег за сусідами
 		if patron_won_over():
 			resistance *= float((data.diplomacy.get("rival_ai", {}) as Dictionary).get("patron_friend_resistance_mult", 0.0))
-		add_stat("other_bank", resistance)
-		if rng.randf() < float(rival_rules.get("army_growth_chance", 0.333)):
+		add_stat("other_bank", resistance * season_share("other_bank", "опір"))
+		if rng.randf() < float(rival_rules.get("army_growth_chance", 0.333)) * season_share("rival_army"):
 			rival_army += 1.0
 
 	if flags.has("crimea_alliance") and stat("crimea") < 40:
 		flags.erase("crimea_alliance")
 		log_line("Хан розірвав союз: орда знову дивиться на наші полки як на здобич.")
-	_regiments_year()
-	_ai_declare_wars()
-	if split and not flags.has("united"):
-		_rival_turn()
-	log_line("[b]Кінець %d року:[/b] %s." % [year, ", ".join(report)])
+	if season == int(_season_rules().get("war_declare_season", 0)):
+		_ai_declare_wars()
+	if year_end:
+		_regiments_year()
+		if split and not flags.has("united"):
+			_rival_turn()
+	log_line("[b]%s:[/b] %s." % [date_label(), ", ".join(report)])
 
-	_check_goal()
-	history.append({"year": year, "unity": stat("unity"), "money": stat("money"), "tension": -1.0 if flags.has("split") else stat("tension"),
-		"other_bank": stat("other_bank") if flags.has("split") else -1.0, "regiments": controlled_count()})
+	if year_end:
+		_check_goal()
+		history.append({"year": year, "unity": stat("unity"), "money": stat("money"), "tension": -1.0 if flags.has("split") else stat("tension"),
+			"other_bank": stat("other_bank") if flags.has("split") else -1.0, "regiments": controlled_count()})
 	if _check_defeat():
 		changed.emit()
 		return
-	year += 1
-	turn += 1
-	if turn > max_turns:
-		_finish()
-		changed.emit()
-		return
-	begin_year()
+	season_turns += 1
+	season += 1
+	if season > 3:
+		season = 0
+		year += 1
+		turn += 1
+		if turn > max_turns:
+			_finish()
+			changed.emit()
+			return
+	begin_season()
 
 
 # ---------------------------------------------------------------- гетьман: правила, власні розпорядження, мета
@@ -328,8 +459,21 @@ func action_pp(a: Dictionary) -> int:
 	return pp
 
 
+## Сезонна поправка розпорядження (rules.seasons.actions.<id>.<сезон>):
+## money_mult, effects (додаткові наслідки), note (пояснення для гравця).
+func season_action_mod(a: Dictionary) -> Dictionary:
+	var by_id: Dictionary = (_season_rules().get("actions", {}) as Dictionary).get(str(a.get("id", "")), {})
+	return by_id.get(season_id(), {})
+
+
+## Рядок про сезон для кнопки розпорядження (порожньо — сезон не впливає).
+func season_action_note(a: Dictionary) -> String:
+	var m := season_action_mod(a)
+	return ("%s: %s" % [season_name(), m["note"]]) if m.has("note") else ""
+
+
 func action_money(a: Dictionary) -> float:
-	var money := float(a.get("money", 0))
+	var money := float(a.get("money", 0)) * float(season_action_mod(a).get("money_mult", 1.0))
 	if str(a.get("special", "")) == "rebuild":
 		money *= float(char_rule("rebuild_cost_mult", 1.0))
 	return money
@@ -459,6 +603,18 @@ func year_parts() -> Dictionary:
 	return parts
 
 
+## Зміни цього сезону: річні статті year_parts, помножені на частку сезону.
+func season_parts() -> Dictionary:
+	var parts := year_parts()
+	var out := {}
+	for key: String in parts:
+		for p: Array in parts[key]:
+			var v := float(p[1]) * season_share(key, str(p[0]))
+			if absf(v) >= 0.01:
+				_part(out, key, str(p[0]), v)
+	return out
+
+
 ## Як щороку змінюються відносини з державами і що дають дружба й ворожнеча.
 func _relation_parts(parts: Dictionary) -> void:
 	var rr: Dictionary = data.diplomacy.get("relation_rules", {})
@@ -523,27 +679,30 @@ func relation_level(p: String) -> String:
 ## Прогноз кінця року: year_parts і ще те, що залежить від кубиків чи полків
 ## (напруга в середньому, опір суперника, окуповані й бунтівні полки).
 func forecast() -> Dictionary:
-	var parts := year_parts()
+	var parts := season_parts()
+	var q := season_share("tension")
 	var rules := data.rules
 	var tension_rules: Dictionary = rules.get("tension", {})
 	if not flags.has("split"):
 		if year <= int(tension_rules.get("check_to", 1663)):
-			_part(parts, "tension", "ворожнеча берегів (у середньому)", float(tension_rules.get("per_year", 10)) + 7.0)
-			_part(parts, "tension", "гетьман", float(character.get("tension_per_year", 0)))
+			_part(parts, "tension", "ворожнеча берегів (у середньому)", (float(tension_rules.get("per_year", 10)) + 7.0) * q)
+			_part(parts, "tension", "гетьман", float(character.get("tension_per_year", 0)) * q)
 			var low_unity: Dictionary = tension_rules.get("accel_low_unity", {})
 			var unity_after := stat("unity") + _sum_parts(parts.get("unity", []))
 			if unity_after < float(low_unity.get("below", 40)):
-				_part(parts, "tension", "низька єдність", float(low_unity.get("add", 4)))
+				_part(parts, "tension", "низька єдність", float(low_unity.get("add", 4)) * q)
 			var low_st: Dictionary = tension_rules.get("accel_low_starshyna", {})
 			if stat("starshyna") < float(low_st.get("below", 30)):
-				_part(parts, "tension", "невдоволена старшина", float(low_st.get("add", 3)))
+				_part(parts, "tension", "невдоволена старшина", float(low_st.get("add", 3)) * q)
 	elif not flags.has("united"):
 		var resistance := float(rules.get("rival", {}).get("resistance", -3))
 		if flags.has("andrusovo"):
 			resistance *= 2.0
 		if patron_won_over():
 			resistance *= float((data.diplomacy.get("rival_ai", {}) as Dictionary).get("patron_friend_resistance_mult", 0.0))
-		_part(parts, "other_bank", "опір гетьмана з-за Дніпра" if not patron_won_over() else "опір гетьмана з-за Дніпра (покровитель на нашому боці)", resistance)
+		_part(parts, "other_bank", "опір гетьмана з-за Дніпра" if not patron_won_over() else "опір гетьмана з-за Дніпра (покровитель на нашому боці)", resistance * season_share("other_bank", "опір"))
+	if season != 3:
+		return parts
 	var rr: Dictionary = rules.get("regiment_status", {})
 	_part(parts, "unity", "окуповані полки", float(rr.get("occupied_unity", -1)) * _count_where("occupied"))
 	_part(parts, "unity", "бунтівні полки", float(rr.get("rebel_unity", -2)) * _count_where("rebel"))
@@ -855,6 +1014,8 @@ func _battle_round_event(battle: Dictionary) -> Dictionary:
 		lines.append("Проти нас %s: близько %d тис. %s" % [enemy_name, roundi(float(battle.get("enemy_value", 10))), str(_enemy_custom(enemy_side).get("custom", ""))])
 		lines.append("Місце бою: %s. Сили стоять приблизно %.1f : 1 %s." % [terrain_name, our_strength(battle) / maxf(float(battle.get("enemy_value", 10)), 0.1),
 			"на нашу користь" if our_strength(battle) >= float(battle.get("enemy_value", 10)) else "на користь ворога"])
+		if str(battle_season().get("text", "")) != "":
+			lines.append("%s: %s" % [season_name(), battle_season()["text"]])
 		var win := describe_effects(battle.get("win", {}), false)
 		if battle.has("gain_regiment"):
 			win.append("полк наш")
@@ -932,9 +1093,17 @@ func loses_to(ours: String, theirs: String) -> bool:
 	return (_tactic(theirs).get("beats", []) as Array).has(ours)
 
 
+## Пора року в бою (data/battles.json seasons): зимою річки замерзають, навесні грузнуть гармати.
+func battle_season() -> Dictionary:
+	return (data.battles.get("seasons", {}) as Dictionary).get(season_id(), {})
+
+
 func _terrain_mult(t: Dictionary, battle: Dictionary) -> float:
 	var terrain := str(battle.get("terrain", "field"))
+	var bs := battle_season()
+	terrain = str((bs.get("terrain_as", {}) as Dictionary).get(terrain, terrain))
 	var m := float((t.get("terrain", {}) as Dictionary).get(terrain, 1.0))
+	m *= float((bs.get("tactics", {}) as Dictionary).get(str(t.get("id", "")), 1.0))
 	# Захист фортечного полку: фортеця підсилює табір і гармати.
 	var rid := str(battle.get("target", ""))
 	if rid != "" and regiments.has(rid) and bool(data.regiment(rid).get("fortress", false)):
@@ -1137,7 +1306,7 @@ func action_block_reason(action_id: String, target: String = "") -> String:
 	if a.is_empty() or not action_visible(a):
 		return "Невідоме розпорядження."
 	if power_points < action_pp(a):
-		return "Бракує очок влади: треба %d, лишилось %d. Нові очки — наступного року." % [action_pp(a), power_points]
+		return "Бракує очок влади: треба %d, лишилось %d. Нові очки — наступного сезону." % [action_pp(a), power_points]
 	if stat("money") < action_money(a):
 		return "Бракує грошей: треба %d тис. зл., у скарбниці %d." % [ceili(action_money(a)), floori(stat("money"))]
 	for c: Array in a.get("requires", []):
@@ -1259,6 +1428,10 @@ func do_action(action_id: String, target: String = "") -> bool:
 		effects = effects.duplicate()
 		effects.erase("unity")
 	_apply_action_effects(effects)
+	var smod := season_action_mod(a)
+	if smod.has("effects"):
+		_apply_action_effects(smod["effects"])
+		log_line("%s: %s" % [season_name(), smod.get("note", "")])
 	for f: String in (a.get("set_timed_flags", {}) as Dictionary):
 		set_timed_flag(f, int(a["set_timed_flags"][f]))
 	var label := str(a.get("name", action_id))
@@ -1483,6 +1656,8 @@ func _check_defeat() -> bool:
 		_lose("Державність втрачено", "Під булавою лишилося менше %d полків: решту окупували сусіди, забрав суперник або охопив бунт." % int(d.get("min_regiments", 3)))
 		return true
 	var floor_value := float(d.get("estate_floor", 10))
+	if season != 3:
+		return false
 	if stat("starshyna") < floor_value or stat("cossacks") < floor_value:
 		low_estate_years += 1
 		if low_estate_years >= 2:
@@ -2335,7 +2510,7 @@ func _war_declared_event(power: String) -> Dictionary:
 func _queue_war_events() -> void:
 	for p: String in active_wars():
 		var held := regiments_held_by(p).size()
-		if held > 0:
+		if held > 0 and season == 0:
 			add_war_score(p, int(_war_rule("score_occupied_per_year", -5)) * held)
 		var score := war_score_of(p)
 		var refused := flags.has("peace_refused_" + p)
@@ -2343,14 +2518,21 @@ func _queue_war_events() -> void:
 			event_queue.append(peace_terms_event(p, "offer"))
 		elif score <= int(_war_rule("forced_peace_at", -50)) and not refused:
 			event_queue.append(peace_terms_event(p, "dictate"))
-		elif year - int(war_started.get(p, year)) >= int(_war_rule("tired_from", 4)) and absi(score) < 30 and rng.randf() < _war_rule("tired_chance", 0.35):
+		elif season == 0 and year - int(war_started.get(p, year)) >= int(_war_rule("tired_from", 4)) and absi(score) < 30 and rng.randf() < _war_rule("tired_chance", 0.35):
 			event_queue.append(_white_peace_event(p))
-		elif rng.randf() < float(_war_info(p).get("offensive_chance", 0.8)):
+		elif rng.randf() < float(_war_info(p).get("offensive_chance", 0.8)) * offensive_season_mult(p):
 			var b := _war_offensive_battle(p)
 			if not b.is_empty():
 				var bev := battle_event(b, fill_regiment(str(_war_info(p).get("offensive_title", "Наступ")), str(b["target"])))
 				bev["requires_war"] = p
 				event_queue.append(bev)
+
+
+## Як часто ворог наступає в цьому сезоні: rules.seasons.offensive.<держава> або .default.
+func offensive_season_mult(p: String) -> float:
+	var off: Dictionary = _season_rules().get("offensive", {})
+	var arr: Array = off.get(p, off.get("default", []))
+	return float(arr[season]) if arr.size() == 4 else 0.25
 
 
 func fill_regiment(text: String, regiment_id: String) -> String:

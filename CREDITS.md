@@ -5,6 +5,7 @@
 - **Old Standard TT** — Alexey Kryukov. Основний текст.
 - **Kurale** — The Kurale Project Authors (Eduardo Tunni). Текст листів.
 - **Marck Script** — Denis Masharov. Підписи від руки.
+- **DejaVu Sans** (лише значки: стрілки, ●▲★✘ тощо, `fonts/DejaVuSans-Symbols.ttf`) — DejaVu fonts team, вільна ліцензія Bitstream Vera, текст у `fonts/LICENSE-dejavu.txt`. Запасний шрифт: у браузері системних шрифтів немає.
 
 ## Графіка
 - Карта, папір, печатка, штрихування — намальовано кодом (`tools/art/`), власна робота проєкту.

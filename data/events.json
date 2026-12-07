@@ -5,6 +5,7 @@
       "id": "election_1657",
       "title": "Смерть Богдана Хмельницького. Обрання гетьмана",
       "kind": "historical",
+      "season": "autumn",
       "letter": {
         "from": "Генеральна старшина Війська Запорозького",
         "signature": "Старшина генеральна",
@@ -124,6 +125,7 @@
       "id": "hadiach",
       "title": "Гадяцький договір",
       "kind": "historical",
+      "season": "autumn",
       "letter": {
         "from": "Станіслав Беневський, посол королівський",
         "signature": "Станіслав Беневський",
@@ -211,6 +213,7 @@
       "id": "konotop",
       "title": "Конотопська битва",
       "kind": "historical",
+      "season": "summer",
       "letter": {
         "from": "Григорій Гуляницький, наказний гетьман",
         "signature": "Григорій Гуляницький",
@@ -262,6 +265,7 @@
       "id": "pereiaslav_articles",
       "title": "Переяславські статті",
       "kind": "historical",
+      "season": "autumn",
       "letter": {
         "from": "Князь Олексій Трубецькой, воєвода царський",
         "signature": "Князь Трубецькой",
@@ -388,6 +392,11 @@
       "id": "tatar_raid",
       "title": "Татарський набіг",
       "kind": "situational",
+      "season": [
+        "winter",
+        "summer",
+        "autumn"
+      ],
       "letter": {
         "from": "Степова сторожа прикордонних полків",
         "signature": "Сотник сторожовий",
@@ -491,6 +500,7 @@
       "id": "bad_harvest",
       "title": "Неврожай",
       "kind": "situational",
+      "season": "autumn",
       "letter": {
         "from": "Посполиті полкових сіл",
         "signature": "Громади посполиті",
@@ -1028,6 +1038,7 @@
       "id": "chudniv_1660",
       "title": "Чуднівська кампанія",
       "kind": "historical",
+      "season": "autumn",
       "once": true,
       "mandatory": true,
       "letter": {
@@ -1117,6 +1128,7 @@
       "id": "andrusovo_1667",
       "title": "Андрусівське перемир'я",
       "kind": "historical",
+      "season": "winter",
       "once": true,
       "mandatory": true,
       "letter": {
@@ -1171,6 +1183,7 @@
       "id": "voevody_uprising",
       "title": "Повстання проти воєвод",
       "kind": "historical",
+      "season": "spring",
       "once": true,
       "mandatory": true,
       "letter": {
@@ -1262,6 +1275,7 @@
       "id": "buchach_1672",
       "title": "Похід султана на Поділля",
       "kind": "historical",
+      "season": "autumn",
       "once": true,
       "mandatory": true,
       "letter": {
@@ -1321,6 +1335,7 @@
       "id": "chyhyryn_siege",
       "title": "Турки під Чигирином",
       "kind": "historical",
+      "season": "summer",
       "once": true,
       "mandatory": true,
       "letter": {
@@ -1396,6 +1411,7 @@
       "id": "eternal_peace_1686",
       "title": "«Вічний мир»",
       "kind": "historical",
+      "season": "spring",
       "once": true,
       "mandatory": true,
       "letter": {
@@ -1867,6 +1883,7 @@
       "id": "vyhovsky_execution_1664",
       "title": "Розстріл Виговського",
       "kind": "historical",
+      "season": "spring",
       "letter": {
         "from": "Київський полковник",
         "signature": "Полковник київський",
@@ -1917,6 +1934,7 @@
       "id": "bohun_arrest_1664",
       "title": "Богуна взято під варту",
       "kind": "historical",
+      "season": "winter",
       "letter": {
         "from": "Козак із королівського табору",
         "signature": "Козак",
@@ -2038,6 +2056,7 @@
       "id": "king_campaign_left_1663",
       "title": "Король іде за Дніпро",
       "kind": "historical",
+      "season": "autumn",
       "letter": {
         "from": "Стародубський полковник",
         "signature": "Полковник",
@@ -2117,6 +2136,7 @@
       "id": "king_campaign_right_1663",
       "title": "Король кличе в похід за Дніпро",
       "kind": "historical",
+      "season": "autumn",
       "letter": {
         "from": "Ян Казимир, король",
         "signature": "Ioannes Casimirus Rex",
@@ -2280,7 +2300,7 @@
         "seal": "cossacks"
       },
       "once": true,
-      "mandatory": false,
+      "mandatory": true,
       "figures": [
         "sukhovii"
       ],
@@ -2294,7 +2314,7 @@
             [
               "sich",
               "<",
-              45
+              55
             ]
           ]
         }
@@ -2825,6 +2845,7 @@
       "id": "sirko_death_1680",
       "title": "Помер кошовий Сірко",
       "kind": "historical",
+      "season": "summer",
       "letter": {
         "from": "Кіш Війська Запорозького",
         "signature": "Кошовий отаман",
@@ -3093,6 +3114,7 @@
       "id": "kamianets_1672",
       "title": "Турки взяли Кам'янець",
       "kind": "historical",
+      "season": "summer",
       "letter": {
         "from": "Брацлавський полковник",
         "signature": "Полковник брацлавський",
@@ -3162,6 +3184,7 @@
       "id": "khotyn_1673",
       "title": "Хотинська перемога Собеського",
       "kind": "historical",
+      "season": "autumn",
       "letter": {
         "from": "Гетьманський резидент у Варшаві",
         "signature": "Резидент",
@@ -3269,6 +3292,7 @@
       "id": "campaign_1674_join",
       "title": "Похід за Дніпро з Ромодановським",
       "kind": "historical",
+      "season": "spring",
       "letter": {
         "from": "Боярин Григорій Ромодановський",
         "signature": "Воєвода білгородський",
@@ -3340,6 +3364,7 @@
       "id": "campaign_1674_defend",
       "title": "Московське військо за Дніпром",
       "kind": "historical",
+      "season": "spring",
       "letter": {
         "from": "Черкаський полковник",
         "signature": "Полковник черкаський",
@@ -3424,6 +3449,7 @@
       "id": "uman_1674_vassal",
       "title": "Султан карає Умань",
       "kind": "historical",
+      "season": "summer",
       "letter": {
         "from": "Візир Кара-Мустафа",
         "signature": "Великий візир",
@@ -3492,6 +3518,7 @@
       "id": "uman_1674_siege",
       "title": "Турки під Уманню",
       "kind": "historical",
+      "season": "summer",
       "letter": {
         "from": "Уманський полковник",
         "signature": "Полковник уманський",
@@ -3826,6 +3853,7 @@
       "id": "yurii_ottoman_prince_1677",
       "title": "Порта висуває Юрія Хмельницького",
       "kind": "historical",
+      "season": "spring",
       "letter": {
         "from": "Брацлавський полковник",
         "signature": "Полковник брацлавський",
@@ -3898,6 +3926,7 @@
       "id": "yurii_ottoman_threat_1677",
       "title": "Порта шукає іншого васала",
       "kind": "historical",
+      "season": "spring",
       "letter": {
         "from": "Гетьманський резидент у Стамбулі",
         "signature": "Резидент",
@@ -4019,6 +4048,7 @@
       "id": "chyhyryn_siege_alone",
       "title": "Турки під Чигирином",
       "kind": "historical",
+      "season": "summer",
       "letter": {
         "from": "Комендант чигиринської залоги",
         "signature": "Комендант",
@@ -4110,6 +4140,7 @@
       "id": "great_expulsion_left",
       "title": "Згін людей з-за Дніпра",
       "kind": "historical",
+      "season": "winter",
       "letter": {
         "from": "Генеральний обозний",
         "signature": "Обозний генеральний",
@@ -4168,6 +4199,7 @@
       "id": "great_expulsion_right",
       "title": "Лівобережці зганяють людей",
       "kind": "historical",
+      "season": "winter",
       "letter": {
         "from": "Канівський сотник",
         "signature": "Сотник",
@@ -4247,6 +4279,7 @@
       "id": "bakhchysarai_1681",
       "title": "Бахчисарайське перемир'я",
       "kind": "historical",
+      "season": "winter",
       "letter": {
         "from": "Гетьманські посли з Бахчисарая",
         "signature": "Посли",
@@ -4322,6 +4355,7 @@
       "id": "vienna_1683",
       "title": "Король кличе під Відень",
       "kind": "historical",
+      "season": "summer",
       "letter": {
         "from": "Ян III Собеський, король",
         "signature": "Ioannes III Rex",
@@ -4386,6 +4420,7 @@
       "id": "vienna_1683_vassal",
       "title": "Султан кличе під Відень",
       "kind": "historical",
+      "season": "summer",
       "letter": {
         "from": "Великий візир Кара-Мустафа",
         "signature": "Великий візир",
@@ -4456,6 +4491,7 @@
       "id": "holy_league_1684",
       "title": "Свята ліга",
       "kind": "historical",
+      "season": "spring",
       "letter": {
         "from": "Ян III Собеський, король",
         "signature": "Ioannes III Rex",
@@ -4557,6 +4593,7 @@
       "id": "kyiv_metropolis_1685",
       "title": "Київська митрополія і Москва",
       "kind": "historical",
+      "season": "autumn",
       "letter": {
         "from": "Духовенство Київської митрополії",
         "signature": "Отці собору",
@@ -4619,6 +4656,7 @@
       "id": "eternal_peace_1686_free",
       "title": "«Вічний мир» без гетьмана",
       "kind": "historical",
+      "season": "spring",
       "letter": {
         "from": "Генеральний писар",
         "signature": "Писар генеральний",
@@ -4681,6 +4719,7 @@
       "id": "crimean_campaign_call_1686",
       "title": "Москва готує похід на Крим",
       "kind": "historical",
+      "season": "autumn",
       "letter": {
         "from": "Князь Василь Голіцин",
         "signature": "Оберегатель посольських справ",
@@ -5320,6 +5359,278 @@
           "effects": {
             "cossacks": -2,
             "unity": -2
+          }
+        }
+      ]
+    },
+    {
+      "id": "winter_council",
+      "title": "Зимова рада старшини",
+      "kind": "season",
+      "season": "winter",
+      "letter": {
+        "from": "Генеральний писар",
+        "signature": "Писар генеральний",
+        "place": "З канцелярії",
+        "seal": "chancery"
+      },
+      "once": false,
+      "mandatory": true,
+      "text": "Ясновельможний гетьмане! Старшина з'їхалася на зимову раду до {capital_loc}. Поки шляхи замело, треба вирішити, про що радитимемо цього року.",
+      "history": "Зимові ради генеральної старшини — звичай Гетьманщини: взимку не воювали, а радились.",
+      "triggers": [
+        {}
+      ],
+      "options": [
+        {
+          "text": "Про скарбницю: впорядкувати збір мита й оренд",
+          "effects": {
+            "money": 3,
+            "commoners": -2
+          }
+        },
+        {
+          "text": "Про реєстр: дописати козаків і виплатити жалування",
+          "requires": [
+            [
+              "money",
+              ">=",
+              5
+            ]
+          ],
+          "effects": {
+            "money": -5,
+            "cossacks": 3,
+            "army": 1
+          }
+        },
+        {
+          "text": "Про лад між полками: вислухати скарги полковників",
+          "requires": [
+            [
+              "money",
+              ">=",
+              2
+            ]
+          ],
+          "effects": {
+            "money": -2,
+            "starshyna": 2,
+            "cossacks": -1
+          }
+        },
+        {
+          "text": "Коротка рада: розійтися по домівках",
+          "effects": {}
+        }
+      ]
+    },
+    {
+      "id": "spring_muster",
+      "title": "Весняний збір полків",
+      "kind": "season",
+      "season": "spring",
+      "letter": {
+        "from": "Генеральний обозний",
+        "signature": "Обозний генеральний",
+        "place": "З табору",
+        "seal": "starshyna"
+      },
+      "once": false,
+      "mandatory": true,
+      "text": "Сніг зійшов, полки збираються на весняний огляд. Козаки питають: у похід чи на ниви?",
+      "history": "Навесні козаки виходили на службу, і щоразу гетьман мусив зважувати війну й господарство.",
+      "triggers": [
+        {}
+      ],
+      "options": [
+        {
+          "text": "Великий збір: усі під корогви",
+          "requires": [
+            [
+              "money",
+              ">=",
+              4
+            ]
+          ],
+          "effects": {
+            "army": 3,
+            "money": -4,
+            "commoners": -3,
+            "population": -3
+          }
+        },
+        {
+          "text": "Поставити сторожу в степу проти орди",
+          "requires": [
+            [
+              "money",
+              ">=",
+              3
+            ]
+          ],
+          "effects": {
+            "money": -3,
+            "morale": 1
+          },
+          "set_timed_flags": {
+            "truce_crimea": 1
+          }
+        },
+        {
+          "text": "Відпустити козаків сіяти: хліб важливіший",
+          "effects": {
+            "population": 3,
+            "commoners": 2,
+            "cossacks": -2,
+            "army": -1
+          }
+        },
+        {
+          "text": "Звичайний огляд, без змін",
+          "effects": {}
+        }
+      ]
+    },
+    {
+      "id": "summer_fair",
+      "title": "Літній ярмарок і шляхи",
+      "kind": "season",
+      "season": "summer",
+      "letter": {
+        "from": "Генеральний підскарбій",
+        "signature": "Підскарбій генеральний",
+        "place": "З {capital_loc}",
+        "seal": "chancery"
+      },
+      "once": false,
+      "mandatory": true,
+      "text": "Купці з'їжджаються на літній ярмарок, а Січ кличе молодь у море. Що підтримає булава цього літа?",
+      "history": "Ярмарки й чумацькі шляхи годували скарбницю; морські походи Січі приносили славу і гнів султана.",
+      "triggers": [
+        {}
+      ],
+      "options": [
+        {
+          "text": "Ярмарок у столиці: пільги купцям",
+          "effects": {
+            "money": 3,
+            "commoners": -2,
+            "gentry": 1
+          }
+        },
+        {
+          "text": "Охороняти чумацькі шляхи",
+          "requires": [
+            [
+              "money",
+              ">=",
+              3
+            ]
+          ],
+          "effects": {
+            "money": -3,
+            "commoners": 2,
+            "cossacks": 1
+          }
+        },
+        {
+          "text": "Благословити Січ на морський похід",
+          "effects": {
+            "sich": 5,
+            "ottomans": -5,
+            "crimea": -4
+          }
+        },
+        {
+          "text": "Не втручатися",
+          "effects": {}
+        }
+      ]
+    },
+    {
+      "id": "autumn_taxes",
+      "title": "Збір податків після жнив",
+      "kind": "season",
+      "season": "autumn",
+      "letter": {
+        "from": "Генеральний підскарбій",
+        "signature": "Підскарбій генеральний",
+        "place": "З {capital_loc}",
+        "seal": "chancery"
+      },
+      "once": false,
+      "mandatory": true,
+      "text": "Жнива скінчилися, полкові скарбники чекають наказу: як брати податки цього року?",
+      "history": "Осінній збір податків був головним джерелом доходів скарбу.",
+      "triggers": [
+        {}
+      ],
+      "options": [
+        {
+          "text": "Брати м'яко: люди пам'ятатимуть",
+          "effects": {
+            "money": -3,
+            "commoners": 3
+          }
+        },
+        {
+          "text": "Як заведено",
+          "effects": {}
+        },
+        {
+          "text": "Суворо: скарбниці потрібні гроші",
+          "effects": {
+            "money": 5,
+            "commoners": -4,
+            "unity": -2
+          }
+        },
+        {
+          "text": "Частину податку — збіжжям для війська",
+          "effects": {
+            "money": -2,
+            "army": 1,
+            "commoners": -1
+          }
+        }
+      ]
+    },
+    {
+      "id": "good_harvest",
+      "title": "Добрий урожай",
+      "kind": "season",
+      "season": "autumn",
+      "letter": {
+        "from": "Полкові писарі",
+        "signature": "Писарі полкові",
+        "place": "З полків",
+        "seal": "commoners"
+      },
+      "once": false,
+      "mandatory": false,
+      "text": "Цього року земля вродила щедро. Комори повні, і люди веселі.",
+      "history": "Урожайні роки ставали передишкою посеред Руїни.",
+      "triggers": [
+        {
+          "chance": {
+            "dice": "1d6",
+            "max": 2
+          }
+        }
+      ],
+      "options": [
+        {
+          "text": "Продати надлишок хліба купцям",
+          "effects": {
+            "money": 4
+          }
+        },
+        {
+          "text": "Засипати хліб у полкові комори",
+          "effects": {
+            "population": 4,
+            "commoners": 2
           }
         }
       ]

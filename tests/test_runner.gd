@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_news_rules", "test_news_deck"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -50,7 +50,8 @@ func test_start_values() -> bool:
 	var g := RuinaGame.new(_data())
 	g.start("vyhovsky", "chyhyryn", 1)
 	check(g.year == 1657 and g.turn == 1, "старт у 1657")
-	check(g.power_points == 4, "Виговський має 4 ОВ")
+	check(g.power_points == g.season_power_points() and g.power_points >= 1, "Виговський має ОВ на перший сезон")
+	check(g.date_label() == "Осінь 1657", "старт — осінь 1657")
 	check(is_equal_approx(g.stat("sich"), 40.0), "Січ 55 − 15 = 40")
 	check(is_equal_approx(g.stat("poland"), 35.0), "РП 25 + 10 = 35")
 	check(is_equal_approx(g.stat("unity"), 65.0), "єдність 60 + 5 за Чигирин")
@@ -68,6 +69,7 @@ func test_actions() -> bool:
 	g.start("vyhovsky", "chyhyryn", 2)
 	check(g.action_block_reason("elders_council") != "", "розпорядження заблоковані, поки є події")
 	_resolve_events(g)
+	g.power_points = 4
 	var money := g.stat("money")
 	check(g.do_action("sich_pay"), "жалування Січі виконано")
 	check(is_equal_approx(g.stat("money"), money - 4.0), "жалування коштує 4")
@@ -100,7 +102,7 @@ func test_full_games() -> bool:
 			var g := RuinaGame.new(d)
 			g.start(c["id"], "chyhyryn" if seed_value != 22 else "pereiaslav", seed_value)
 			var safety := 0
-			while not g.game_over and safety < 500:
+			while not g.game_over and safety < 2000:
 				safety += 1
 				if g.phase() == "events":
 					_choose_first_available(g)
@@ -108,7 +110,7 @@ func test_full_games() -> bool:
 					_simple_ai(g)
 					g.end_year()
 			games += 1
-			check(safety < 500, "%s: партія не зациклилась" % c["id"])
+			check(safety < 2000, "%s: партія не зациклилась" % c["id"])
 			if g.game_over:
 				finished += 1
 			check(g.year <= 1687, "%s: рік не вийшов за 1686+1" % c["id"])
@@ -186,10 +188,10 @@ func test_windows() -> bool:
 	var g := RuinaGame.new(d)
 	g.start("samoilovych", "nizhyn", 4)
 	_resolve_events(g)
-	var forecast := float(g.income_breakdown()["total"])
+	var forecast := g.forecast_change("money")
 	var money := g.stat("money")
 	g.end_year()
-	check(absf(g.stat("money") - money - forecast) < 0.01, "прогноз скарбниці збігся з підсумком року")
+	check(absf(g.stat("money") - money - forecast) < 0.01, "прогноз скарбниці збігся з підсумком сезону")
 	return true
 
 
@@ -202,7 +204,7 @@ func test_event_variety() -> bool:
 		var seen: Dictionary = {}
 		var years_of: Dictionary = {}
 		var safety := 0
-		while not g.game_over and safety < 600:
+		while not g.game_over and safety < 3000:
 			safety += 1
 			if g.phase() == "events":
 				var ev := g.current_event()
@@ -740,7 +742,7 @@ func test_event_consistency() -> bool:
 				var once_seen: Dictionary = {}
 				var dead: Dictionary = {}
 				var safety := 0
-				while not g.game_over and safety < 600:
+				while not g.game_over and safety < 3000:
 					safety += 1
 					if g.phase() == "events":
 						var ev := g.current_event()
@@ -960,14 +962,14 @@ func test_history_and_score() -> bool:
 	var g := RuinaGame.new(_data())
 	g.start("somko", "pereiaslav", 4)
 	var years := 0
-	while not g.game_over and years < 5:
+	while not g.game_over and years < 20:
 		_resolve_events(g)
 		if g.game_over:
 			break
 		_simple_ai(g)
 		g.end_year()
 		years += 1
-	check(g.history.size() == years, "щороку один запис у графіку (%d / %d)" % [g.history.size(), years])
+	check(g.history.size() == g.year - 1657, "щороку один запис у графіку (%d / %d)" % [g.history.size(), g.year - 1657])
 	check((g.history[0] as Dictionary).has("unity"), "запис має єдність")
 	var sc := g.score()
 	check(int(sc["total"]) > 0 and (sc["parts"] as Dictionary).has("унія"), "бал рахується з частин")
@@ -1053,6 +1055,82 @@ func test_diplomacy() -> bool:
 
 
 
+## 0.5: хід — сезон; річні справи — наприкінці осені.
+func test_seasons() -> bool:
+	var d := _data()
+	var g := RuinaGame.new(d)
+	g.start("samoilovych", "nizhyn", 11)
+	check(g.season_id() == "autumn", "партія починається восени")
+	var labels: Array = []
+	for i in 5:
+		_resolve_events(g)
+		labels.append(g.date_label())
+		g.end_year()
+	check(labels == ["Осінь 1657", "Зима 1658", "Весна 1658", "Літо 1658", "Осінь 1658"], "сезони йдуть по черзі: %s" % str(labels))
+	var total := 0
+	for k in 4:
+		g.season = k
+		total += g.season_power_points()
+	check(total == roundi(int(g.character["power_points"]) * float(d.rules["seasons"]["pp_year_mult"])), "очки влади за рік розкладено по сезонах")
+	var share := 0.0
+	for k in 4:
+		share += g.season_share("money", "податки з полків", k)
+	check(is_equal_approx(share, 1.0), "податки за рік — повні")
+	check(g.season_share("money", "податки з полків", 3) > 0.4, "податки збирають восени")
+	# Подія з полем season приходить лише у своєму сезоні
+	g.season = 1
+	check(not g.event_in_season({"season": "summer"}) and g.event_in_season({"season": ["spring", "summer"]}) and g.event_in_season({}), "поле season у подіях")
+	# Невитрачені очки переходять, але не більше carry_max
+	_resolve_events(g)
+	g.power_points = 9
+	var next_k := (g.season + 1) % 4
+	g.end_year()
+	_resolve_events(g)
+	if not g.game_over:
+		g.season = next_k
+		check(g.power_points <= int(d.rules["seasons"]["carry_max"]) + g.season_power_points(), "запас очок влади обмежено")
+	# Партія триває до кінця осені 1686
+	var g2 := RuinaGame.new(d)
+	g2.start("samoilovych", "nizhyn", 12)
+	var guard := 0
+	while not g2.game_over and guard < 200:
+		guard += 1
+		_resolve_events(g2)
+		if g2.game_over:
+			break
+		g2.stats["unity"] = 80.0
+		g2.stats["starshyna"] = 60.0
+		g2.stats["cossacks"] = 60.0
+		g2.end_year()
+	check(g2.game_over and g2.season_turns == 117, "партія — 117 сезонів (%d)" % g2.season_turns)
+	return true
+
+
+## 0.5: збереження відновлює партію до останнього кубика.
+func test_saves() -> bool:
+	var d := _data()
+	var g := RuinaGame.new(d)
+	g.start("doroshenko", "chyhyryn", 21)
+	for i in 6:
+		_resolve_events(g)
+		g.end_year()
+	var text := Marshalls.raw_to_base64(var_to_bytes(g.to_save()))
+	var back: Variant = bytes_to_var(Marshalls.base64_to_raw(text))
+	check(typeof(back) == TYPE_DICTIONARY, "збереження читається")
+	var g2 := RuinaGame.new(d)
+	g2.load_save(back)
+	check(g2.date_label() == g.date_label() and g2.character["id"] == "doroshenko", "дата й гетьман відновлені")
+	check(g2.stats == g.stats and g2.flags == g.flags and g2.regiments == g.regiments, "показники, прапорці й полки відновлені")
+	check(g2.event_queue.size() == g.event_queue.size(), "черга листів відновлена")
+	for i in 8:
+		_resolve_events(g)
+		_resolve_events(g2)
+		g.end_year()
+		g2.end_year()
+	check(g2.stats == g.stats and g2.date_label() == g.date_label(), "далі партії йдуть однаково (той самий кубик)")
+	return true
+
+
 ## Мета війни, рахунок у відсотках і мир за вимогами.
 func test_war_goals_and_terms() -> bool:
 	var d := _data()
@@ -1124,6 +1202,7 @@ func test_war_goals_and_terms() -> bool:
 	# Окупований полк щороку псує рахунок
 	g.set_flag("war_moscow")
 	g.regiments["chernihiv"]["owner"] = "moscow"
+	g.season = 0
 	g.event_queue.clear()
 	g._queue_war_events()
 	check(g.war_score_of("moscow") == -5, "окупований полк: −5 % на рік")
@@ -1172,6 +1251,8 @@ func test_news_rules() -> bool:
 	g.start("samoilovych", "poltava", 5)
 	var raid := _card(d, "raid_regiment")
 	check(not raid.is_empty(), "картка набігу є в колоді")
+	g.season = 2  # літо: набіги бувають улітку й узимку
+	g.news_tags.clear()
 	g.stats["crimea"] = 30.0
 	check(NewsDeck.card_block_reason(g, raid) == "", "набіг на полк можливий за поганих відносин із Кримом")
 	g.stats["crimea"] = 70.0
@@ -1190,8 +1271,11 @@ func test_news_rules() -> bool:
 	g.flags.erase("voevody")
 	check(NewsDeck.card_block_reason(g, voev) != "", "свавілля воєводи лише коли є воєводи")
 	# Один тег на рік і відбій
+	g.season = 0
+	check(NewsDeck.card_block_reason(g, _card(d, "spring_flood")) == "не та пора року", "повінь узимку не буває")
 	var g2 := RuinaGame.new(d)
 	g2.start("vyhovsky", "kyiv", 6)
+	g2.season = 3  # осінь: жнива
 	var good := _card(d, "harvest_great")
 	var bad := _card(d, "drought")
 	g2.news_tags["harvest"] = g2.year
@@ -1203,9 +1287,13 @@ func test_news_rules() -> bool:
 	check(m >= 2.0 and m <= 4.0, "діапазон ефекту кидається в межах [2, 4]")
 	g2.year += 4
 	g2.news_tags.clear()
+	g2.season = 3
 	check(NewsDeck.card_block_reason(g2, good) == "", "після cooldown картка повертається в колоду")
 	# Постать
 	var sirko := _card(d, "sirko_victory_news")
+	g2.season = 2
+	g2.news_tags.clear()
+	check(NewsDeck.card_block_reason(g2, sirko) == "" or g2.stat("crimea") >= 65, "звістка про Сірка можлива, поки він живий")
 	g2.flags["dead_sirko"] = true
 	check(NewsDeck.card_block_reason(g2, sirko) != "", "звістка про Сірка не приходить після його смерті")
 	# Лист «Звістки» має одну кнопку й застосовує ефекти
@@ -1235,7 +1323,7 @@ func test_news_deck() -> bool:
 				g.start(c["id"], capital, seed_value * 53 + games)
 				var safety := 0
 				var tags_year: Dictionary = {}
-				while not g.game_over and safety < 600:
+				while not g.game_over and safety < 3000:
 					safety += 1
 					if g.phase() == "events":
 						var ev := g.current_event()

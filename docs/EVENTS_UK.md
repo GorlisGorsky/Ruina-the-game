@@ -166,7 +166,7 @@
 - [Stefan Kunicki, Wikipedia](https://en.wikipedia.org/wiki/Stefan_Kunicki)
 - [Annexation of the Metropolis of Kyiv by the Moscow Patriarchate, Wikipedia](https://en.wikipedia.org/wiki/Annexation_of_the_Metropolis_of_Kyiv_by_the_Moscow_Patriarchate)
 
-## 9. Колода звісток (випадкові події без вибору)
+## 9. Колода звісток (випадкові події без вибору, версія 0.5.1)
 
 Звістки лежать у `data/news.json`, а логіка — у `scripts/core/news_deck.gd`. Щоходу гра тягне з колоди кілька карток і показує їх одним листом «Звістки» з єдиною кнопкою «Взяти до відома». Кожна картка має рамку кольору свого тону: ▲ добра, ▼ погана, ● нейтральна.
 

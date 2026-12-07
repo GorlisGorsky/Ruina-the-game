@@ -94,7 +94,7 @@ theme_override_constants/separation = 16
 [node name="Hint" type="Label" parent="Margin/VBox/Footer"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Мета: за 30 років вивести Гетьманщину з Руїни."
+text = "Мета: за 30 років (сезон — один хід) вивести Гетьманщину з Руїни."
 autowrap_mode = 3
 
 [node name="NextButton" type="Button" parent="Margin/VBox/Footer"]

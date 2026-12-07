@@ -20,6 +20,7 @@ func _ready() -> void:
 		character_list.add_child(b)
 		_buttons.append(b)
 	next_button.pressed.connect(func() -> void: Session.go_to(Session.CAPITAL_SELECT))
+	_add_continue_buttons()
 	if Session.character_id != "":
 		var index := 0
 		for c: Dictionary in data.characters:
@@ -47,7 +48,8 @@ func _on_character_pressed(id: String, button: Button) -> void:
 	lines.append("")
 	lines.append(str(c["bio"]))
 	lines.append("")
-	lines.append("[b]Очки влади на рік:[/b] %d" % int(c["power_points"]))
+	var pp_year := roundi(int(c["power_points"]) * float(data.rules.get("seasons", {}).get("pp_year_mult", 1.0)))
+	lines.append("[b]Очки влади:[/b] %d на рік, розкладено по чотирьох сезонах" % pp_year)
 	var bonuses: Dictionary = c.get("bonuses", {})
 	if not bonuses.is_empty():
 		lines.append("[b]На старті:[/b] " + UiUtil.effects_text(data, bonuses))
@@ -72,3 +74,22 @@ func _on_character_pressed(id: String, button: Button) -> void:
 	lines.append("[b]Особисті події:[/b] " + str(c["personal_events"]))
 	info.text = "\n".join(lines)
 	info.scroll_to_line(0)
+
+
+## «Продовжити» (автозбереження) і ручні слоти — перед кнопкою «Далі».
+func _add_continue_buttons() -> void:
+	var footer := next_button.get_parent()
+	var idx := next_button.get_index()
+	for slot: String in Session.SLOTS:
+		var info := Session.slot_info(slot)
+		if info.is_empty() or bool(info.get("over", false)):
+			continue
+		var title := ("Продовжити: %s" if slot == "auto" else "Слот " + slot + ": %s") % str(info.get("label", ""))
+		var b := Button.new()
+		b.text = title
+		b.custom_minimum_size = Vector2(0, 60)
+		b.theme_type_variation = &"SelectedButton" if slot == "auto" else &""
+		b.pressed.connect(func() -> void: Session.continue_from(slot))
+		footer.add_child(b)
+		footer.move_child(b, idx)
+		idx += 1
