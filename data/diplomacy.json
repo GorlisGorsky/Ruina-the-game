@@ -97,7 +97,8 @@
     "crushed_ruin": 2,
     "loss_population": -10,
     "relations_after_peace": 30,
-    "declare_chance": 0.34
+    "declare_chance": 0.34,
+    "occupy_ruin": 2
   },
   "treaties": {
     "pereiaslav": {
