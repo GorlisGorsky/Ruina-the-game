@@ -176,7 +176,12 @@ func _smart_orders(g: RuinaGame) -> void:
 		guard += 1
 		var done := false
 		for step: Array in _smart_plan(g):
-			if g.do_action(str(step[0]), str(step[1])):
+			var ok := false
+			if str(step[0]) == "@sign":
+				ok = g.sign_treaty(str(step[1]))
+			else:
+				ok = g.do_action(str(step[0]), str(step[1]))
+			if ok:
 				done = true
 				break
 		if not done:
@@ -211,6 +216,8 @@ func _smart_plan(g: RuinaGame) -> Array:
 	if split:
 		if g.stat("other_bank") < 80:
 			plan.append(["both_banks_council", ""])
+			if not g.patron_won_over() and g.stat(g.rival_patron()) >= 45:
+				plan.append(["embassy", g.rival_patron()])
 			plan.append(["embassy", "other_bank"])
 		var targets: Array = []
 		for rid: String in g.regiments:
@@ -222,6 +229,9 @@ func _smart_plan(g: RuinaGame) -> Array:
 			for p: String in ["moscow", "poland", "ottomans"]:
 				if g.stat(p) > g.stat(prot) and not g.at_war(p):
 					prot = p
+			for t: String in g.treaties_with(prot):
+				if str(g.data.diplomacy["treaties"][t].get("kind", "")) == "protectorate":
+					plan.append(["@sign", t])
 			plan.append(["embassy", prot])
 			plan.append(["recruit", ""])
 		if not targets.is_empty():
@@ -230,6 +240,19 @@ func _smart_plan(g: RuinaGame) -> Array:
 			plan.append(["lure_colonel", targets[0]])
 	if g.stat("sich") < 30:
 		plan.append(["sich_pay", ""])
+	var losing := false
+	for w: String in g.active_wars():
+		if int(g.war_score.get(w, 0)) < 0:
+			losing = true
+	if losing:
+		for p: String in ["moscow", "poland", "crimea", "ottomans"]:
+			plan.append(["incite", p])
+			plan.append(["ask_aid", p])
+	# Дипломатія: не дати сусідам скотитися до війни, укладати вигідні договори.
+	for p: String in ["crimea", "poland", "moscow", "ottomans"]:
+		if not g.at_war(p) and g.stat(p) < 30:
+			plan.append(["truce", p])
+			plan.append(["court_gift", p])
 	if g.stat("authority") < 40:
 		var best := "moscow"
 		for p: String in ["moscow", "poland", "ottomans"]:

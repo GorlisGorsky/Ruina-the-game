@@ -12,7 +12,7 @@ var _buttons: Array = []
 func _ready() -> void:
 	var data := Session.data
 	for c: Dictionary in data.characters:
-		var b := UiUtil.make_button("%s\n%s, %s" % [c["name"], c["title"], c["years"]], 72)
+		var b := UiUtil.make_button("%s\nСкладність: %s" % [c["name"], UiUtil.difficulty(c)], 72)
 		b.icon = UiUtil.portrait(str(c["id"]))
 		b.add_theme_constant_override("icon_max_width", 54)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -41,6 +41,9 @@ func _on_character_pressed(id: String, button: Button) -> void:
 	var lines: PackedStringArray = []
 	lines.append("[font_size=28][b]%s[/b][/font_size]" % c["name"])
 	lines.append("[i]%s, %s[/i]" % [c["title"], c["years"]])
+	var diff: Dictionary = c.get("difficulty", {})
+	if not diff.is_empty():
+		lines.append("[b]Складність: %s.[/b] %s" % [UiUtil.difficulty(c), diff.get("note", "")])
 	lines.append("")
 	lines.append(str(c["bio"]))
 	lines.append("")

@@ -47,6 +47,14 @@ func _run() -> void:
 	await _shot("07a-vnutrishnia")
 	screen.tabs.current_tab = 2
 	await _shot("07-zovnishnia")
+	screen._on_power_pressed("poland")
+	await _shot("07b-korona")
+	screen._on_power_pressed("crimea")
+	await _shot("07c-krym")
+	var sc: ScrollContainer = screen.action_boxes["foreign"].get_parent()
+	sc.scroll_vertical = 600
+	await _shot("07d-krym-dii")
+	screen._on_power_pressed("hetmanate")
 	screen.tabs.current_tab = 5
 	await _shot("08-litopys")
 	# Кілька років уперед — до наступних листів.

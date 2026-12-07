@@ -54,6 +54,10 @@ var _confirm_end: bool = false
 var _chart: HistoryChart
 ## Рекорд уже записано (щоб не писати двічі).
 var _record_saved: bool = false
+## Карта зовнішньої політики й обрана на ній держава ("hetmanate" — огляд).
+var _dip_map: DiplomacyMap
+var _dip_selected: String = "hetmanate"
+var _dip_strip: HFlowContainer
 
 
 func _ready() -> void:
@@ -79,6 +83,7 @@ func _ready() -> void:
 	_regiment_actions.add_theme_constant_override("separation", 4)
 	vb.add_child(_regiment_actions)
 	map_view.regiment_pressed.connect(_on_regiment_pressed)
+	_build_foreign_tab()
 	var chron_panel := chronicle.get_parent()
 	var chron_box := VBoxContainer.new()
 	chron_panel.remove_child(chronicle)
@@ -148,7 +153,8 @@ func _refresh() -> void:
 	_fill_military()
 	_fill_economy()
 	for w: String in WINDOW_TABS:
-		_fill_actions(w)
+		if w != "foreign":
+			_fill_actions(w)
 
 	# Нові події року відкривають вкладку «Рік».
 	if phase != "orders" and phase != _last_phase:
@@ -407,7 +413,7 @@ func _warnings() -> PackedStringArray:
 func _available_count(window: String) -> int:
 	var n := 0
 	for a: Dictionary in data.actions:
-		if a.get("window", "") != window or not game.action_visible(a):
+		if game.action_window(a) != window or not game.action_visible(a):
 			continue
 		var kind := str(a.get("target", ""))
 		var ids: Array = [""] if kind == "" else _target_ids(kind)
@@ -466,59 +472,62 @@ func _fill_internal() -> void:
 
 
 func _fill_foreign() -> void:
-	var t: PackedStringArray = []
-	t.append("[b]Сусідні держави[/b]")
-	for p: Dictionary in data.windows.get("powers", []):
-		var key: String = p["id"]
-		t.append("%s — %s" % [_line(key), _power_status(p)])
-		t.append("[i]%s[/i]" % p.get("text", ""))
-	t.append("")
-	t.append("[b]Війни[/b]")
-	var wars := game.active_wars()
-	if wars.is_empty():
-		t.append("Миру ніхто не порушує.")
-	for p: String in wars:
-		t.append("[color=#a01010][b]%s[/b][/color]: рахунок війни %+d. При +3 ворог просить миру, при −3 диктує свій." % [data.powers.get(p, p), int(game.war_score.get(p, 0))])
-	t.append("")
-	t.append("[b]Чинні договори[/b]")
-	var treaties: Dictionary = data.diplomacy.get("treaties", {})
-	var active := game.active_treaties()
-	if active.is_empty():
-		t.append("Жодного: Гетьманщина сама по собі.")
-	for tid: String in active:
-		var tr: Dictionary = treaties[tid]
-		t.append("[b]%s[/b]" % tr.get("title", tid))
-		var parts: PackedStringArray = []
-		for enemy: String in (tr.get("allies", {}) as Dictionary):
-			parts.append("%s %d тис." % [_enemy_short(enemy), int(tr["allies"][enemy])])
-		var eff := UiUtil.effects_text(data, tr.get("per_year", {}))
-		var extra := ""
-		if float(tr.get("income", 0)) > 0:
-			extra = ", скарбниця +%d" % int(tr["income"])
-		t.append("[i]%s[/i]" % tr.get("summary", ""))
-		t.append("Союзне військо в бою проти: %s" % ", ".join(parts))
-		t.append("Щороку: %s%s." % [eff, extra])
-	t.append("")
-	t.append("[b]Інший берег[/b]")
-	if game.flags.has("united"):
-		t.append("Береги знову разом під вашою булавою.")
-	elif game.flags.has("split"):
-		t.append("%s, гетьман %s" % [_line("other_bank"), game.rival_character.get("name", "?")])
-		t.append("Його військо ~%d тис., покровитель — %s. Щороку він діє проти вас: підбурює полковників, шле посольства, ходить у набіги." % [
-			roundi(game.rival_army), data.powers.get(game.rival_patron(), "")])
-		var cond := game.union_conditions()
-		t.append("Умови унії:")
-		var u: Dictionary = data.rules.get("union", {})
-		t.append("%s відносини з іншим берегом ≥ %d (зараз %d)" % [_mark(cond["relations"]), int(u.get("relations", 65)), roundi(game.stat("other_bank"))])
-		t.append("%s авторитет ≥ %d (зараз %d)" % [_mark(cond["authority"]), int(u.get("authority", 30)), roundi(game.stat("authority"))])
-		t.append("%s військо ≥ %s суперника або протектор ≥ %d" % [_mark(cond["army_or_protector"]), str(u.get("army_ratio", 1.3)).replace(".", ","), int(u.get("protector", 70))])
-		t.append("Далі — чекати нагоди (смерть, полон чи скинення суперника).")
-	else:
-		t.append("Гетьманщина ще єдина. Ворожнеча берегів росте щороку; ради її гальмують.")
-	t.append("")
-	t.append("[b]Міжнародний авторитет:[/b] %d" % roundi(game.stat("authority")))
-	t.append("[i]%s[/i]" % data.windows.get("authority_help", ""))
-	(infos["foreign"] as RichTextLabel).text = "\n".join(t)
+	ForeignCard.fill(self, action_boxes["foreign"], _dip_selected)
+	if _dip_map != null:
+		_dip_map.selected = _dip_selected
+		_dip_map.queue_redraw()
+	_fill_dip_strip()
+
+
+## Вкладка «Зовнішня політика»: ліворуч карта держав, праворуч картка обраної.
+func _build_foreign_tab() -> void:
+	var info_label: RichTextLabel = infos["foreign"]
+	var panel := info_label.get_parent()
+	panel.remove_child(info_label)
+	info_label.queue_free()
+	infos.erase("foreign")
+	(panel as Control).size_flags_stretch_ratio = 1.25
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 6)
+	panel.add_child(vb)
+	_dip_map = DiplomacyMap.new()
+	_dip_map.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_dip_map.custom_minimum_size = Vector2(300, 240)
+	_dip_map.setup(game)
+	_dip_map.power_pressed.connect(_on_power_pressed)
+	vb.add_child(_dip_map)
+	_dip_strip = HFlowContainer.new()
+	_dip_strip.add_theme_constant_override("h_separation", 4)
+	_dip_strip.add_theme_constant_override("v_separation", 4)
+	vb.add_child(_dip_strip)
+	var actions_panel := (action_boxes["foreign"] as Control).get_parent().get_parent() as Control
+	actions_panel.size_flags_stretch_ratio = 1.0
+
+
+func _fill_dip_strip() -> void:
+	if _dip_strip == null:
+		return
+	_clear(_dip_strip)
+	for pid: String in _dip_map.visible_powers():
+		var b := Button.new()
+		var label := _dip_map.short_name(pid)
+		if pid != "hetmanate":
+			label += " %d" % roundi(game.stat(pid))
+		if game.at_war(pid):
+			label += " ⚔"
+		b.text = label
+		b.custom_minimum_size = Vector2(0, 46)
+		b.add_theme_font_size_override("font_size", 18)
+		b.theme_type_variation = &"SelectedButton" if pid == _dip_selected else &""
+		b.pressed.connect(_on_power_pressed.bind(pid))
+		_dip_strip.add_child(b)
+
+
+func _on_power_pressed(pid: String) -> void:
+	_dip_selected = pid
+	_fill_foreign()
+	var scroll := (action_boxes["foreign"] as Control).get_parent() as ScrollContainer
+	scroll.scroll_vertical = 0
 
 
 func _power_status(p: Dictionary) -> String:
@@ -575,6 +584,8 @@ func _fill_economy() -> void:
 		t.append("Війна: %s" % _money(b["war"]))
 	if float(b["treaties"]) != 0.0:
 		t.append("Договори: %s" % _money(b["treaties"]))
+	if float(b.get("relations", 0)) != 0.0:
+		t.append("Дружба держав: %s" % _money(b["relations"]))
 	if float(b["bonus"]) != 0.0:
 		t.append("Бонус гетьмана й столиці: %s" % _money(b["bonus"]))
 	t.append("[b]Разом: %s[/b]" % _money(b["total"]))
@@ -632,11 +643,11 @@ func _fill_actions(window: String) -> void:
 	# Власне розпорядження гетьмана — першим.
 	for own: bool in [true, false]:
 		for a: Dictionary in data.actions:
-			if a.get("window", "") == window and game.action_visible(a) and own != (a.get("characters", []) as Array).is_empty():
+			if game.action_window(a) == window and game.action_visible(a) and own != (a.get("characters", []) as Array).is_empty():
 				_add_action_row(box, a)
 
 
-func _add_action_row(box: VBoxContainer, a: Dictionary) -> void:
+func _add_action_row(box: VBoxContainer, a: Dictionary, fixed_target: String = "", use_fixed: bool = false) -> void:
 	var id: String = a["id"]
 	var row := VBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
@@ -666,7 +677,7 @@ func _add_action_row(box: VBoxContainer, a: Dictionary) -> void:
 		row.add_child(desc)
 
 	var target_kind := str(a.get("target", ""))
-	if target_kind != "":
+	if target_kind != "" and not use_fixed:
 		var picker := OptionButton.new()
 		picker.custom_minimum_size = Vector2(0, 48)
 		picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -678,14 +689,19 @@ func _add_action_row(box: VBoxContainer, a: Dictionary) -> void:
 		if not ids.has(current) and not ids.is_empty():
 			current = ids[0]
 		_targets[id] = current
-		picker.select(maxi(0, ids.find(current)))
+		if not ids.is_empty():
+			picker.select(maxi(0, ids.find(current)))
 		picker.item_selected.connect(_on_target_selected.bind(id, ids))
 		row.add_child(picker)
 
-	var reason := game.action_block_reason(id, str(_targets.get(id, "")))
+	var target := fixed_target if use_fixed else str(_targets.get(id, ""))
+	var reason := game.action_block_reason(id, target)
 	button.disabled = reason != ""
 	button.tooltip_text = reason
-	button.pressed.connect(_on_action_pressed.bind(id))
+	if use_fixed:
+		button.pressed.connect(func() -> void: game.do_action(id, fixed_target))
+	else:
+		button.pressed.connect(_on_action_pressed.bind(id))
 	box.add_child(row)
 	if reason != "" and game.phase() == "orders":
 		var why := Label.new()

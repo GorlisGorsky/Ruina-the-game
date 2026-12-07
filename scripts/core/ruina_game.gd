@@ -68,6 +68,10 @@ var goal_news: Dictionary = {}
 var bonus_power_points: int = 0
 ## Показники наприкінці кожного року (графік у «Літописі»).
 var history: Array = []
+## Держави, з якими цього року були посольства чи подарунки (дружба без них холоне).
+var contacted: Dictionary = {}
+## Договір → рік останнього прохання партнера (обов'язки за договором).
+var treaty_request_year: Dictionary = {}
 var game_over: bool = false
 var victory: bool = false
 var result_title: String = ""
@@ -119,6 +123,7 @@ func begin_year() -> void:
 	power_points = int(character.get("power_points", 3)) + bonus_power_points
 	tension_brake_used = 0
 	actions_used.clear()
+	contacted.clear()
 	event_queue.clear()
 	if pending_split:
 		event_queue.append(data.event("split"))
@@ -126,6 +131,7 @@ func begin_year() -> void:
 		event_queue.append(_war_declared_event(p))
 	pending_war_news.clear()
 	_queue_war_events()
+	_queue_treaty_requests()
 	if not goal_news.is_empty():
 		event_queue.append(goal_news)
 		goal_news = {}
@@ -220,6 +226,8 @@ func end_year() -> void:
 		var resistance := float(rival_rules.get("resistance", -3))
 		if flags.has("andrusovo"):
 			resistance *= 2.0  # Андрусівський поділ закріпив берег за сусідами
+		if patron_won_over():
+			resistance *= float((data.diplomacy.get("rival_ai", {}) as Dictionary).get("patron_friend_resistance_mult", 0.0))
 		add_stat("other_bank", resistance)
 		if rng.randf() < float(rival_rules.get("army_growth_chance", 0.333)):
 			rival_army += 1.0
@@ -259,6 +267,19 @@ func char_rule(key: String, default_value: Variant) -> Variant:
 func action_visible(a: Dictionary) -> bool:
 	var only: Array = a.get("characters", [])
 	return only.is_empty() or only.has(str(character.get("id", "")))
+
+
+## У якій вкладці розпорядження: до розколу дії «з іншим берегом» — внутрішня політика.
+func action_window(a: Dictionary) -> String:
+	if a.has("window_before_split") and not flags.has("split"):
+		return str(a["window_before_split"])
+	return str(a.get("window", ""))
+
+
+## Держава, з чиєї картки віддають розпорядження (порожньо — не дипломатичне).
+## "all" — до всіх дворів одразу (картка Гетьманщини).
+func action_power(a: Dictionary) -> String:
+	return str(a.get("power", ""))
 
 
 ## Скільки очок влади коштує дія (перше посольство Виговського щороку — безкоштовно).
@@ -374,7 +395,7 @@ func year_parts() -> Dictionary:
 	_part(parts, "unity", "ім'я гетьмана", -float(char_rule("unity_decline_delta", 0)))
 	var inc := income_breakdown()
 	var money_names := {"taxes": "податки з полків", "base": "митá й оренди", "upkeep": "утримання полків",
-		"mercenaries": "найманці", "war": "війни", "treaties": "договори"}
+		"mercenaries": "найманці", "war": "війни", "treaties": "договори", "relations": "дружба держав"}
 	for k: String in money_names:
 		_part(parts, "money", str(money_names[k]), float(inc.get(k, 0)))
 	var muster: Dictionary = rules.get("army_muster", {})
@@ -396,7 +417,69 @@ func year_parts() -> Dictionary:
 		var per_year: Dictionary = treaties[t].get("per_year", {})
 		for key: String in per_year:
 			_part(parts, key, str(treaties[t].get("title", t)).get_slice(" (", 0), float(per_year[key]))
+	_relation_parts(parts)
 	return parts
+
+
+## Як щороку змінюються відносини з державами і що дають дружба й ворожнеча.
+func _relation_parts(parts: Dictionary) -> void:
+	var rr: Dictionary = data.diplomacy.get("relation_rules", {})
+	var rivals: Dictionary = data.diplomacy.get("rivals", {})
+	var treaties: Dictionary = data.diplomacy.get("treaties", {})
+	var kinds: Array = rr.get("rival_treaty_kinds", [])
+	for t: String in active_treaties():
+		if not kinds.is_empty() and not kinds.has(str(treaties[t].get("kind", ""))):
+			continue
+		var partner := treaty_partner(t)
+		for r: String in rivals.get(partner, []):
+			if not at_war(r) and stat(r) > float(rr.get("rival_treaty_floor", 40)):
+				_part(parts, r, "договір «%s»" % str(treaties[t].get("title", t)).get_slice(" (", 0), float(rr.get("rival_treaty_per_year", -2)))
+	for enemy: String in active_wars():
+		for p: String in rivals.get(enemy, []):
+			if not at_war(p):
+				_part(parts, p, "спільний ворог: %s" % data.powers.get(enemy, enemy), float(rr.get("common_enemy_per_year", 1)))
+	for p: String in rivals:
+		if p.begins_with("_"):
+			continue
+		if stat(p) > float(rr.get("cooling_above", 60)) and not contacted.has(p) and not at_war(p):
+			_part(parts, p, "без посольств дружба холоне", float(rr.get("cooling", -1)))
+	var fx: Dictionary = data.diplomacy.get("relation_effects", {})
+	for p: String in fx:
+		if p.begins_with("_"):
+			continue
+		var e := relation_effect(p)
+		if e.is_empty():
+			continue
+		var label := "%s: %s" % [str(data.powers.get(p, p)), "дружба" if e.get("kind") == "friend" else "ворожнеча"]
+		for key: String in (e.get("per_year", {}) as Dictionary):
+			if key != "money":  # гроші — у income_breakdown (стаття «relations»)
+				_part(parts, key, label, float(e["per_year"][key]))
+
+
+## Чинний наслідок відносин з державою: {kind: friend/hostile, per_year, text} або порожньо.
+func relation_effect(p: String) -> Dictionary:
+	var fx: Dictionary = (data.diplomacy.get("relation_effects", {}) as Dictionary).get(p, {})
+	if fx.is_empty():
+		return {}
+	var friend: Dictionary = fx.get("friend", {})
+	if not friend.is_empty() and stat(p) >= float(friend.get("from", 70)) and not at_war(p):
+		var r := friend.duplicate()
+		r["kind"] = "friend"
+		return r
+	var hostile: Dictionary = fx.get("hostile", {})
+	if not hostile.is_empty() and (stat(p) < float(hostile.get("below", 25)) or at_war(p)):
+		var r2 := hostile.duplicate()
+		r2["kind"] = "hostile"
+		return r2
+	return {}
+
+
+## «дружба», «холод»… за data/diplomacy.json relation_levels.
+func relation_level(p: String) -> String:
+	for pair: Array in data.diplomacy.get("relation_levels", []):
+		if stat(p) >= float(pair[0]):
+			return str(pair[1])
+	return ""
 
 
 ## Прогноз кінця року: year_parts і ще те, що залежить від кубиків чи полків
@@ -420,7 +503,9 @@ func forecast() -> Dictionary:
 		var resistance := float(rules.get("rival", {}).get("resistance", -3))
 		if flags.has("andrusovo"):
 			resistance *= 2.0
-		_part(parts, "other_bank", "опір гетьмана з-за Дніпра", resistance)
+		if patron_won_over():
+			resistance *= float((data.diplomacy.get("rival_ai", {}) as Dictionary).get("patron_friend_resistance_mult", 0.0))
+		_part(parts, "other_bank", "опір гетьмана з-за Дніпра" if not patron_won_over() else "опір гетьмана з-за Дніпра (покровитель на нашому боці)", resistance)
 	var rr: Dictionary = rules.get("regiment_status", {})
 	_part(parts, "unity", "окуповані полки", float(rr.get("occupied_unity", -1)) * _count_where("occupied"))
 	_part(parts, "unity", "бунтівні полки", float(rr.get("rebel_unity", -2)) * _count_where("rebel"))
@@ -573,6 +658,11 @@ func choose_option(index: int) -> void:
 			war_score[str(opt.get("power", ""))] = 0
 		"peace_try":
 			_peace_talks(str(opt.get("power", "")))
+		"treaty_refuse":
+			var t := str(opt.get("treaty", ""))
+			if flags.has(t) and stat(treaty_partner(t)) < float(_treaty_rule("break_below", 30)):
+				flags.erase(t)
+				log_line("Ображений відмовою, партнер розірвав договір «%s»." % data.diplomacy["treaties"][t].get("title", t))
 	if ev["id"] == "split" and not flags.has("split"):
 		pending_split = false
 	_prune_queue()
@@ -773,9 +863,14 @@ func action_block_reason(action_id: String, target: String = "") -> String:
 	match str(a.get("target", "")):
 		"power":
 			if not data.powers.has(target):
-				return "Оберіть державу в списку під кнопкою."
+				return "Оберіть державу на карті."
+			if a.has("powers") and not (a["powers"] as Array).has(target):
+				return "З цією державою так не можна."
 			if target == "other_bank" and not flags.has("split"):
 				return "Інший берег з'явиться лише після розколу."
+			var dip_reason := _diplomacy_reason(str(a.get("special", "")), target)
+			if dip_reason != "":
+				return dip_reason
 			if a.get("special", "") == "declare_war":
 				if not (data.diplomacy.get("wars", {}) as Dictionary).has(target):
 					return "Цій державі війну не оголосити."
@@ -816,6 +911,47 @@ func action_block_reason(action_id: String, target: String = "") -> String:
 	return ""
 
 
+## Умови нових дипломатичних дій (перемир'я, субсидія, поміч, нацькувати).
+func _diplomacy_reason(special: String, p: String) -> String:
+	match special:
+		"truce":
+			if at_war(p):
+				return "Іде війна: потрібен мир, а не перемир'я."
+			if flags.has("truce_" + p):
+				return "Перемир'я вже діє."
+			if stat(p) < 35.0:
+				return "Відносини мають бути ≥ 35 (зараз %d)." % roundi(stat(p))
+		"subsidy":
+			if at_war(p):
+				return "Ворог грошей не дасть."
+			if stat(p) < 60.0:
+				return "Відносини мають бути ≥ 60 (зараз %d)." % roundi(stat(p))
+		"aid", "incite":
+			if at_war(p):
+				return "З цією державою ми самі воюємо."
+			var enemies := _enemies_for(special, p)
+			if enemies.is_empty():
+				if active_wars().is_empty():
+					return "Зараз немає війни."
+				return "Ця держава не ворогує з нашим ворогом." if special == "incite" else "Немає війни з іншою державою."
+			var need := 60.0 if special == "aid" else 55.0
+			if stat(p) < need:
+				return "Відносини мають бути ≥ %d (зараз %d)." % [int(need), roundi(stat(p))]
+			if special == "aid" and flags.has("aid_" + p):
+				return "Союзне військо вже йде на поміч."
+	return ""
+
+
+## Наші вороги, проти яких держава p може допомогти (aid — будь-який інший, incite — її суперник).
+func _enemies_for(special: String, p: String) -> Array:
+	var rivals: Array = (data.diplomacy.get("rivals", {}) as Dictionary).get(p, [])
+	var result: Array = []
+	for e: String in active_wars():
+		if e != p and (special == "aid" or rivals.has(e)):
+			result.append(e)
+	return result
+
+
 func do_action(action_id: String, target: String = "") -> bool:
 	if action_block_reason(action_id, target) != "":
 		return false
@@ -837,7 +973,28 @@ func do_action(action_id: String, target: String = "") -> bool:
 	for f: String in (a.get("set_timed_flags", {}) as Dictionary):
 		set_timed_flag(f, int(a["set_timed_flags"][f]))
 	var label := str(a.get("name", action_id))
+	if str(a.get("target", "")) == "power" and data.powers.has(target):
+		contacted[target] = true
+	elif data.powers.has(action_power(a)):
+		contacted[action_power(a)] = true
 	match str(a.get("special", "")):
+		"truce":
+			label += ": " + str(data.powers.get(target, target))
+			set_timed_flag("truce_" + target, int(_treaty_rule("truce_years", 5)))
+		"subsidy":
+			label += ": " + str(data.powers.get(target, target))
+			add_stat("money", 10)
+			add_stat(target, -6)
+		"aid":
+			label += ": " + str(data.powers.get(target, target))
+			set_timed_flag("aid_" + target, 2)
+			add_stat(target, -8)
+		"incite":
+			label += ": " + str(data.powers.get(target, target))
+			for e: String in _enemies_for("incite", target):
+				war_score[e] = int(war_score.get(e, 0)) + 1
+				log_line("%s б'є по державі «%s» з іншого боку: рахунок війни +1." % [data.powers.get(target, target), data.powers.get(e, e)])
+			add_stat(target, -4)
 		"embassy":
 			label += ": " + str(data.powers.get(target, target))
 			_embassy(target)
@@ -960,6 +1117,7 @@ func income_breakdown() -> Dictionary:
 		"mercenaries": -float(rules.get("mercenary_upkeep", 4)) * stat("mercenaries"),
 		"war": -float(rules.get("war_cost", 6)) * active_wars().size(),
 		"treaties": treaty_income(),
+		"relations": relations_income(),
 	}
 	var core := 0.0
 	for key: String in result:
@@ -1532,7 +1690,21 @@ func treaty_allies_for(enemy_side: String) -> Dictionary:
 		if n > 0:
 			by[str(treaties[t].get("title", t))] = n
 			total += n
+	for p: String in data.diplomacy.get("wars", {}):
+		if flags.has("aid_" + p) and p != enemy_side and not at_war(p):
+			var aid := float(_treaty_rule("aid_army", 8))
+			by["Поміч: %s" % data.powers.get(p, p)] = aid
+			total += aid
 	return {"total": total, "by": by}
+
+
+## Гроші від дружби з державами (relation_effects у diplomacy.json).
+func relations_income() -> float:
+	var total := 0.0
+	for p: String in (data.diplomacy.get("relation_effects", {}) as Dictionary):
+		if not p.begins_with("_"):
+			total += float((relation_effect(p).get("per_year", {}) as Dictionary).get("money", 0))
+	return total
 
 
 func treaty_income() -> float:
@@ -1541,6 +1713,139 @@ func treaty_income() -> float:
 	for t: String in active_treaties():
 		total += float(treaties[t].get("income", 0))
 	return total
+
+
+# ---------------------------------------------------------------- договори з картки держави
+
+func treaty_partner(t: String) -> String:
+	var tr: Dictionary = (data.diplomacy.get("treaties", {}) as Dictionary).get(t, {})
+	return str(tr.get("partner", tr.get("ends_on_war", "")))
+
+
+## Договори, які можна укласти чи вже укладено з державою (порядок — як у diplomacy.json).
+func treaties_with(p: String) -> Array:
+	var result: Array = []
+	var treaties: Dictionary = data.diplomacy.get("treaties", {})
+	for t: String in treaties:
+		if treaty_partner(t) == p and (treaties[t].has("sign") or flags.has(t)):
+			result.append(t)
+	return result
+
+
+func _treaty_rule(key: String, default_value: Variant) -> Variant:
+	return (data.diplomacy.get("treaty_rules", {}) as Dictionary).get(key, default_value)
+
+
+## Чому договір зараз не укласти (порожньо — можна).
+func treaty_sign_reason(t: String) -> String:
+	var treaties: Dictionary = data.diplomacy.get("treaties", {})
+	if not treaties.has(t) or not (treaties[t] as Dictionary).has("sign"):
+		return "Цей договір не укладають за власним бажанням."
+	if game_over:
+		return "Гру завершено."
+	if not event_queue.is_empty():
+		return "Спершу вирішіть події року."
+	if flags.has(t):
+		return "Договір уже діє."
+	var p := treaty_partner(t)
+	var sign: Dictionary = treaties[t]["sign"]
+	if at_war(p):
+		return "Під час війни договорів не укладають: спершу мир."
+	if power_points < int(sign.get("pp", 1)):
+		return "Бракує очок влади: треба %d, лишилось %d." % [int(sign.get("pp", 1)), power_points]
+	if stat("money") < float(sign.get("money", 0)):
+		return "Бракує грошей: треба %d тис. зл." % int(sign.get("money", 0))
+	if stat("authority") < float(sign.get("authority", 0)):
+		return "Бракує авторитету: треба %d, є %d." % [int(sign.get("authority", 0)), roundi(stat("authority"))]
+	if stat(p) < float(sign.get("relations", 50)):
+		return "Відносини мають бути ≥ %d (зараз %d)." % [int(sign.get("relations", 50)), roundi(stat(p))]
+	return ""
+
+
+func sign_treaty(t: String) -> bool:
+	if treaty_sign_reason(t) != "":
+		return false
+	var tr: Dictionary = data.diplomacy["treaties"][t]
+	var sign: Dictionary = tr["sign"]
+	power_points -= int(sign.get("pp", 1))
+	add_stat("money", -float(sign.get("money", 0)))
+	add_stat("authority", -float(sign.get("authority", 0)))
+	var p := treaty_partner(t)
+	contacted[p] = true
+	set_flag(t)
+	var shock := float((_treaty_rule("rival_shock", {}) as Dictionary).get(str(tr.get("kind", "")), 0))
+	var hurt: PackedStringArray = []
+	if shock != 0.0:
+		for r: String in (data.diplomacy.get("rivals", {}) as Dictionary).get(p, []):
+			add_stat(r, shock)
+			hurt.append(str(data.powers.get(r, r)))
+	log_line("Укладено договір: [b]%s[/b].%s" % [tr.get("title", t), (" Невдоволені: %s." % ", ".join(hurt)) if not hurt.is_empty() else ""])
+	treaty_request_year[t] = year
+	changed.emit()
+	return true
+
+
+func treaty_break_reason(t: String) -> String:
+	if game_over:
+		return "Гру завершено."
+	if not event_queue.is_empty():
+		return "Спершу вирішіть події року."
+	if not flags.has(t):
+		return "Договір не діє."
+	if power_points < int(_treaty_rule("break_pp", 1)):
+		return "Бракує очок влади."
+	return ""
+
+
+## Розірвати договір: партнер ображений, авторитет падає (слово гетьмана нічого не варте).
+func break_treaty(t: String) -> bool:
+	if treaty_break_reason(t) != "":
+		return false
+	power_points -= int(_treaty_rule("break_pp", 1))
+	var p := treaty_partner(t)
+	flags.erase(t)
+	add_stat(p, float(_treaty_rule("break_relations", -25)))
+	add_stat("authority", -float(_treaty_rule("break_authority", 5)))
+	log_line("Гетьман розірвав договір «%s». %s ображена." % [data.diplomacy["treaties"][t].get("title", t), data.powers.get(p, p)])
+	changed.emit()
+	return true
+
+
+## Обов'язки за договорами: партнер просить війська чи грошей (лист з двома відповідями).
+func _queue_treaty_requests() -> void:
+	var treaties: Dictionary = data.diplomacy.get("treaties", {})
+	for t: String in active_treaties():
+		var req: Dictionary = treaties[t].get("request", {})
+		if req.is_empty():
+			continue
+		if year - int(treaty_request_year.get(t, -100)) < int(_treaty_rule("request_cooldown", 2)):
+			continue
+		if rng.randf() >= float(_treaty_rule("request_chance", 0.3)):
+			continue
+		treaty_request_year[t] = year
+		event_queue.append(treaty_request_event(t))
+
+
+func treaty_request_event(t: String) -> Dictionary:
+	var tr: Dictionary = data.diplomacy["treaties"][t]
+	var req: Dictionary = tr["request"]
+	var comply: Dictionary = (req["comply"] as Dictionary).duplicate(true)
+	var refuse: Dictionary = (req["refuse"] as Dictionary).duplicate(true)
+	refuse["special"] = "treaty_refuse"
+	refuse["treaty"] = t
+	var reqs: Array = []
+	for key: String in (comply.get("effects", {}) as Dictionary):
+		var v := float(comply["effects"][key])
+		if key in ["money", "army"] and v < 0:
+			reqs.append([key, ">=", -v])
+	if not reqs.is_empty():
+		comply["requires"] = reqs
+	return {
+		"id": "treaty_request", "kind": "special", "title": str(req.get("title", "")),
+		"letter": {"from": "Генеральний писар", "signature": "Писар генеральний", "place": "З канцелярії", "seal": "starshyna"},
+		"text": "%s\n\nЗа договором «%s». Якщо відмовити й відносини впадуть нижче %d, договір розірветься." % [req.get("text", ""), tr.get("title", t), int(_treaty_rule("break_below", 30))],
+		"options": [comply, refuse],
+	}
 
 
 func _treaties_year() -> void:
@@ -1718,6 +2023,14 @@ func _peace_talks(power: String) -> void:
 # ---------------------------------------------------------------- гетьман з-за Дніпра
 
 ## Покровитель суперника: лівобережний тримається Москви, правобережний — Корони.
+## Чи переманено покровителя суперника: з ним добрі відносини, тож він не підтримує опору іншого берега.
+func patron_won_over() -> bool:
+	if not flags.has("split") or flags.has("united"):
+		return false
+	var p := rival_patron()
+	return p != "" and not at_war(p) and stat(p) >= float((data.diplomacy.get("rival_ai", {}) as Dictionary).get("patron_friend", 60))
+
+
 func rival_patron() -> String:
 	return "moscow" if player_bank == "right" else "poland"
 

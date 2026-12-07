@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -897,4 +897,82 @@ func test_history_and_score() -> bool:
 	check((g.history[0] as Dictionary).has("unity"), "запис має єдність")
 	var sc := g.score()
 	check(int(sc["total"]) > 0 and (sc["parts"] as Dictionary).has("унія"), "бал рахується з частин")
+	return true
+
+
+## Зовнішня політика 0.4: договори з картки, обов'язки, відносини щороку, нові дії.
+func test_diplomacy() -> bool:
+	var d := _data()
+	var g := RuinaGame.new(d)
+	g.start("samoilovych", "nizhyn", 11)
+	_resolve_events(g)
+	# Торговельний договір: умови й наслідки.
+	g.stats["moscow"] = 40.0
+	check(g.treaty_sign_reason("trade_moscow").begins_with("Відносини"), "торгівля з Москвою потребує відносин")
+	g.stats["moscow"] = 55.0
+	g.power_points = 3
+	var income := g.treaty_income()
+	check(g.sign_treaty("trade_moscow"), "торговельні статті укладено")
+	check(g.flags.has("trade_moscow") and g.treaty_income() == income + 2.0, "торгівля дає +2 до скарбниці")
+	check(g.treaty_sign_reason("trade_moscow") == "Договір уже діє.", "двічі не укладеш")
+	check(g.break_treaty("trade_moscow") and not g.flags.has("trade_moscow"), "договір розірвано")
+	check(g.stat("moscow") == 30.0, "розрив ображає партнера (−25)")
+	# Протекторат: удар по суперниках партнера й щорічний дрейф.
+	g.power_points = 3
+	g.stats["poland"] = 70.0
+	g.stats["authority"] = 30.0
+	g.stats["ottomans"] = 60.0
+	check(g.sign_treaty("hadiach"), "Гадяч укладено з картки Корони")
+	check(not g.flags.has("pereiaslav"), "Гадяч скасовує Переяслав")
+	check(g.stat("ottomans") == 45.0, "Порта невдоволена союзом із Короною (−15)")
+	var parts: Dictionary = g.year_parts()
+	var drift := 0.0
+	for p: Array in parts.get("ottomans", []):
+		drift += float(p[1])
+	check(drift < 0.0, "договір з Короною щороку псує відносини з Портою")
+	# Обов'язок за договором — лист з двома відповідями.
+	var ev := g.treaty_request_event("hadiach")
+	check((ev["options"] as Array).size() == 2 and str(ev["options"][1].get("special", "")) == "treaty_refuse", "лист-обов'язок: виконати чи відмовити")
+	g.stats["poland"] = 35.0
+	g.event_queue.append(ev)
+	g.choose_option(1)
+	check(not g.flags.has("hadiach"), "відмова при поганих відносинах розриває договір")
+	# Дружба й ворожнеча дають щорічні наслідки.
+	g.stats["crimea"] = 10.0
+	check(g.relation_effect("crimea").get("kind", "") == "hostile", "ворожий Крим — набіги")
+	g.stats["moscow"] = 80.0
+	check(g.relations_income() >= 2.0, "дружба з Москвою — царське жалування")
+	check(g.relation_level("moscow") == "дружба", "рівень відносин «дружба»")
+	# Перемир'я не дає оголосити війну.
+	g.stats["crimea"] = 40.0
+	g.power_points = 3
+	check(g.do_action("truce", "crimea") and g.flags.has("truce_crimea"), "перемир'я з Кримом")
+	g.stats["crimea"] = 0.0
+	g._ai_declare_wars()
+	check(not g.at_war("crimea"), "під час перемир'я орда не нападає")
+	# Поміч і «нацькувати» — лише під час війни.
+	g.power_points = 5
+	g.stats["poland"] = 70.0
+	check(g.action_block_reason("ask_aid", "poland") != "", "без війни помочі не просять")
+	g.set_flag("war_moscow")
+	check(g.do_action("ask_aid", "poland"), "Корона шле військо проти Москви")
+	check(float(g.treaty_allies_for("moscow")["total"]) >= 8.0, "союзне військо в бою проти Москви")
+	var score := int(g.war_score.get("moscow", 0))
+	g.stats["poland"] = 70.0
+	check(g.do_action("incite", "poland"), "нацькували Корону на Москву")
+	check(int(g.war_score.get("moscow", 0)) == score + 1, "рахунок війни +1")
+	# Дії з іншим берегом до розколу — у внутрішній політиці.
+	check(g.action_window(d.action("both_banks_council")) == "internal", "рада обох берегів до розколу — внутрішня політика")
+	g.flags["split"] = true
+	check(g.action_window(d.action("both_banks_council")) == "foreign", "після розколу — картка іншого берега")
+	# Картка держави: дії без списку вибору, недоречні сховано.
+	var ids: Array = []
+	for pair: Array in ForeignCard.card_actions(g, d, "crimea"):
+		ids.append(str(pair[0]["id"]))
+	check(ids.has("embassy") and ids.has("court_gift"), "посольство й подарунок на картці Криму")
+	check(not ids.has("peace_talks") and not ids.has("ask_king"), "мир і королівська поміч не на картці Криму")
+	var sich_ids: Array = []
+	for pair: Array in ForeignCard.card_actions(g, d, "sich"):
+		sich_ids.append(str(pair[0]["id"]))
+	check(sich_ids.has("sich_pay"), "жалування Січі — на картці Січі")
 	return true
