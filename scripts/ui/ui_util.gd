@@ -53,3 +53,18 @@ static func difficulty(c: Dictionary) -> String:
 		return ""
 	var names := ["", "Легко", "Середньо", "Важко", "Дуже важко"]
 	return "●".repeat(level) + "○".repeat(4 - level) + " " + str(names[mini(level, 4)])
+
+
+## Переносить довгі рядки (для спливних підказок: самі вони не переносяться й вилазять за екран).
+static func wrap_text(text: String, width: int = 80) -> String:
+	var out: PackedStringArray = []
+	for line in text.split("\n"):
+		var cur := ""
+		for word in line.split(" "):
+			if cur != "" and cur.length() + 1 + word.length() > width:
+				out.append(cur)
+				cur = word
+			else:
+				cur = word if cur == "" else cur + " " + word
+		out.append(cur)
+	return "\n".join(out)

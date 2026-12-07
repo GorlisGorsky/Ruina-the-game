@@ -62,6 +62,9 @@ var _dip_selected: String = "hetmanate"
 var _dip_strip: HFlowContainer
 ## Відкрите меню партії.
 var _menu: Control
+## Розклад показників для верхньої панелі й відкрита панель із ним.
+var _resources_help: String = ""
+var _info_panel: Control
 
 
 func _ready() -> void:
@@ -101,6 +104,8 @@ func _ready() -> void:
 	game.logged.connect(_on_logged)
 	game.changed.connect(_refresh)
 	end_year_button.pressed.connect(_on_end_year)
+	resources_label.mouse_filter = Control.MOUSE_FILTER_STOP
+	resources_label.gui_input.connect(_on_resources_input)
 	new_game_button.pressed.connect(_on_menu)
 	new_game_button.text = "Меню"
 	_refresh()
@@ -132,6 +137,53 @@ func _on_logged(text: String) -> void:
 func _on_new_game() -> void:
 	Session.game = null
 	Session.go_to(Session.CHARACTER_SELECT)
+
+
+## Дотик до показників угорі: панель із повним розкладом (на телефоні спливних підказок немає).
+func _on_resources_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and not e.pressed:
+		_toggle_info_panel()
+
+
+func _toggle_info_panel() -> void:
+	if _info_panel != null:
+		_info_panel.queue_free()
+		_info_panel = null
+		return
+	_info_panel = Control.new()
+	_info_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_info_panel)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.45)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and not ev.pressed:
+			_toggle_info_panel())
+	_info_panel.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_info_panel.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(minf(1100.0, size.x - 40.0), 0)
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	panel.add_child(box)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, minf(520.0, size.y - 160.0))
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	var text := RichTextLabel.new()
+	text.bbcode_enabled = false
+	text.fit_content = true
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.add_theme_color_override("default_color", Color(0.17, 0.11, 0.05))
+	text.text = _resources_help
+	scroll.add_child(text)
+	var close_b := UiUtil.make_button("Закрити", 52)
+	close_b.pressed.connect(_toggle_info_panel)
+	box.add_child(close_b)
 
 
 ## Меню партії: зберегти в слот, завантажити, нова гра.
@@ -194,8 +246,9 @@ func _refresh() -> void:
 		game.stat("money"), _delta_mark("money", fc), roundi(game.stat("unity")), _delta_mark("unity", fc),
 		roundi(game.stat("population")), roundi(game.stat("authority")),
 		game.controlled_count(), game.regiments.size()]
-	resources_label.tooltip_text = "Стрілки — зміна до кінця сезону, якщо нічого не робити.\n\n%s\n\nАвторитет — міжнародний авторитет. %s" % [
+	_resources_help = "Стрілки — зміна до кінця сезону, якщо нічого не робити.\n\n%s\n\nАвторитет — міжнародний авторитет. %s" % [
 		_forecast_plain(fc), str(data.windows.get("authority_help", ""))]
+	resources_label.tooltip_text = UiUtil.wrap_text(_resources_help + "\n\n(Торкніться, щоб відкрити розклад.)", 90)
 	ruler_portrait.texture = UiUtil.portrait(str(game.character.get("id", "")))
 	ruler_label.text = str(game.character.get("name", ""))
 	ruler_label.tooltip_text = "Столиця — %s" % data.regiment(game.capital_id).get("city", "")
