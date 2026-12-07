@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=25 format=3]
+[gd_resource type="Theme" load_steps=26 format=3]
 
 [ext_resource type="FontFile" path="res://fonts/OldStandard-Regular.ttf" id="f_regular"]
 [ext_resource type="FontFile" path="res://fonts/OldStandard-Bold.ttf" id="f_bold"]
@@ -201,6 +201,20 @@ border_width_right = 2
 border_width_bottom = 2
 border_color = Color(0.23, 0.14, 0.06, 1)
 
+[sub_resource type="StyleBoxFlat" id="tooltip"]
+content_margin_left = 14.0
+content_margin_top = 10.0
+content_margin_right = 14.0
+content_margin_bottom = 10.0
+bg_color = Color(0.957, 0.91, 0.8, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.23, 0.14, 0.06, 1)
+shadow_color = Color(0, 0, 0, 0.35)
+shadow_size = 6
+
 [resource]
 default_font = ExtResource("f_regular")
 default_font_size = 22
@@ -293,3 +307,7 @@ TabContainer/styles/tab_unselected = SubResource("tab_unselected")
 TabContainer/styles/tab_hovered = SubResource("tab_unselected")
 TabContainer/styles/tab_focus = SubResource("empty")
 TabContainer/styles/panel = SubResource("tab_panel")
+TooltipLabel/colors/font_color = Color(0.17, 0.11, 0.05, 1)
+TooltipLabel/colors/font_shadow_color = Color(0, 0, 0, 0)
+TooltipLabel/font_sizes/font_size = 20
+TooltipPanel/styles/panel = SubResource("tooltip")

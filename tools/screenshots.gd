@@ -45,6 +45,19 @@ func _run() -> void:
 	screen._on_menu()
 	await _shot("06c-menu")
 	screen._on_menu()
+	screen._toggle_info_panel()
+	await _shot("06d-rozklad")
+	screen._toggle_info_panel()
+	screen.tabs.current_tab = 4
+	var mv := InputEventMouseMotion.new()
+	var c: Vector2 = screen.resources_label.get_global_rect().get_center()
+	mv.position = c
+	mv.global_position = c
+	root.push_input(mv)
+	for i in 90:
+		await process_frame
+	await _shot("06e-ekonomika")
+	screen.tabs.current_tab = 0
 	screen.year_scroll.scroll_vertical = 0
 	screen.tabs.current_tab = 1
 	await _shot("07a-vnutrishnia")
