@@ -86,13 +86,8 @@
     }
   },
   "war_rules": {
-    "win_score": 1,
-    "rout_score": 2,
-    "loss_score": -1,
-    "crushed_score": -2,
-    "campaign_win_score": 2,
-    "peace_offer_at": 3,
-    "forced_peace_at": -3,
+    "peace_offer_at": 50,
+    "forced_peace_at": -50,
     "loss_ruin": 1,
     "crushed_ruin": 2,
     "loss_population": -10,
@@ -100,7 +95,21 @@
     "declare_chance": 0.34,
     "occupy_ruin": 2,
     "tired_from": 4,
-    "tired_chance": 0.35
+    "tired_chance": 0.35,
+    "_score": "Рахунок війни у відсотках від −100 до +100.",
+    "score_rout": 35,
+    "score_win": 20,
+    "score_draw": 0,
+    "score_loss": -20,
+    "score_crushed": -35,
+    "score_retreat": -10,
+    "score_campaign_bonus": 10,
+    "score_retake": 15,
+    "score_incite": 15,
+    "score_occupied_per_year": -5,
+    "score_max": 100,
+    "white_peace_min": -10,
+    "goal_failed_authority": 3
   },
   "treaties": {
     "pereiaslav": {
@@ -547,5 +556,156 @@
         "text": "турецькі фортеці закривають шляхи на низ: козацтво −1"
       }
     }
-  }
+  },
+  "war_goals": {
+    "_note": "Мета війни: обирається після оголошення війни (declare false — лише для війн, оголошених нам). check: terms — мир на одній з умов; land — усі полки повернуто; no_loss — жоден полк не лишився за ворогом.",
+    "defend": {
+      "title": "Оборона",
+      "desc": "не віддати ворогові жодного полку",
+      "declare": false,
+      "check": "no_loss",
+      "reward": {
+        "unity": 3,
+        "morale": 3
+      },
+      "reward_text": "єдність +3, бойовий дух +3"
+    },
+    "land": {
+      "title": "Повернути полки",
+      "desc": "мир, після якого жоден наш полк не лишиться за ворогом",
+      "check": "land",
+      "effects": {
+        "unity": 2
+      },
+      "reward": {
+        "authority": 5,
+        "unity": 4
+      },
+      "reward_text": "авторитет +5, єдність +4"
+    },
+    "plunder": {
+      "title": "Здобич",
+      "desc": "мир із відкупом або тріумф",
+      "check": "terms",
+      "terms": [
+        "tribute",
+        "triumph"
+      ],
+      "effects": {
+        "cossacks": 3
+      },
+      "reward": {
+        "money": 8,
+        "cossacks": 3
+      },
+      "reward_text": "скарб +8, козацтво +3"
+    },
+    "glory": {
+      "title": "Слава",
+      "desc": "мир із визнанням прав гетьмана або тріумф",
+      "check": "terms",
+      "terms": [
+        "recognition",
+        "triumph"
+      ],
+      "effects": {
+        "starshyna": -2
+      },
+      "reward": {
+        "authority": 8,
+        "unity": 3,
+        "starshyna": 4
+      },
+      "reward_text": "авторитет +8, єдність +3, старшина +4"
+    }
+  },
+  "war_peace_terms": [
+    {
+      "id": "white",
+      "text": "Мир без переможців: кожен при своєму",
+      "min": -10,
+      "return_land": false,
+      "effects": {
+        "unity": 2
+      }
+    },
+    {
+      "id": "return",
+      "text": "Повернути всі наші полки",
+      "min": 20,
+      "needs_held": true,
+      "return_land": true,
+      "effects": {
+        "unity": 3
+      }
+    },
+    {
+      "id": "tribute",
+      "text": "Відкуп 12 тис. зл. і полки назад",
+      "min": 40,
+      "return_land": true,
+      "effects": {
+        "money": 12,
+        "authority": 4
+      }
+    },
+    {
+      "id": "recognition",
+      "text": "Визнати права гетьмана: авторитет +12, полки назад",
+      "min": 55,
+      "return_land": true,
+      "effects": {
+        "authority": 12,
+        "unity": 3
+      }
+    },
+    {
+      "id": "triumph",
+      "text": "Тріумф: відкуп 20 тис., авторитет +15, полки назад, довше перемир'я",
+      "min": 80,
+      "return_land": true,
+      "effects": {
+        "money": 20,
+        "authority": 15,
+        "unity": 5
+      }
+    }
+  ],
+  "war_dictated_terms": [
+    {
+      "max_score": -10,
+      "text": "Сплатити відкуп 6 тис. зл. (окуповані полки лишаються ворогу)",
+      "effects": {
+        "money": -6,
+        "authority": -4
+      }
+    },
+    {
+      "max_score": -50,
+      "text": "Прийняти тяжкий мир: відкуп 12 тис., полки лишаються ворогу",
+      "effects": {
+        "money": -12,
+        "authority": -10,
+        "unity": -5
+      },
+      "moscow_flags": [
+        "voevody"
+      ],
+      "moscow_text": "Прийняти тяжкий мир: відкуп 12 тис., воєводи в містах"
+    },
+    {
+      "max_score": -80,
+      "text": "Прийняти ганебний мир: відкуп 15 тис., авторитет −15, полки лишаються ворогу",
+      "effects": {
+        "money": -15,
+        "authority": -15,
+        "unity": -8,
+        "starshyna": -5
+      },
+      "moscow_flags": [
+        "voevody"
+      ],
+      "moscow_text": "Прийняти ганебний мир: відкуп 15 тис., воєводи в містах"
+    }
+  ]
 }

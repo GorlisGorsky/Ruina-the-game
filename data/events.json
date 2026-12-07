@@ -803,7 +803,27 @@
           "chance": {
             "dice": "1d6",
             "max": 2
-          }
+          },
+          "characters_forbidden": [
+            "doroshenko"
+          ]
+        },
+        {
+          "year_from": 1671,
+          "conditions": [
+            [
+              "ottomans",
+              ">=",
+              40
+            ]
+          ],
+          "chance": {
+            "dice": "1d6",
+            "max": 2
+          },
+          "characters": [
+            "doroshenko"
+          ]
         }
       ],
       "options": [

@@ -54,6 +54,39 @@ func _run() -> void:
 	var sc: ScrollContainer = screen.action_boxes["foreign"].get_parent()
 	sc.scroll_vertical = 600
 	await _shot("07d-krym-dii")
+	# Війна: мета, бій у кілька раундів, мир за вимогами.
+	sc.scroll_vertical = 0
+	game.power_points += 3
+	game.do_action("declare_war", "crimea")
+	screen.tabs.current_tab = 0
+	screen._refresh()
+	await _shot("12a-meta-viiny")
+	game.choose_option(1)
+	game.event_queue.clear()
+	var bw := game._war_offensive_battle("crimea")
+	game.event_queue.push_front(game.battle_event(bw, "Набіг орди"))
+	screen._refresh()
+	await _shot("12b-bii-raund-1")
+	game.choose_option(0)
+	screen._refresh()
+	if game.current_event().get("id", "") == "battle":
+		await _shot("12c-bii-raund-2")
+		game.choose_option(0)
+		screen._refresh()
+	while game.phase() == "events" and game.current_event().get("id", "") == "battle":
+		game.choose_option(0)
+	screen._refresh()
+	await _shot("12d-zvit-boiu")
+	game.event_queue.clear()
+	game.war_score["crimea"] = 60
+	game.event_queue.push_front(game.peace_terms_event("crimea", "offer"))
+	screen._refresh()
+	await _shot("12e-umovy-myru")
+	game.event_queue.clear()
+	screen._refresh()
+	screen.tabs.current_tab = 2
+	screen._on_power_pressed("crimea")
+	await _shot("12f-krym-viina")
 	screen._on_power_pressed("hetmanate")
 	screen.tabs.current_tab = 5
 	await _shot("08-litopys")

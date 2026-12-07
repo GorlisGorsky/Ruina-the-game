@@ -298,7 +298,7 @@ func _fill_regiment_actions() -> void:
 	else:
 		kinds = ["regiment"]
 	for a: Dictionary in data.actions:
-		if not kinds.has(str(a.get("target", ""))) or not game.action_visible(a):
+		if not kinds.has(str(a.get("target", ""))) or not game.action_relevant(a):
 			continue
 		var reason := game.action_block_reason(a["id"], id)
 		if reason.begins_with("Цей полк не розорений"):
@@ -415,7 +415,7 @@ func _warnings() -> PackedStringArray:
 func _available_count(window: String) -> int:
 	var n := 0
 	for a: Dictionary in data.actions:
-		if game.action_window(a) != window or not game.action_visible(a):
+		if game.action_window(a) != window or not game.action_relevant(a):
 			continue
 		var kind := str(a.get("target", ""))
 		var ids: Array = [""] if kind == "" else _target_ids(kind)
@@ -551,7 +551,8 @@ func _fill_military() -> void:
 	if wars.is_empty():
 		t.append("Війни немає.")
 	for p: String in wars:
-		t.append("[color=#a01010][b]Війна: %s[/b][/color], рахунок %+d" % [data.powers.get(p, p), int(game.war_score.get(p, 0))])
+		t.append("[color=#a01010][b]Війна: %s[/b][/color]: %s" % [data.powers.get(p, p), game.war_summary(p)])
+		t.append("[code]%s[/code]" % game.war_score_bar(p))
 	if game.flags.has("split") and not game.flags.has("united"):
 		t.append("Військо суперника: ~%d тис." % roundi(game.rival_army))
 	t.append("")
@@ -647,7 +648,7 @@ func _fill_actions(window: String) -> void:
 	# Власне розпорядження гетьмана — першим.
 	for own: bool in [true, false]:
 		for a: Dictionary in data.actions:
-			if game.action_window(a) == window and game.action_visible(a) and own != (a.get("characters", []) as Array).is_empty():
+			if game.action_window(a) == window and game.action_relevant(a) and own != (a.get("characters", []) as Array).is_empty():
 				if str(a.get("target", "")) in MAP_TARGETS:
 					on_map = true
 					continue
@@ -779,7 +780,7 @@ func _target_name(kind: String, id: String) -> String:
 		"power":
 			return str(data.powers.get(id, id))
 		"war_power":
-			return "%s (рахунок війни %+d)" % [data.powers.get(id, id), int(game.war_score.get(id, 0))]
+			return "%s (рахунок війни %+d %%)" % [data.powers.get(id, id), game.war_score_of(id)]
 		"occupied_regiment":
 			return "%s полк (%s)" % [data.regiment(id).get("name", id), data.powers.get(game.occupier(id), "")]
 		"rebel_regiment":

@@ -21,7 +21,7 @@ func _initialize() -> void:
 		games_per_character = int(args[0])
 	var d := GameData.new()
 	d.load_all()
-	for bot: String in (["smart"] if OS.get_cmdline_user_args().size() > 1 else ["random", "simple", "smart"]):
+	for bot: String in ([str(args[1])] if args.size() > 1 else ["random", "simple", "smart"]):
 		_run_bot(d, bot)
 	quit(0)
 
@@ -101,17 +101,33 @@ func _answer(g: RuinaGame, bot: String, rng: RandomNumberGenerator) -> void:
 
 func _battle_order(g: RuinaGame, ev: Dictionary, avail: Array) -> int:
 	var b: Dictionary = ev.get("battle", {})
-	var ours := g.our_strength(b)
-	var enemy := float(b.get("enemy_strength", b.get("enemy", 10)))
-	var ratio := ours / maxf(enemy, 1.0)
-	# 0 — удар, 1 — оборона, 2 — маневр, 3 — відступ
-	if ratio >= 1.4 and avail.has(0):
-		return 0
-	if ratio >= 0.75 and avail.has(1):
-		return 1
-	if avail.has(3):
-		return 3
-	return avail[0]
+	var opts: Array = ev.get("options", [])
+	var intel: Array = b.get("intel", [])
+	var retreat := opts.size() - 1
+	var enemy := maxf(float(b.get("enemy_value", 10)) - float(b.get("enemy_losses", 0)), 1.0)
+	var ratio := g.our_strength(b) / enemy
+	# Безнадійно — відступити.
+	if ratio < 0.55 and avail.has(retreat):
+		return retreat
+	# Найкраща тактика: б'є якомога більше можливих задумів ворога, не програє їм, і місцевість сприяє.
+	var best := -1
+	var best_score := -1e9
+	for i: int in avail:
+		var tid := str(opts[i].get("tactic", ""))
+		if tid == "":
+			continue
+		var t := g._tactic(tid)
+		var sc := 0.0
+		for e: String in intel:
+			if (t.get("beats", []) as Array).has(e):
+				sc += 2.0 / intel.size()
+			elif g.loses_to(tid, e):
+				sc -= 2.0 / intel.size()
+		sc += (g._terrain_mult(t, b) - 1.0) * 3.0
+		if sc > best_score:
+			best_score = sc
+			best = i
+	return best if best >= 0 else avail[0]
 
 
 ## Оцінка варіанта листа: що слабший стан, то дорожче кожне очко для нього.
@@ -120,6 +136,10 @@ func _score_option(g: RuinaGame, opt: Dictionary) -> float:
 		return -30.0
 	if str(opt.get("special", "")) == "union_council":
 		return 100.0
+	if str(opt.get("special", "")) == "peace":
+		var bonus := 12.0 + (6.0 if bool(opt.get("return_land", false)) else 0.0)
+		var pe: Dictionary = opt.get("effects", {})
+		return bonus + float(pe.get("authority", 0)) * 0.6 + float(pe.get("money", 0)) * 0.5 + float(pe.get("unity", 0)) * 2.0
 	var e: Dictionary = opt.get("effects", {})
 	var sc := 0.0
 	for k: String in e:
@@ -242,7 +262,7 @@ func _smart_plan(g: RuinaGame) -> Array:
 		plan.append(["sich_pay", ""])
 	var losing := false
 	for w: String in g.active_wars():
-		if int(g.war_score.get(w, 0)) < 0:
+		if g.war_score_of(w) < 0:
 			losing = true
 	if losing:
 		for p: String in ["moscow", "poland", "crimea", "ottomans"]:

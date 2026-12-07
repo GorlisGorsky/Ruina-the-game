@@ -36,14 +36,15 @@ static func fill(screen: Node, box: VBoxContainer, pid: String) -> void:
 	if fx != "":
 		t.append(fx)
 	if game.at_war(pid):
-		t.append(("[color=%s][b]Війна[/b][/color]: рахунок %+d. При +3 ворог просить миру, при −3 диктує свій. Союзні війська в боях: %s." % [
-			RED, int(game.war_score.get(pid, 0)), _allies_text(screen, game, pid)]).replace("..", "."))
+		t.append(("[color=%s][b]Війна[/b][/color]: %s. Союзні війська в боях: %s." % [
+			RED, game.war_summary(pid), _allies_text(screen, game, pid)]).replace("..", "."))
+		t.append("[code]%s[/code]" % game.war_score_bar(pid))
 	var occupied: PackedStringArray = []
 	for r: Dictionary in data.regiments:
 		if game.occupier(r["id"]) == pid:
 			occupied.append(str(r["name"]))
 	if not occupied.is_empty():
-		t.append("[color=%s]Окуповано: %s.[/color]" % [RED, ", ".join(occupied)])
+		t.append("[color=%s]Окуповано: %s.[/color] Викупити чи відбити полк — на вкладці «Карта»: торкніться полку." % [RED, ", ".join(occupied)])
 	if pid == "other_bank":
 		_other_bank_lines(game, data, t)
 	if pid == "sich":
@@ -72,7 +73,7 @@ static func card_actions(game: RuinaGame, data: GameData, pid: String) -> Array:
 	var result: Array = []
 	for own: bool in [true, false]:
 		for a: Dictionary in data.actions:
-			if game.action_window(a) != "foreign" or not game.action_visible(a):
+			if game.action_window(a) != "foreign" or not game.action_relevant(a):
 				continue
 			if own == (a.get("characters", []) as Array).is_empty():
 				continue
@@ -91,10 +92,6 @@ static func card_actions(game: RuinaGame, data: GameData, pid: String) -> Array:
 			elif kind == "war_power":
 				if game.at_war(pid):
 					result.append([a, pid])
-			elif kind == "occupied_regiment":
-				for r: Dictionary in data.regiments:
-					if game.occupier(r["id"]) == pid:
-						result.append([a, r["id"]])
 	return result
 
 
@@ -281,7 +278,7 @@ static func _overview(screen: Node, box: VBoxContainer, game: RuinaGame, data: G
 		var rel := game.stat(pid)
 		var extra := ""
 		if game.at_war(pid):
-			extra = " — [color=%s]війна, рахунок %+d[/color]" % [RED, int(game.war_score.get(pid, 0))]
+			extra = " — [color=%s]війна, рахунок %+d %%[/color]" % [RED, game.war_score_of(pid)]
 		t.append("%s: [color=%s]%d — %s[/color]%s" % [data.powers.get(pid, pid), _rel_hex(rel), roundi(rel), game.relation_level(pid), extra])
 	if game.flags.has("split") and not game.flags.has("united"):
 		t.append("%s: %d" % [data.powers.get("other_bank", ""), roundi(game.stat("other_bank"))])
