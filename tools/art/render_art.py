@@ -156,30 +156,31 @@ box-shadow:inset 2px 2px 3px rgba(0,0,0,.25),1px 1px 0 rgba(255,255,255,.5)"></d
 
 def portrait_frame():
     """Позолочена барокова рамка для портретів з овальним вікном (прозорим).
-    480x640; вікно — еліпс з центром (240, 300), півосі 178 x 232 (див. portraits.py)."""
+    480x640; вікно — еліпс з центром (240, 314), півосі 204 x 266 (див. portraits.py).
+    Тонка рамка: портрет займає більшу частину, щоб читався й у малій іконці."""
     w, h = 480, 640
-    cx, cy, rx, ry = 240, 300, 178, 232
+    cx, cy, rx, ry = 240, 314, 204, 266
     gold = """<linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
 <stop offset="0" stop-color="#fff1b8"/><stop offset=".22" stop-color="#d9a93e"/><stop offset=".45" stop-color="#8a5a14"/>
 <stop offset=".62" stop-color="#e8c060"/><stop offset=".8" stop-color="#7a4c10"/><stop offset="1" stop-color="#f2d27a"/></linearGradient>
 <radialGradient id="shade" cx=".5" cy=".5" r=".5"><stop offset=".86" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>"""
     beads = "".join(
-        f'<circle cx="{cx + (rx + 13) * math.cos(a):.1f}" cy="{cy + (ry + 13) * math.sin(a):.1f}" r="3.4" fill="url(#gold)" stroke="#5a3608" stroke-width=".6"/>'
-        for a in [i * 2 * math.pi / 64 for i in range(64)])
+        f'<circle cx="{cx + (rx + 9) * math.cos(a):.1f}" cy="{cy + (ry + 9) * math.sin(a):.1f}" r="2" fill="#f2d27a" stroke="#5a3608" stroke-width=".5"/>'
+        for a in [i * 2 * math.pi / 72 for i in range(72)])
     leaves = ""
-    for i in range(28):
-        a = i * 2 * math.pi / 28
-        x, y = cx + (rx + 30) * math.cos(a), cy + (ry + 30) * math.sin(a)
+    for i in range(24):
+        a = (i + 0.5) * 2 * math.pi / 24
+        x, y = cx + (rx + 20) * math.cos(a), cy + (ry + 20) * math.sin(a)
         rot = math.degrees(a) + 90
-        leaves += (f'<g transform="translate({x:.1f},{y:.1f}) rotate({rot:.1f})">'
+        leaves += (f'<g transform="translate({x:.1f},{y:.1f}) rotate({rot:.1f}) scale(.7)">'
                    f'<path d="M0,-9 C6,-6 6,4 0,9 C-6,4 -6,-6 0,-9 Z" fill="url(#gold)" stroke="#5a3608" stroke-width=".8"/>'
                    f'<path d="M0,-7 L0,7" stroke="#5a3608" stroke-width=".6"/></g>')
     # Мушля-картуш угорі й волюти внизу — бароковий мотив.
-    crest = f"""<g transform="translate({cx},{cy - ry - 36})">
+    crest = f"""<g transform="translate({cx},{cy - ry - 18}) scale(.8)">
 <path d="M-46,18 C-50,-8 -26,-30 0,-32 C26,-30 50,-8 46,18 C30,6 14,2 0,2 C-14,2 -30,6 -46,18 Z" fill="url(#gold)" stroke="#5a3608" stroke-width="1.4"/>
 {''.join(f'<path d="M0,0 L{36*math.cos(math.radians(a)):.1f},{-26*math.sin(math.radians(a))-4:.1f}" stroke="#5a3608" stroke-width="1.1"/>' for a in range(20, 170, 18))}
 <circle cy="4" r="6" fill="#8b1a10" stroke="#5a3608" stroke-width="1.2"/></g>"""
-    scrolls = f"""<g transform="translate({cx},{cy + ry + 34})" stroke="#5a3608" stroke-width="1.4" fill="url(#gold)">
+    scrolls = f"""<g transform="translate({cx},{cy + ry + 22}) scale(.75)" stroke="#5a3608" stroke-width="1.4" fill="url(#gold)">
 <path d="M-90,0 C-70,-22 -30,-14 0,-6 C30,-14 70,-22 90,0 C70,16 30,10 0,14 C-30,10 -70,16 -90,0 Z"/>
 <path d="M-90,0 c-14,-2 -18,-16 -6,-20 c10,-3 14,8 6,10" fill="none" stroke-width="2"/>
 <path d="M90,0 c14,-2 18,-16 6,-20 c-10,-3 -14,8 -6,10" fill="none" stroke-width="2"/></g>"""
@@ -193,11 +194,11 @@ def portrait_frame():
 <rect x="4" y="4" width="{w-8}" height="{h-8}" fill="none" stroke="url(#gold)" stroke-width="8"/>
 <rect x="12" y="12" width="{w-24}" height="{h-24}" fill="none" stroke="#5a3608" stroke-width="1.2"/>
 {corners}
-<ellipse cx="{cx}" cy="{cy}" rx="{rx + 22}" ry="{ry + 22}" fill="none" stroke="url(#gold)" stroke-width="26" />
-<ellipse cx="{cx}" cy="{cy}" rx="{rx + 35}" ry="{ry + 35}" fill="none" stroke="#5a3608" stroke-width="1.2"/>
-<ellipse cx="{cx}" cy="{cy}" rx="{rx + 3}" ry="{ry + 3}" fill="none" stroke="url(#gold)" stroke-width="7"/>
+<ellipse cx="{cx}" cy="{cy}" rx="{rx + 14}" ry="{ry + 14}" fill="none" stroke="url(#gold)" stroke-width="16" />
+<ellipse cx="{cx}" cy="{cy}" rx="{rx + 23}" ry="{ry + 23}" fill="none" stroke="#5a3608" stroke-width="1.2"/>
+<ellipse cx="{cx}" cy="{cy}" rx="{rx + 3}" ry="{ry + 3}" fill="none" stroke="url(#gold)" stroke-width="5"/>
 <ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" fill="none" stroke="#3a2006" stroke-width="2"/>
-{leaves}{beads}{crest}{scrolls}
+{beads}{leaves}{crest}{scrolls}
 <ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" fill="url(#shade)"/></svg>"""
     return page(svg, w, h, transparent=True)
 
