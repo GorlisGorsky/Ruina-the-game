@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -75,7 +75,9 @@ func test_actions() -> bool:
 	check(not g.do_action("both_banks_council"), "рада обох берегів лише раз на рік")
 	check(g.do_action("embassy", "poland"), "посольство до РП")
 	check(not g.do_action("embassy", "other_bank"), "до іншого берега — лише після розколу")
-	check(g.power_points == 0, "очки влади витрачено")
+	check(g.power_points == 1, "перше посольство Виговського щороку без очка влади")
+	check(g.do_action("embassy", "moscow"), "друге посольство")
+	check(g.power_points == 0, "друге посольство вже коштує очко влади")
 	check(not g.do_action("elders_council"), "без ОВ нічого не зробиш")
 	# Гальмо напруги не більше −8 за рік
 	var g2 := RuinaGame.new(_data())
@@ -795,4 +797,72 @@ func test_forecast() -> bool:
 	g2.stats["starshyna"] = 50.0
 	g2.stats["cossacks"] = 50.0
 	check(g2.deposition_warning() == "", "немає попередження, коли стани спокійні")
+	return true
+
+
+## 0.3.8: у кожного гетьмана власне розпорядження, правило й мета.
+func test_hetmans() -> bool:
+	var d := _data()
+	for c: Dictionary in d.characters:
+		var unique := d.action(str(c.get("unique_action", "")))
+		check(not unique.is_empty(), "%s: власне розпорядження є в actions.json" % c["id"])
+		check((unique.get("characters", []) as Array) == [c["id"]], "%s: розпорядження лише для нього" % c["id"])
+		check(not (c.get("goal", {}) as Dictionary).is_empty(), "%s: є особиста мета" % c["id"])
+		check(str(c.get("weakness", "")) != "" and str(c.get("style", "")) != "", "%s: є стиль і слабкість" % c["id"])
+		var g := RuinaGame.new(d)
+		g.start(c["id"], "chyhyryn", 5)
+		_resolve_events(g)
+		check(g.action_block_reason(str(c["unique_action"]), "") != "Невідоме розпорядження.", "%s: бачить своє розпорядження" % c["id"])
+		check(not g.goal_progress().is_empty(), "%s: мета має умови" % c["id"])
+		for other: Dictionary in d.characters:
+			if other["id"] != c["id"]:
+				check(g.action_block_reason(str(other["unique_action"]), "") == "Невідоме розпорядження.", "%s не бачить розпорядження «%s»" % [c["id"], other["unique_action"]])
+				break
+	# Мета: Богун після 5 перемог.
+	var b := RuinaGame.new(d)
+	b.start("bohun", "chyhyryn", 1)
+	_resolve_events(b)
+	b.stats["battles_won"] = 5.0
+	var morale := b.stat("morale")
+	b._check_goal()
+	check(b.goal_state == "done", "мета Богуна досягнута після 5 перемог")
+	check(b.stat("morale") > morale, "нагорода за мету застосована")
+	b.end_year()
+	var ids: Array = []
+	for ev: Dictionary in b.event_queue:
+		ids.append(ev.get("id", ""))
+	check(ids.has("goal_done"), "лист про досягнуту мету наступного року")
+	# Мета з терміном: Дорошенко без унії до 1676 — не вдалося.
+	var dr := RuinaGame.new(d)
+	dr.start("doroshenko", "chyhyryn", 1)
+	dr.year = 1677
+	dr._check_goal()
+	check(dr.goal_state == "failed", "мета з терміном провалюється після by_year")
+	check(is_equal_approx(dr.union_relations_needed(), 55.0), "Дорошенкові для унії досить відносин 55")
+	# Юрій: єдність падає на 1 повільніше.
+	var y := RuinaGame.new(d)
+	y.start("yurii_khmelnytsky", "chyhyryn", 1)
+	var parts := y.year_parts()
+	check(RuinaGame._sum_parts(parts["unity"]) > RuinaGame._sum_parts(RuinaGame.new(d).year_parts().get("unity", [])) - 5.0, "Юрій: правило єдності в прогнозі")
+	var has_name := false
+	for p: Array in parts["unity"]:
+		if str(p[0]) == "ім'я гетьмана":
+			has_name = true
+	check(has_name, "Юрій: «ім'я гетьмана» в прогнозі єдності")
+	# Самойлович: відбудова вдвічі дешевша.
+	var s := RuinaGame.new(d)
+	s.start("samoilovych", "chyhyryn", 1)
+	check(is_equal_approx(s.action_money(d.action("rebuild_regiment")), 2.5), "Самойлович відбудовує за 2,5")
+	# Сірко: похід на Крим рахує вдалі походи.
+	var k := RuinaGame.new(d)
+	k.start("sirko", "chyhyryn", 2)
+	_resolve_events(k)
+	k.stats["sich"] = 100.0
+	k.power_points = 10
+	var raids_ok := 0
+	for i in 5:
+		k.actions_used.clear()
+		if k.do_action("crimea_raid"):
+			raids_ok += 1
+	check(raids_ok == 5 and k.stat("crimea_raids") >= 1, "Сірко ходить на Крим (вдалих: %d)" % int(k.stat("crimea_raids")))
 	return true

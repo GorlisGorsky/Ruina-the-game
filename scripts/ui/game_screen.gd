@@ -276,14 +276,14 @@ func _fill_regiment_actions() -> void:
 	else:
 		kinds = ["regiment"]
 	for a: Dictionary in data.actions:
-		if not kinds.has(str(a.get("target", ""))):
+		if not kinds.has(str(a.get("target", ""))) or not game.action_visible(a):
 			continue
 		var reason := game.action_block_reason(a["id"], id)
 		if reason.begins_with("Цей полк не розорений"):
 			continue
-		var cost := "%d ОВ" % int(a.get("pp", 0))
-		if float(a.get("money", 0)) > 0:
-			cost += ", %d зл." % int(a["money"])
+		var cost := "%d ОВ" % game.action_pp(a)
+		if game.action_money(a) > 0:
+			cost += ", %s зл." % _num(game.action_money(a))
 		var b := Button.new()
 		b.text = "%s · %s" % [a["name"], cost]
 		var effects_line := ", ".join(game.describe_effects(a.get("effects", {})))
@@ -393,7 +393,7 @@ func _warnings() -> PackedStringArray:
 func _available_count(window: String) -> int:
 	var n := 0
 	for a: Dictionary in data.actions:
-		if a.get("window", "") != window:
+		if a.get("window", "") != window or not game.action_visible(a):
 			continue
 		var kind := str(a.get("target", ""))
 		var ids: Array = [""] if kind == "" else _target_ids(kind)
@@ -417,6 +417,7 @@ func _show_result() -> void:
 
 func _fill_internal() -> void:
 	var t: PackedStringArray = []
+	_append_goal(t)
 	t.append("[b]Стани[/b] (вага — вплив на єдність)")
 	var weights: Dictionary = data.rules.get("estate_weights", {})
 	for e: Dictionary in data.windows.get("estates", []):
@@ -597,18 +598,20 @@ func _fill_actions(window: String) -> void:
 	_add_header(box, "Розпорядження")
 	if game.phase() == "events":
 		_add_text(box, "[i]Спершу дайте відповідь на листи року (вкладка «Карта»).[/i]", 20)
-	for a: Dictionary in data.actions:
-		if a.get("window", "") == window:
-			_add_action_row(box, a)
+	# Власне розпорядження гетьмана — першим.
+	for own: bool in [true, false]:
+		for a: Dictionary in data.actions:
+			if a.get("window", "") == window and game.action_visible(a) and own != (a.get("characters", []) as Array).is_empty():
+				_add_action_row(box, a)
 
 
 func _add_action_row(box: VBoxContainer, a: Dictionary) -> void:
 	var id: String = a["id"]
 	var row := VBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
-	var cost := "%d ОВ" % int(a.get("pp", 0))
-	if float(a.get("money", 0)) > 0:
-		cost += ", %d тис. зл." % int(a["money"])
+	var cost := "%d ОВ" % game.action_pp(a)
+	if game.action_money(a) > 0:
+		cost += ", %s тис. зл." % _num(game.action_money(a))
 	if float(a.get("authority", 0)) > 0:
 		cost += ", авторитет %d" % int(a["authority"])
 	var details := str(a.get("note", ""))
@@ -618,7 +621,10 @@ func _add_action_row(box: VBoxContainer, a: Dictionary) -> void:
 	var effects_line := ", ".join(game.describe_effects(effects))
 	if effects_line != "":
 		details = effects_line + (". " + details if details != "" else "")
-	var button := UiUtil.make_button("%s (%s)\n%s" % [a["name"], cost, details])
+	var title := str(a["name"])
+	if not (a.get("characters", []) as Array).is_empty():
+		title = "★ " + title + " — лише ваш гетьман"
+	var button := UiUtil.make_button("%s (%s)\n%s" % [title, cost, details])
 	row.add_child(button)
 	if str(a.get("desc", "")) != "":
 		var desc := Label.new()
@@ -810,3 +816,32 @@ static func _signed_num(v: float) -> String:
 	if absf(v - r) > 0.05 and absf(v) < 10.0:
 		return ("+%.1f" % v if v > 0 else "−%.1f" % absf(v)).replace(".", ",")
 	return "+%d" % r if r > 0 else ("−%d" % absi(r) if r < 0 else "0")
+
+
+## Гетьман: стиль, особливість, слабкість і особиста мета з поступом.
+func _append_goal(t: PackedStringArray) -> void:
+	var c := game.character
+	t.append("[b]Гетьман: %s[/b] — %s" % [c.get("name", ""), c.get("style", "")])
+	t.append("[i]%s[/i]" % c.get("special", ""))
+	if str(c.get("weakness", "")) != "":
+		t.append("[color=#a01010]Слабкість:[/color] %s" % c["weakness"])
+	var goal: Dictionary = c.get("goal", {})
+	if not goal.is_empty():
+		var state := ""
+		match game.goal_state:
+			"done":
+				state = " [color=#2f6b1f][b]— досягнуто![/b][/color]"
+			"failed":
+				state = " [color=#a01010][b]— не вдалося[/b][/color]"
+		t.append("[b]Особиста мета: «%s»[/b]%s" % [goal.get("title", ""), state])
+		t.append("%s Нагорода: %s" % [goal.get("text", ""), goal.get("reward_text", "")])
+		if game.goal_state == "":
+			for item: Array in game.goal_progress():
+				t.append("%s %s" % [_mark(bool(item[1])), item[0]])
+	t.append("")
+
+
+static func _num(v: float) -> String:
+	if is_equal_approx(v, roundf(v)):
+		return str(roundi(v))
+	return ("%.1f" % v).replace(".", ",")

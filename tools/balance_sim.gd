@@ -203,6 +203,9 @@ func _smart_plan(g: RuinaGame) -> Array:
 		plan.append(["emergency_tax", ""])
 	if g.stat("unity") < 45:
 		plan.append(["general_council", ""])
+	var unique := str(g.character.get("unique_action", ""))
+	if unique != "":
+		plan.append([unique, ""])
 	if not g.flags.has("split"):
 		plan.append(["both_banks_council", ""])
 	if split:
@@ -222,7 +225,7 @@ func _smart_plan(g: RuinaGame) -> Array:
 			plan.append(["embassy", prot])
 			plan.append(["recruit", ""])
 		if not targets.is_empty():
-			if g.stat("army") >= g.rival_army * 1.3:
+			if g.our_strength({"enemy_side": "rival"}) >= g.rival_army * 1.25:
 				plan.append(["campaign", targets[0]])
 			plan.append(["lure_colonel", targets[0]])
 	if g.stat("sich") < 30:

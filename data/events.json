@@ -557,6 +557,9 @@
               "<",
               35
             ]
+          ],
+          "flags_forbidden": [
+            "hetman_fear"
           ]
         },
         {
@@ -566,7 +569,10 @@
           "chance": {
             "dice": "1d6",
             "max": 1
-          }
+          },
+          "flags_forbidden": [
+            "hetman_fear"
+          ]
         }
       ],
       "options": [
@@ -671,6 +677,18 @@
               "commoners",
               "<",
               25
+            ]
+          ]
+        },
+        {
+          "characters": [
+            "somko"
+          ],
+          "conditions": [
+            [
+              "cossacks",
+              "<",
+              40
             ]
           ]
         }
