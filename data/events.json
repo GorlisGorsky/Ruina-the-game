@@ -1,11 +1,16 @@
 {
-  "_note": "Події прототипу v0.2. Умови: [показник, оператор, число]. chance: кидок кубиків dice, подія стається, якщо результат ≤ max. Ефекти — зміни показників. letter — як подію показано листом: відправник (from), підпис, місце й печатка (seal: starshyna, poland, moscow, crimea, porte, church, commoners, secret, chancery). Історичні довідки з пам'яті, звірити. У текстах можна писати {capital} (місто-столиця), {capital_loc} («у Чигирині» без прийменника: «Чигирині») і {capital_regiment} (назва полку).",
+  "_note": "Події прототипу v0.2. Умови: [показник, оператор, число]. chance: кидок кубиків dice, подія стається, якщо результат ≤ max. Ефекти — зміни показників. once — подія буває раз за гру; cooldown — скільки років подія не повторюється. battle — бій: гравець отримує лист обозного й обирає наказ (data/battles.json); win/draw/loss — наслідки. Варіант з requires_union доступний лише за виконаних умов унії. letter — як подію показано листом: відправник (from), підпис, місце й печатка (seal: starshyna, poland, moscow, crimea, porte, church, commoners, secret, chancery). Історичні довідки з пам'яті, звірити. У текстах можна писати {capital} (місто-столиця), {capital_loc} («у Чигирині» без прийменника: «Чигирині») і {capital_regiment} (назва полку).",
   "events": [
     {
       "id": "election_1657",
       "title": "Смерть Богдана Хмельницького. Обрання гетьмана",
       "kind": "historical",
-      "letter": {"from": "Генеральна старшина Війська Запорозького", "signature": "Старшина генеральна", "place": "Писано в {capital_loc}", "seal": "starshyna"},
+      "letter": {
+        "from": "Генеральна старшина Війська Запорозького",
+        "signature": "Старшина генеральна",
+        "place": "Писано в {capital_loc}",
+        "seal": "starshyna"
+      },
       "once": true,
       "mandatory": true,
       "text": "Ясновельможний гетьмане! Батько Богдан відійшов у вічність. Старшина й козацтво зібралися в {capital_loc} і чекають, як буде підтверджено вашу булаву.",
@@ -40,8 +45,13 @@
       "id": "pushkar_revolt",
       "title": "Повстання Пушкаря і Барабаша",
       "kind": "personal",
-      "letter": {"from": "Генеральний осавул", "signature": "Вірний слуга вашої милості, осавул генеральний", "place": "З обозу під Полтавою", "seal": "starshyna"},
-      "once": false,
+      "letter": {
+        "from": "Генеральний осавул",
+        "signature": "Вірний слуга вашої милості, осавул генеральний",
+        "place": "З обозу під Полтавою",
+        "seal": "starshyna"
+      },
+      "once": true,
       "mandatory": true,
       "text": "Полтавський полковник Мартин Пушкар і кошовий Яків Барабаш підняли козаків і чернь проти гетьманської влади. Повстанці шлють листи до Москви.",
       "history": "1657–1658: повстання проти Виговського. 1658 року Пушкар загинув у бою під Полтавою.",
@@ -52,19 +62,6 @@
           "characters": [
             "vyhovsky"
           ]
-        },
-        {
-          "conditions": [
-            [
-              "sich",
-              "<",
-              30
-            ]
-          ],
-          "chance": {
-            "dice": "1d6",
-            "max": 2
-          }
         }
       ],
       "options": [
@@ -90,7 +87,8 @@
               "authority": -5,
               "tension": 12,
               "population": -15,
-              "starshyna": -5
+              "starshyna": -5,
+              "rebel_regiment": "poltava"
             }
           }
         },
@@ -126,7 +124,12 @@
       "id": "hadiach",
       "title": "Гадяцький договір",
       "kind": "historical",
-      "letter": {"from": "Станіслав Беневський, посол королівський", "signature": "Станіслав Беневський", "place": "Писано під Гадячем", "seal": "poland"},
+      "letter": {
+        "from": "Станіслав Беневський, посол королівський",
+        "signature": "Станіслав Беневський",
+        "place": "Писано під Гадячем",
+        "seal": "poland"
+      },
       "once": true,
       "mandatory": true,
       "text": "Посли Речі Посполитої пропонують унію: Велике князівство Руське як третій член Речі Посполитої. Підписання означатиме розрив із Москвою.",
@@ -153,11 +156,13 @@
             "moscow": -25,
             "commoners": -10,
             "cossacks": -5,
-            "authority": 10
+            "authority": 10,
+            "crimea": 10
           },
           "set_flags": [
             "hadiach",
-            "war_moscow"
+            "war_moscow",
+            "crimea_alliance"
           ]
         },
         {
@@ -182,11 +187,13 @@
             "gentry": 20,
             "moscow": -20,
             "commoners": -5,
-            "cossacks": -5
+            "cossacks": -5,
+            "crimea": 10
           },
           "set_flags": [
             "hadiach",
-            "war_moscow"
+            "war_moscow",
+            "crimea_alliance"
           ]
         }
       ]
@@ -195,10 +202,15 @@
       "id": "konotop",
       "title": "Конотопська битва",
       "kind": "historical",
-      "letter": {"from": "Григорій Гуляницький, наказний гетьман", "signature": "Григорій Гуляницький", "place": "З обложеного Конотопа", "seal": "starshyna"},
+      "letter": {
+        "from": "Григорій Гуляницький, наказний гетьман",
+        "signature": "Григорій Гуляницький",
+        "place": "З обложеного Конотопа",
+        "seal": "starshyna"
+      },
       "once": true,
       "mandatory": true,
-      "text": "Велике московське військо обложило Конотоп. Хан обіцяє допомогу. Час дати бій.",
+      "text": "Велике московське військо князя Трубецького обложило Конотоп. Кримський хан, ваш союзник, привів орду на допомогу. Час дати бій.",
       "history": "Літо 1659 року: військо Виговського разом із кримським ханом розбило московську армію під Конотопом.",
       "triggers": [
         {
@@ -214,13 +226,13 @@
           "text": "Дати бій разом із ханом",
           "battle": {
             "enemy": 24,
-            "ally": 8,
             "enemy_side": "moscow",
             "win": {
               "authority": 15,
               "moscow": -10,
               "unity": 5,
-              "cossacks": 8
+              "cossacks": 8,
+              "crimea": 10
             },
             "draw": {
               "unity": -3
@@ -229,7 +241,8 @@
               "unity": -10,
               "authority": -10,
               "population": -20
-            }
+            },
+            "war": "moscow"
           }
         }
       ]
@@ -238,7 +251,12 @@
       "id": "pereiaslav_articles",
       "title": "Переяславські статті",
       "kind": "historical",
-      "letter": {"from": "Князь Олексій Трубецькой, воєвода царський", "signature": "Князь Трубецькой", "place": "Писано в Переяславі", "seal": "moscow"},
+      "letter": {
+        "from": "Князь Олексій Трубецькой, воєвода царський",
+        "signature": "Князь Трубецькой",
+        "place": "Писано в Переяславі",
+        "seal": "moscow"
+      },
       "once": true,
       "mandatory": true,
       "text": "Московські посли привезли нові статті: залоги воєвод у містах і обмеження прав гетьмана.",
@@ -304,7 +322,12 @@
       "id": "moscow_peace",
       "title": "Москва пропонує мир на своїх умовах",
       "kind": "chain",
-      "letter": {"from": "Посли царські", "signature": "Посли його царської величності", "place": "Писано в Москві", "seal": "moscow"},
+      "letter": {
+        "from": "Посли царські",
+        "signature": "Посли його царської величності",
+        "place": "Писано в Москві",
+        "seal": "moscow"
+      },
       "once": false,
       "mandatory": true,
       "text": "Після років війни московські посли пропонують мир, але з воєводами в містах.",
@@ -343,13 +366,19 @@
           "text": "Воювати далі",
           "effects": {}
         }
-      ]
+      ],
+      "cooldown": 2
     },
     {
       "id": "tatar_raid",
       "title": "Татарський набіг",
       "kind": "situational",
-      "letter": {"from": "Степова сторожа прикордонних полків", "signature": "Сотник сторожовий", "place": "Зі степової сторожі", "seal": "starshyna"},
+      "letter": {
+        "from": "Степова сторожа прикордонних полків",
+        "signature": "Сотник сторожовий",
+        "place": "Зі степової сторожі",
+        "seal": "starshyna"
+      },
       "once": false,
       "mandatory": false,
       "text": "Кримська орда перейшла кордон і бере ясир у прикордонних полках.",
@@ -368,6 +397,10 @@
               30
             ]
           ],
+          "flags_forbidden": [
+            "crimea_alliance",
+            "porte_protectorate"
+          ],
           "chance": {
             "dice": "1d6",
             "max": 2
@@ -382,7 +415,8 @@
             "enemy_side": "crimea",
             "win": {
               "authority": 3,
-              "cossacks": 3
+              "cossacks": 3,
+              "crimea": -5
             },
             "draw": {
               "population": -4,
@@ -426,13 +460,19 @@
             "sich": -3
           }
         }
-      ]
+      ],
+      "cooldown": 2
     },
     {
       "id": "bad_harvest",
       "title": "Неврожай",
       "kind": "situational",
-      "letter": {"from": "Посполиті полкових сіл", "signature": "Громади посполиті", "place": "Чолобитна з полків", "seal": "commoners"},
+      "letter": {
+        "from": "Посполиті полкових сіл",
+        "signature": "Громади посполиті",
+        "place": "Чолобитна з полків",
+        "seal": "commoners"
+      },
       "once": false,
       "mandatory": false,
       "text": "Посуха спалила хліб. Посполиті просять допомоги.",
@@ -468,13 +508,19 @@
             "population": -10
           }
         }
-      ]
+      ],
+      "cooldown": 3
     },
     {
       "id": "elders_conspiracy",
       "title": "Змова старшини",
       "kind": "situational",
-      "letter": {"from": "Невідомий доброзичливець", "signature": "Вірний чоловік, що імені свого не пише", "place": "Без місця й дати", "seal": "secret"},
+      "letter": {
+        "from": "Невідомий доброзичливець",
+        "signature": "Вірний чоловік, що імені свого не пише",
+        "place": "Без місця й дати",
+        "seal": "secret"
+      },
       "once": false,
       "mandatory": false,
       "text": "Вірні люди доносять: частина старшини в {capital_loc} змовляється скинути гетьмана.",
@@ -524,17 +570,23 @@
           }
         },
         {
-          "text": "Ігнорувати",
+          "text": "Ігнорувати (ризик ради зі скинення)",
           "effects": {},
           "special": "deposition_risk"
         }
-      ]
+      ],
+      "cooldown": 3
     },
     {
       "id": "elders_pressure",
       "title": "Тиск старшини",
       "kind": "personal",
-      "letter": {"from": "Генеральна старшина", "signature": "Старшина генеральна", "place": "Писано в {capital_loc}", "seal": "starshyna"},
+      "letter": {
+        "from": "Генеральна старшина",
+        "signature": "Старшина генеральна",
+        "place": "Писано в {capital_loc}",
+        "seal": "starshyna"
+      },
       "once": false,
       "mandatory": false,
       "text": "Старшина вимагає нових маєтностей і права вирішувати справи без гетьмана.",
@@ -566,14 +618,20 @@
             "tension": 3
           }
         }
-      ]
+      ],
+      "cooldown": 2
     },
     {
       "id": "black_council",
       "title": "Чорна рада",
       "kind": "situational",
-      "letter": {"from": "Городовий отаман", "signature": "Отаман городовий", "place": "Писано в {capital_loc}", "seal": "starshyna"},
-      "once": false,
+      "letter": {
+        "from": "Городовий отаман",
+        "signature": "Отаман городовий",
+        "place": "Писано в {capital_loc}",
+        "seal": "starshyna"
+      },
+      "once": true,
       "mandatory": true,
       "text": "Козацька голота й чернь збираються в {capital_loc} на раду без старшини і вимагають розправи над «панами».",
       "history": "Ніжинська чорна рада 1663 року: обрано Брюховецького, Сомка страчено.",
@@ -622,7 +680,8 @@
               "tension": 12,
               "cossacks": -10,
               "unity": -10,
-              "starshyna": -10
+              "starshyna": -10,
+              "rebel_regiment": "random"
             }
           }
         }
@@ -632,7 +691,12 @@
       "id": "plague",
       "title": "Моровиця",
       "kind": "situational",
-      "letter": {"from": "Митрополит київський", "signature": "Смиренний митрополит київський", "place": "Писано в Києві", "seal": "church"},
+      "letter": {
+        "from": "Митрополит київський",
+        "signature": "Смиренний митрополит київський",
+        "place": "Писано в Києві",
+        "seal": "church"
+      },
       "once": false,
       "mandatory": false,
       "text": "У містах почалася моровиця.",
@@ -667,13 +731,19 @@
             "commoners": -5
           }
         }
-      ]
+      ],
+      "cooldown": 8
     },
     {
       "id": "porte_protectorate",
       "title": "Посольство Порти: протекторат",
       "kind": "situational",
-      "letter": {"from": "Султанський чауш, посол Блискучої Порти", "signature": "Чауш султанський", "place": "Писано в Царгороді", "seal": "porte"},
+      "letter": {
+        "from": "Султанський чауш, посол Блискучої Порти",
+        "signature": "Чауш султанський",
+        "place": "Писано в Царгороді",
+        "seal": "porte"
+      },
       "once": true,
       "mandatory": false,
       "text": "Султанський чауш пропонує взяти Гетьманщину під руку Блискучої Порти.",
@@ -721,7 +791,12 @@
       "id": "split",
       "title": "РОЗКОЛ по Дніпру",
       "kind": "special",
-      "letter": {"from": "Генеральний писар", "signature": "Писар генеральний", "place": "Писано в {capital_loc}", "seal": "chancery"},
+      "letter": {
+        "from": "Генеральний писар",
+        "signature": "Писар генеральний",
+        "place": "Писано в {capital_loc}",
+        "seal": "chancery"
+      },
       "once": false,
       "mandatory": true,
       "text": "Напруга між берегами вибухнула: на іншому березі старшина обрала свого гетьмана. Гетьманщина розкололася по Дніпру.",
@@ -771,10 +846,15 @@
       "id": "union_chance",
       "title": "Нагода для унії",
       "kind": "special",
-      "letter": {"from": "Старшина з-за Дніпра", "signature": "Старшина іншого берега", "place": "З-за Дніпра", "seal": "starshyna"},
+      "letter": {
+        "from": "Старшина з-за Дніпра",
+        "signature": "Старшина іншого берега",
+        "place": "З-за Дніпра",
+        "seal": "starshyna"
+      },
       "once": false,
       "mandatory": true,
-      "text": "Гетьман іншого берега втратив владу. Старшина обох берегів готова говорити про об'єднання.",
+      "text": "Гетьман іншого берега втратив владу. Старшина обох берегів готова говорити про об'єднання. Раду можна скликати, якщо виконано умови унії (див. «Зовнішня політика»).",
       "history": "Узагальнена подія для прототипу.",
       "triggers": [
         {
@@ -792,13 +872,589 @@
       ],
       "options": [
         {
-          "text": "Скликати раду про унію",
+          "text": "Скликати раду про унію (авторитет −40)",
           "special": "union_council",
-          "effects": {}
+          "effects": {},
+          "requires_union": true
         },
         {
           "text": "Пропустити нагоду",
           "effects": {}
+        }
+      ]
+    },
+    {
+      "id": "cossack_revolt",
+      "title": "Козацький бунт",
+      "kind": "situational",
+      "once": false,
+      "mandatory": true,
+      "cooldown": 4,
+      "letter": {
+        "from": "Полковник, вірний гетьманові",
+        "signature": "Полковник",
+        "place": "З полку",
+        "seal": "starshyna"
+      },
+      "text": "Ясновельможний гетьмане! У полках неспокійно: рядові козаки й посполиті кидають роботу, б'ють орендарів і грозять старшині.",
+      "history": "Бунти козацтва й посполитих проти старшини й податків — постійне тло Руїни.",
+      "triggers": [
+        {
+          "conditions_any": [
+            [
+              "cossacks",
+              "<",
+              20
+            ],
+            [
+              "commoners",
+              "<",
+              20
+            ]
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Піти на поступки",
+          "requires": [
+            [
+              "money",
+              ">=",
+              8
+            ]
+          ],
+          "effects": {
+            "money": -8,
+            "cossacks": 8,
+            "commoners": 8,
+            "starshyna": -6
+          }
+        },
+        {
+          "text": "Придушити бунт",
+          "battle": {
+            "enemy": 8,
+            "enemy_side": "rebels",
+            "win": {
+              "starshyna": 5,
+              "commoners": -5,
+              "unity": -3
+            },
+            "draw": {
+              "unity": -5,
+              "commoners": -5
+            },
+            "loss": {
+              "unity": -10,
+              "starshyna": -5,
+              "cossacks": 5,
+              "rebel_regiment": "random"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "chudniv_1660",
+      "title": "Чуднівська кампанія",
+      "kind": "historical",
+      "once": true,
+      "mandatory": true,
+      "letter": {
+        "from": "Боярин Василь Шереметєв, воєвода київський",
+        "signature": "Василь Шереметєв",
+        "place": "Писано в Києві",
+        "seal": "moscow"
+      },
+      "text": "Царський воєвода веде військо на Волинь проти короля й кличе гетьмана з козаками в похід. Поляки й татари вже йдуть назустріч.",
+      "history": "Восени 1660 року військо Шереметєва оточили під Чудновом поляки й татари. Юрій Хмельницький не прийшов на допомогу й уклав із поляками Слободищенський трактат; Шереметєв капітулював.",
+      "triggers": [
+        {
+          "year_from": 1660,
+          "year_to": 1661,
+          "conditions": [
+            [
+              "moscow",
+              ">=",
+              45
+            ]
+          ],
+          "flags_forbidden": [
+            "war_moscow",
+            "hadiach"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Іти з Шереметєвим",
+          "battle": {
+            "enemy": 30,
+            "ally": 5,
+            "enemy_side": "poland",
+            "win": {
+              "moscow": 10,
+              "poland": -15,
+              "authority": 8,
+              "cossacks": 5
+            },
+            "draw": {
+              "moscow": -5,
+              "unity": -3
+            },
+            "loss": {
+              "moscow": -10,
+              "authority": -10,
+              "unity": -8,
+              "population": -10
+            }
+          }
+        },
+        {
+          "text": "Перейти на бік короля (Слободищенський трактат)",
+          "effects": {
+            "poland": 20,
+            "gentry": 10,
+            "moscow": -25,
+            "cossacks": -5
+          },
+          "set_flags": [
+            "war_moscow"
+          ]
+        },
+        {
+          "text": "Вичікувати (авторитет −10)",
+          "requires": [
+            [
+              "authority",
+              ">=",
+              10
+            ]
+          ],
+          "effects": {
+            "authority": -10,
+            "moscow": -5,
+            "poland": -5
+          }
+        }
+      ]
+    },
+    {
+      "id": "andrusovo_1667",
+      "title": "Андрусівське перемир'я",
+      "kind": "historical",
+      "once": true,
+      "mandatory": true,
+      "letter": {
+        "from": "Гетьманські посли з Андрусова",
+        "signature": "Посли гетьманські",
+        "place": "Писано під Андрусовом",
+        "seal": "chancery"
+      },
+      "text": "Москва й Річ Посполита без нас домовляються поділити Україну по Дніпру: Лівобережжя — цареві, Правобережжя — королеві. Якщо цей мир укладуть, повернути єдність буде набагато важче.",
+      "history": "У січні 1667 року в Андрусові Московія й Річ Посполита уклали перемир'я й поділили Україну по Дніпру. Українських послів до переговорів не допустили.",
+      "triggers": [
+        {
+          "year_from": 1666,
+          "year_to": 1668,
+          "flags_required": [
+            "split"
+          ],
+          "flags_forbidden": [
+            "united"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Протидіяти: посольства до обох дворів (авторитет −30)",
+          "requires": [
+            [
+              "authority",
+              ">=",
+              30
+            ]
+          ],
+          "effects": {
+            "authority": -30,
+            "moscow": -5,
+            "poland": -5
+          }
+        },
+        {
+          "text": "Протестувати, але змиритися",
+          "effects": {
+            "authority": -5,
+            "unity": -5
+          },
+          "set_flags": [
+            "andrusovo"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "voevody_uprising",
+      "title": "Повстання проти воєвод",
+      "kind": "historical",
+      "once": true,
+      "mandatory": true,
+      "letter": {
+        "from": "Міщани й козаки з городів",
+        "signature": "Громади городові",
+        "place": "Чолобитна з полкових міст",
+        "seal": "commoners"
+      },
+      "text": "Царські воєводи збирають податки самі, без гетьманської канцелярії. У містах б'ють у дзвони: люд готовий вигнати залоги, якщо гетьман дасть знак.",
+      "history": "1668 року Брюховецький підняв повстання проти московських воєвод; залоги вигнали з більшості міст Лівобережжя.",
+      "triggers": [
+        {
+          "year_from": 1663,
+          "flags_required": [
+            "voevody"
+          ],
+          "conditions_any": [
+            [
+              "commoners",
+              "<",
+              40
+            ],
+            [
+              "moscow",
+              "<",
+              40
+            ]
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Очолити повстання",
+          "effects": {
+            "moscow": -30,
+            "cossacks": 10,
+            "commoners": 10,
+            "unity": 5
+          },
+          "clear_flags": [
+            "voevody"
+          ],
+          "set_flags": [
+            "war_moscow"
+          ]
+        },
+        {
+          "text": "Стати на бік воєвод",
+          "battle": {
+            "enemy": 8,
+            "enemy_side": "rebels",
+            "win": {
+              "moscow": 10,
+              "commoners": -10,
+              "cossacks": -5
+            },
+            "draw": {
+              "commoners": -8,
+              "unity": -5
+            },
+            "loss": {
+              "unity": -10,
+              "moscow": -5,
+              "rebel_regiment": "random"
+            }
+          }
+        },
+        {
+          "text": "Вимагати від царя відкликати воєвод (авторитет −20)",
+          "requires": [
+            [
+              "authority",
+              ">=",
+              20
+            ]
+          ],
+          "effects": {
+            "authority": -20,
+            "commoners": 5,
+            "moscow": -5
+          },
+          "clear_flags": [
+            "voevody"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "buchach_1672",
+      "title": "Похід султана на Поділля",
+      "kind": "historical",
+      "once": true,
+      "mandatory": true,
+      "letter": {
+        "from": "Султан Мехмед IV",
+        "signature": "Мехмед, падишах",
+        "place": "Писано в Адріанополі",
+        "seal": "porte"
+      },
+      "text": "Падишах веде велике військо на Кам'янець і кличе свого васала, гетьмана, з козаками в похід на ляхів.",
+      "history": "1672 року турки взяли Кам'янець-Подільський. Бучацьким миром Поділля відійшло Османській державі, а Правобережжя — Дорошенкові під протекторатом Порти.",
+      "triggers": [
+        {
+          "year_from": 1670,
+          "flags_required": [
+            "porte_protectorate"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Іти в похід із султаном",
+          "battle": {
+            "enemy": 25,
+            "ally": 25,
+            "enemy_side": "poland",
+            "win": {
+              "ottomans": 10,
+              "poland": -20,
+              "authority": 10,
+              "commoners": -8
+            },
+            "draw": {
+              "ottomans": -5
+            },
+            "loss": {
+              "ottomans": -10,
+              "authority": -10,
+              "population": -15
+            }
+          }
+        },
+        {
+          "text": "Відмовитися",
+          "effects": {
+            "ottomans": -20,
+            "crimea": -10,
+            "poland": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "chyhyryn_siege",
+      "title": "Турки під Чигирином",
+      "kind": "historical",
+      "once": true,
+      "mandatory": true,
+      "letter": {
+        "from": "Комендант чигиринської залоги",
+        "signature": "Комендант Чигирина",
+        "place": "З обложеного Чигирина",
+        "seal": "starshyna"
+      },
+      "text": "Велике турецьке військо з ордою обложило Чигирин. Московські полки князя Ромодановського йдуть на допомогу. Без битви місто не встоїть.",
+      "history": "1677 року Чигирин вистояв, 1678-го турки його взяли й зруйнували. Гетьманська столиця так і не відродилася.",
+      "triggers": [
+        {
+          "year_from": 1677,
+          "year_to": 1678,
+          "flags_forbidden": [
+            "porte_protectorate"
+          ],
+          "regiments_owned": [
+            "chyhyryn"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Дати бій під стінами",
+          "battle": {
+            "enemy": 45,
+            "ally": 10,
+            "enemy_side": "ottomans",
+            "win": {
+              "authority": 15,
+              "ottomans": -20,
+              "unity": 5
+            },
+            "draw": {
+              "population": -10,
+              "ruin": {
+                "chyhyryn": 1
+              }
+            },
+            "loss": {
+              "population": -30,
+              "unity": -10,
+              "authority": -10,
+              "ruin": {
+                "chyhyryn": 3
+              }
+            }
+          }
+        },
+        {
+          "text": "Вивести людей і віддати руїни",
+          "effects": {
+            "population": -15,
+            "unity": -8,
+            "authority": -10,
+            "ruin": {
+              "chyhyryn": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "eternal_peace_1686",
+      "title": "«Вічний мир»",
+      "kind": "historical",
+      "once": true,
+      "mandatory": true,
+      "letter": {
+        "from": "Генеральний писар",
+        "signature": "Писар генеральний",
+        "place": "Писано в {capital_loc}",
+        "seal": "chancery"
+      },
+      "text": "Москва й Річ Посполита укладають «вічний мир»: Київ остаточно відходить цареві, а Правобережжя лишається порожнім пограниччям.",
+      "history": "1686 року Річ Посполита визнала Київ і Лівобережжя за Москвою. Гетьман Самойлович виступав проти цього миру.",
+      "triggers": [
+        {
+          "year_from": 1686,
+          "year_to": 1686
+        }
+      ],
+      "options": [
+        {
+          "text": "Визнати мир",
+          "effects": {
+            "moscow": 10,
+            "poland": -5,
+            "authority": -5
+          }
+        },
+        {
+          "text": "Протестувати при обох дворах (авторитет −20)",
+          "requires": [
+            [
+              "authority",
+              ">=",
+              20
+            ]
+          ],
+          "effects": {
+            "authority": -20,
+            "moscow": -10,
+            "unity": 5,
+            "cossacks": 5
+          }
+        }
+      ]
+    },
+    {
+      "id": "kosh_election",
+      "title": "Рада на Січі",
+      "kind": "situational",
+      "once": false,
+      "mandatory": false,
+      "cooldown": 5,
+      "letter": {
+        "from": "Кіш Війська Запорозького",
+        "signature": "Кошовий отаман з товариством",
+        "place": "Писано на Січі",
+        "seal": "starshyna"
+      },
+      "text": "На Січі обирають нового кошового. Товариство чекає, чи підтримає гетьман свого кандидата грошима й сукном.",
+      "history": "Кошових на Січі переобирали часто, і кожен гетьман намагався мати там «свого» отамана.",
+      "triggers": [
+        {
+          "chance": {
+            "dice": "1d6",
+            "max": 1
+          }
+        }
+      ],
+      "options": [
+        {
+          "text": "Підтримати свого кандидата",
+          "requires": [
+            [
+              "money",
+              ">=",
+              6
+            ]
+          ],
+          "effects": {
+            "money": -6,
+            "sich": 15
+          }
+        },
+        {
+          "text": "Не втручатися",
+          "effects": {
+            "sich": -5
+          }
+        }
+      ]
+    },
+    {
+      "id": "rival_attack",
+      "title": "Похід гетьмана з-за Дніпра",
+      "kind": "special",
+      "once": false,
+      "mandatory": true,
+      "cooldown": 2,
+      "letter": {
+        "from": "Прикордонний сотник",
+        "signature": "Сотник",
+        "place": "З прикордонної сотні",
+        "seal": "starshyna"
+      },
+      "text": "Гетьман іншого берега переправився через Дніпро і йде на наші полки. Треба зустріти його військо.",
+      "history": "Походи гетьманів одного берега на інший — сама суть Руїни: 1665–1668, 1674 та інші.",
+      "triggers": [
+        {
+          "flags_required": [
+            "split"
+          ],
+          "flags_forbidden": [
+            "united"
+          ],
+          "conditions": [
+            [
+              "army_ratio",
+              "<",
+              0.8
+            ]
+          ],
+          "chance": {
+            "dice": "1d6",
+            "max": 2
+          }
+        }
+      ],
+      "options": [
+        {
+          "text": "Вийти назустріч",
+          "battle": {
+            "enemy": "rival",
+            "enemy_side": "rival",
+            "win": {
+              "authority": 5,
+              "unity": 3,
+              "other_bank": -5
+            },
+            "draw": {
+              "unity": -3
+            },
+            "loss": {
+              "unity": -5,
+              "lose_regiment": true
+            }
+          }
         }
       ]
     }

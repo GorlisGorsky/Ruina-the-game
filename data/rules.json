@@ -101,7 +101,7 @@
     "council_target": 7
   },
   "defeat": {
-    "min_regiments": 4,
+    "min_regiments": 3,
     "estate_floor": 10
   },
   "battle": {
@@ -131,6 +131,28 @@
     "training": "Вишкіл",
     "morale": "Мораль війська",
     "mercenaries": "Загони найманців",
-    "war_years": "Років війни"
+    "war_years": "Років війни",
+    "rival_army": "Військо суперника, тис."
+  },
+  "max_training": 6,
+  "sich_battle": {
+    "hostile_below": 30,
+    "hostile_mult": 0.8,
+    "friendly_from": 70,
+    "friendly_mult": 1.1
+  },
+  "regiment_status": {
+    "_note": "Бунтівні й окуповані полки. Бунт: вірність < revolt_below → шанс revolt_chance щороку; чернь чи козацтво < unrest_below → шанс unrest_chance, що збунтується полк із вірністю < 60. Бунтівний полк щороку: єдність rebel_unity, вірність +rebel_calm; з вірністю ≥ calm_at вщухає сам. Окупований: єдність occupied_unity щороку.",
+    "revolt_below": 20,
+    "revolt_chance": 0.35,
+    "unrest_below": 20,
+    "unrest_chance": 0.3,
+    "rebel_unity": -2,
+    "rebel_calm": 5,
+    "calm_at": 45,
+    "rebel_defect_chance": 0.17,
+    "occupied_unity": -1,
+    "rebel_army": 7,
+    "rebel_loyalty": 15
   }
 }

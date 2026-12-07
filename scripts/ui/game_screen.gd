@@ -10,6 +10,7 @@ const WINDOW_TABS := ["internal", "foreign", "military", "economy"]
 @onready var year_label: Label = %YearLabel
 @onready var resources_label: RichTextLabel = %Resources
 @onready var ruler_label: Label = %RulerLabel
+@onready var ruler_portrait: TextureRect = %RulerPortrait
 @onready var power_label: Label = %PowerLabel
 @onready var tabs: TabContainer = %Tabs
 @onready var year_box: VBoxContainer = %YearBox
@@ -42,6 +43,8 @@ var _selected_regiment: String = ""
 var _letter: LetterView
 var _letter_event_id: String = ""
 var _letter_hidden: bool = false
+## Кнопки розпоряджень під карткою обраного полку.
+var _regiment_actions: VBoxContainer
 
 
 func _ready() -> void:
@@ -58,6 +61,14 @@ func _ready() -> void:
 	tabs.set_tab_title(tabs.get_tab_count() - 1, "Літопис")
 	_selected_regiment = game.capital_id
 	map_view.setup(data)
+	var panel := regiment_info.get_parent()
+	var vb := VBoxContainer.new()
+	panel.remove_child(regiment_info)
+	vb.add_child(regiment_info)
+	panel.add_child(vb)
+	_regiment_actions = VBoxContainer.new()
+	_regiment_actions.add_theme_constant_override("separation", 4)
+	vb.add_child(_regiment_actions)
 	map_view.regiment_pressed.connect(_on_regiment_pressed)
 	for line in game.chronicle:
 		chronicle.append_text(line + "\n")
@@ -81,10 +92,12 @@ func _refresh() -> void:
 	year_label.text = "Року %d" % game.year
 	resources_label.text = "Скарбниця [b][color=#e8c56a]%.0f[/color][/b]  Єдність [b][color=#e8c56a]%d[/color][/b]  Люд [b][color=#e8c56a]%d[/color][/b]  Авторитет [b][color=#e8c56a]%d[/color][/b]  Полків [b][color=#e8c56a]%d/%d[/color][/b]" % [
 		game.stat("money"), roundi(game.stat("unity")), roundi(game.stat("population")), roundi(game.stat("authority")),
-		game.own_regiment_count(), game.regiments.size()]
-	ruler_label.text = "%s · столиця %s · хід %d/%d" % [
-		game.character.get("name", ""), data.regiment(game.capital_id).get("city", ""),
-		mini(game.turn, game.max_turns), game.max_turns]
+		game.controlled_count(), game.regiments.size()]
+	resources_label.tooltip_text = "Авторитет — міжнародний авторитет. " + str(data.windows.get("authority_help", ""))
+	ruler_portrait.texture = UiUtil.portrait(str(game.character.get("id", "")))
+	ruler_label.text = str(game.character.get("name", ""))
+	ruler_label.tooltip_text = "Столиця — %s" % data.regiment(game.capital_id).get("city", "")
+	ruler_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	power_label.text = "Влада %d" % game.power_points
 	_refresh_map()
 
@@ -149,9 +162,9 @@ func _show_event(_ev: Dictionary) -> void:
 		text.fit_content = true
 		text.scroll_active = false
 		text.text = caption
-		text.add_theme_font_size_override("normal_font_size", 16)
-		text.add_theme_font_size_override("bold_font_size", 16)
-		text.add_theme_font_size_override("italics_font_size", 15)
+		text.add_theme_font_size_override("normal_font_size", 20)
+		text.add_theme_font_size_override("bold_font_size", 20)
+		text.add_theme_font_size_override("italics_font_size", 19)
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(text)
 		year_box.add_child(row)
@@ -199,11 +212,74 @@ func _on_regiment_pressed(id: String) -> void:
 func _refresh_map() -> void:
 	var owners := {}
 	for id: String in game.regiments:
-		owners[id] = "player" if game.regiments[id]["owner"] == RuinaGame.PLAYER else "rival"
+		var st: Dictionary = game.regiments[id]
+		if game.occupier(id) != "":
+			owners[id] = "occupied:" + game.occupier(id)
+		elif st["owner"] == RuinaGame.RIVAL:
+			owners[id] = "rival"
+		elif bool(st.get("rebel", false)):
+			owners[id] = "rebel"
+		else:
+			owners[id] = "player"
 	map_view.owners = owners
 	map_view.capital = game.capital_id
 	map_view.selected = _selected_regiment
+	map_view.threatened = game.threatened_regiments()
 	regiment_info.text = _regiment_card(_selected_regiment)
+	_fill_regiment_actions()
+
+
+## Розпорядження для полку, обраного на карті: свій полк — полковник, відбудова;
+## полк суперника — похід чи переманювання.
+func _fill_regiment_actions() -> void:
+	if _regiment_actions == null:
+		return
+	_clear(_regiment_actions)
+	var id := _selected_regiment
+	if id == "" or not game.regiments.has(id) or game.phase() != "orders":
+		return
+	var kinds: Array = []
+	if game.occupier(id) != "":
+		kinds = ["occupied_regiment"]
+	elif game.regiments[id]["owner"] == RuinaGame.RIVAL:
+		kinds = ["rival_regiment"]
+	elif bool(game.regiments[id].get("rebel", false)):
+		kinds = ["rebel_regiment"]
+	else:
+		kinds = ["regiment"]
+	for a: Dictionary in data.actions:
+		if not kinds.has(str(a.get("target", ""))):
+			continue
+		var reason := game.action_block_reason(a["id"], id)
+		if reason.begins_with("Цей полк не розорений"):
+			continue
+		var cost := "%d ОВ" % int(a.get("pp", 0))
+		if float(a.get("money", 0)) > 0:
+			cost += ", %d зл." % int(a["money"])
+		var b := Button.new()
+		b.text = "%s · %s" % [a["name"], cost]
+		var effects_line := ", ".join(game.describe_effects(a.get("effects", {})))
+		if effects_line != "":
+			b.text += "\n" + effects_line
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 48)
+		b.add_theme_font_size_override("font_size", 18)
+		b.disabled = reason != ""
+		b.tooltip_text = reason if reason != "" else str(a.get("note", ""))
+		b.pressed.connect(_on_regiment_action.bind(str(a["id"]), id))
+		_regiment_actions.add_child(b)
+		if reason != "":
+			var why := Label.new()
+			why.text = "Недоступно. " + reason
+			why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			why.add_theme_font_size_override("font_size", 18)
+			why.add_theme_color_override("font_color", Color(0.55, 0.1, 0.06))
+			_regiment_actions.add_child(why)
+
+
+func _on_regiment_action(action_id: String, regiment_id: String) -> void:
+	game.do_action(action_id, regiment_id)
 
 
 ## Картка полку: назва полку, полкове місто, стан.
@@ -219,8 +295,14 @@ func _regiment_card(id: String) -> String:
 	var lines: PackedStringArray = []
 	lines.append("[font_size=22][color=#8b1a10]%s полк[/color][/font_size]" % r["name"])
 	lines.append("[i]%s[/i]" % " · ".join(notes))
-	if state.get("owner", RuinaGame.PLAYER) != RuinaGame.PLAYER:
+	if game.occupier(id) != "":
+		lines.append("[color=#a01010][b]Окуповано: %s.[/b][/color] Податків і козаків немає, єдність −1 щороку. Повернути: мир, договір із окупантом, облога чи викуп." % data.powers.get(game.occupier(id), ""))
+	elif state.get("owner", RuinaGame.PLAYER) == RuinaGame.RIVAL:
 		lines.append("[color=#a01010][b]Під булавою гетьмана іншого берега[/b][/color]")
+	elif bool(state.get("rebel", false)):
+		lines.append("[color=#a01010][b]Бунтівний полк.[/b][/color] Не платить податків, не дає козаків, єдність −2 щороку. Замирити грошима чи силою; з часом може вщухнути сам або перейти до ворога.")
+	if game.threatened_regiments().has(id):
+		lines.append("[color=#a01010][b]На полк наступає ворог![/b][/color]")
 	var ruin := int(state.get("ruin", 0))
 	lines.append("[b]Люд:[/b] %d тис.   [b]Податок:[/b] %d   [b]Реєстровців:[/b] %d" % [int(r["population"]), maxi(0, int(r["tax"]) - ruin), int(r["registered_cossacks"])])
 	lines.append("[b]Лояльність полковника:[/b] %d   [b]Розорення:[/b] %s   [b]Фортеця:[/b] %s" % [
@@ -231,7 +313,7 @@ func _regiment_card(id: String) -> String:
 
 
 func _show_overview() -> void:
-	_add_header(year_box, "Звіт канцелярії, %d рік" % game.year)
+	_add_header(year_box, "Звіт канцелярії, %d рік (хід %d з %d)" % [game.year, mini(game.turn, game.max_turns), game.max_turns])
 	var lines: PackedStringArray = []
 	lines.append("Ясновельможний гетьмане! Події року вирішено. Час розпорядитися державою.")
 	lines.append("")
@@ -258,8 +340,17 @@ func _warnings() -> PackedStringArray:
 			w.append("%s: лише %d" % [data.stat_name(key), roundi(game.stat(key))])
 	if float(game.income_breakdown()["total"]) < 0:
 		w.append("Скарбниця порожніє")
-	if game.flags.has("war_moscow"):
-		w.append("Триває війна з Москвою")
+	for p: String in game.active_wars():
+		w.append("Триває війна: %s" % data.powers.get(p, p))
+	var occ := game._count_where("occupied")
+	var reb := game._count_where("rebel")
+	if occ > 0:
+		w.append("Окупованих полків: %d" % occ)
+	if reb > 0:
+		w.append("Бунтівних полків: %d" % reb)
+	var min_regs := int(data.rules.get("defeat", {}).get("min_regiments", 3))
+	if game.controlled_count() <= min_regs + 1:
+		w.append("Під булавою лише %d полків: менше %d — кінець гри" % [game.controlled_count(), min_regs])
 	return w
 
 
@@ -280,7 +371,7 @@ func _available_count(window: String) -> int:
 func _show_result() -> void:
 	_add_header(year_box, game.result_title)
 	_add_text(year_box, game.result_text)
-	_add_text(year_box, "Рік: %d. Єдність: %d. Полків під булавою: %d." % [game.year, roundi(game.stat("unity")), game.own_regiment_count()])
+	_add_text(year_box, "Рік: %d. Єдність: %d. Полків під булавою: %d." % [game.year, roundi(game.stat("unity")), game.controlled_count()])
 	var again := UiUtil.make_button("Почати нову партію")
 	again.pressed.connect(_on_new_game)
 	year_box.add_child(again)
@@ -314,11 +405,39 @@ func _fill_foreign() -> void:
 		t.append("%s — %s" % [_line(key), _power_status(p)])
 		t.append("[i]%s[/i]" % p.get("text", ""))
 	t.append("")
+	t.append("[b]Війни[/b]")
+	var wars := game.active_wars()
+	if wars.is_empty():
+		t.append("Миру ніхто не порушує.")
+	for p: String in wars:
+		t.append("[color=#a01010][b]%s[/b][/color]: рахунок війни %+d. При +3 ворог просить миру, при −3 диктує свій." % [data.powers.get(p, p), int(game.war_score.get(p, 0))])
+	t.append("")
+	t.append("[b]Чинні договори[/b]")
+	var treaties: Dictionary = data.diplomacy.get("treaties", {})
+	var active := game.active_treaties()
+	if active.is_empty():
+		t.append("Жодного: Гетьманщина сама по собі.")
+	for tid: String in active:
+		var tr: Dictionary = treaties[tid]
+		t.append("[b]%s[/b]" % tr.get("title", tid))
+		var parts: PackedStringArray = []
+		for enemy: String in (tr.get("allies", {}) as Dictionary):
+			parts.append("%s %d тис." % [_enemy_short(enemy), int(tr["allies"][enemy])])
+		var eff := UiUtil.effects_text(data, tr.get("per_year", {}))
+		var extra := ""
+		if float(tr.get("income", 0)) > 0:
+			extra = ", скарбниця +%d" % int(tr["income"])
+		t.append("[i]%s[/i]" % tr.get("summary", ""))
+		t.append("Союзне військо в бою проти: %s" % ", ".join(parts))
+		t.append("Щороку: %s%s." % [eff, extra])
+	t.append("")
 	t.append("[b]Інший берег[/b]")
 	if game.flags.has("united"):
 		t.append("Береги знову разом під вашою булавою.")
 	elif game.flags.has("split"):
 		t.append("%s, гетьман %s" % [_line("other_bank"), game.rival_character.get("name", "?")])
+		t.append("Його військо ~%d тис., покровитель — %s. Щороку він діє проти вас: підбурює полковників, шле посольства, ходить у набіги." % [
+			roundi(game.rival_army), data.powers.get(game.rival_patron(), "")])
 		var cond := game.union_conditions()
 		t.append("Умови унії:")
 		t.append("%s відносини з іншим берегом ≥ 80" % _mark(cond["relations"]))
@@ -328,7 +447,8 @@ func _fill_foreign() -> void:
 	else:
 		t.append("Гетьманщина ще єдина. Ворожнеча берегів росте щороку; ради її гальмують.")
 	t.append("")
-	t.append("[b]Авторитет:[/b] %d. Витрачається на протидію подіям і переговори." % roundi(game.stat("authority")))
+	t.append("[b]Міжнародний авторитет:[/b] %d" % roundi(game.stat("authority")))
+	t.append("[i]%s[/i]" % data.windows.get("authority_help", ""))
 	(infos["foreign"] as RichTextLabel).text = "\n".join(t)
 
 
@@ -345,12 +465,13 @@ func _fill_military() -> void:
 	t.append("[b]Військо[/b]")
 	t.append(_line("army"))
 	t.append(_line("morale"))
-	t.append(_line("training"))
+	t.append(_line("training", "%d з %d" % [roundi(game.stat("training")), int(data.rules.get("max_training", 6))]))
 	t.append(_line("mercenaries"))
-	if game.flags.has("war_moscow"):
-		t.append("[color=#a01010][b]Війна з Москвою[/b][/color], років: %d" % roundi(game.stat("war_years")))
-	else:
+	var wars := game.active_wars()
+	if wars.is_empty():
 		t.append("Війни немає.")
+	for p: String in wars:
+		t.append("[color=#a01010][b]Війна: %s[/b][/color], рахунок %+d" % [data.powers.get(p, p), int(game.war_score.get(p, 0))])
 	if game.flags.has("split") and not game.flags.has("united"):
 		t.append("Військо суперника: ~%d тис." % roundi(game.rival_army))
 	t.append("")
@@ -363,7 +484,8 @@ func _fill_military() -> void:
 		var value := str(loyalty)
 		if loyalty < 40:
 			value = "[color=#a01010][b]%d[/b][/color]" % loyalty
-		t.append("%s — %s%s" % [_regiment_label(r), value, ", фортеця" if r["fortress"] else ""])
+		var rebel_mark := ", [color=#a01010][b]бунтує[/b][/color]" if bool(state.get("rebel", false)) else ""
+		t.append("%s — %s%s%s" % [_regiment_label(r), value, ", фортеця" if r["fortress"] else "", rebel_mark])
 	(infos["military"] as RichTextLabel).text = "\n".join(t)
 
 
@@ -382,6 +504,8 @@ func _fill_economy() -> void:
 		t.append("Найманці: %s" % _money(b["mercenaries"]))
 	if float(b["war"]) != 0.0:
 		t.append("Війна: %s" % _money(b["war"]))
+	if float(b["treaties"]) != 0.0:
+		t.append("Договори: %s" % _money(b["treaties"]))
 	if float(b["bonus"]) != 0.0:
 		t.append("Бонус гетьмана й столиці: %s" % _money(b["bonus"]))
 	t.append("[b]Разом: %s[/b]" % _money(b["total"]))
@@ -395,6 +519,8 @@ func _fill_economy() -> void:
 			continue
 		var ruin := int(state["ruin"])
 		var ruin_text := "розорення %d" % ruin if ruin > 0 else "цілий"
+		if bool(state.get("rebel", false)):
+			ruin_text += ", [color=#a01010]бунтує — податку немає[/color]"
 		t.append("%s — %d, %s" % [_regiment_label(r), maxi(0, int(r["tax"]) - ruin), ruin_text])
 	(infos["economy"] as RichTextLabel).text = "\n".join(t)
 
@@ -433,7 +559,7 @@ func _fill_actions(window: String) -> void:
 	_clear(box)
 	_add_header(box, "Розпорядження")
 	if game.phase() == "events":
-		_add_text(box, "[i]Спершу дайте відповідь на листи року (вкладка «Карта»).[/i]", 16)
+		_add_text(box, "[i]Спершу дайте відповідь на листи року (вкладка «Карта»).[/i]", 20)
 	for a: Dictionary in data.actions:
 		if a.get("window", "") == window:
 			_add_action_row(box, a)
@@ -446,15 +572,24 @@ func _add_action_row(box: VBoxContainer, a: Dictionary) -> void:
 	var cost := "%d ОВ" % int(a.get("pp", 0))
 	if float(a.get("money", 0)) > 0:
 		cost += ", %d тис. зл." % int(a["money"])
+	if float(a.get("authority", 0)) > 0:
+		cost += ", авторитет %d" % int(a["authority"])
 	var details := str(a.get("note", ""))
 	var effects: Dictionary = a.get("effects", {})
 	if game.flags.has("split") and a.has("effects_after_split"):
 		effects = a["effects_after_split"]
-	var effects_line := UiUtil.effects_text(data, effects)
+	var effects_line := ", ".join(game.describe_effects(effects))
 	if effects_line != "":
 		details = effects_line + (". " + details if details != "" else "")
 	var button := UiUtil.make_button("%s (%s)\n%s" % [a["name"], cost, details])
 	row.add_child(button)
+	if str(a.get("desc", "")) != "":
+		var desc := Label.new()
+		desc.text = str(a["desc"])
+		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc.add_theme_font_size_override("font_size", 19)
+		desc.add_theme_color_override("font_color", Color(0.29, 0.2, 0.1))
+		row.add_child(desc)
 
 	var target_kind := str(a.get("target", ""))
 	if target_kind != "":
@@ -480,10 +615,12 @@ func _add_action_row(box: VBoxContainer, a: Dictionary) -> void:
 	box.add_child(row)
 	if reason != "" and game.phase() == "orders":
 		var why := Label.new()
-		why.text = reason
-		why.add_theme_font_size_override("font_size", 14)
-		why.add_theme_color_override("font_color", Color(0.42, 0.32, 0.2))
-		box.add_child(why)
+		why.text = "Недоступно. " + reason
+		why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		why.add_theme_font_size_override("font_size", 19)
+		why.add_theme_color_override("font_color", Color(0.55, 0.1, 0.06))
+		row.add_child(why)
+	row.add_child(HSeparator.new())
 
 
 ## Ціль за замовчуванням: для відбудови — перший розорений полк.
@@ -521,6 +658,20 @@ func _target_ids(kind: String) -> Array:
 		"tax_rate":
 			for key: String in data.rules.get("tax_rates", {}):
 				ids.append(key)
+		"rival_regiment":
+			for r: Dictionary in data.regiments:
+				if game.regiments[r["id"]]["owner"] == RuinaGame.RIVAL:
+					ids.append(r["id"])
+		"war_power":
+			ids = game.active_wars()
+		"occupied_regiment":
+			for r: Dictionary in data.regiments:
+				if game.occupier(r["id"]) != "":
+					ids.append(r["id"])
+		"rebel_regiment":
+			for r: Dictionary in data.regiments:
+				if bool(game.regiments[r["id"]].get("rebel", false)):
+					ids.append(r["id"])
 	return ids
 
 
@@ -528,6 +679,15 @@ func _target_name(kind: String, id: String) -> String:
 	match kind:
 		"power":
 			return str(data.powers.get(id, id))
+		"war_power":
+			return "%s (рахунок війни %+d)" % [data.powers.get(id, id), int(game.war_score.get(id, 0))]
+		"occupied_regiment":
+			return "%s полк (%s)" % [data.regiment(id).get("name", id), data.powers.get(game.occupier(id), "")]
+		"rebel_regiment":
+			return "%s полк (вірність %d)" % [data.regiment(id).get("name", id), int(game.regiments[id]["loyalty"])]
+		"rival_regiment":
+			var reg := data.regiment(id)
+			return "%s (%s)%s" % [reg.get("name", id), reg.get("city", ""), ", фортеця" if reg.get("fortress", false) else ""]
 		"regiment":
 			var r: Dictionary = game.regiments[id]
 			return "%s (%s): розор. %d, лоял. %d" % [data.regiment(id).get("name", id), data.regiment(id).get("city", ""), int(r["ruin"]), int(r["loyalty"])]
@@ -552,7 +712,7 @@ func _add_header(box: VBoxContainer, text: String) -> void:
 	box.add_child(l)
 
 
-func _add_text(box: VBoxContainer, bbcode: String, font_size: int = 20) -> void:
+func _add_text(box: VBoxContainer, bbcode: String, font_size: int = 22) -> void:
 	var r := RichTextLabel.new()
 	r.bbcode_enabled = true
 	r.fit_content = true
@@ -563,3 +723,9 @@ func _add_text(box: VBoxContainer, bbcode: String, font_size: int = 20) -> void:
 	r.add_theme_font_size_override("italics_font_size", font_size)
 	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_child(r)
+
+
+## Коротка назва ворога для рядка про союзні війська.
+func _enemy_short(side: String) -> String:
+	var names := {"moscow": "Москви", "poland": "Корони", "crimea": "орди", "ottomans": "турків", "rival": "суперника з-за Дніпра"}
+	return str(names.get(side, side))

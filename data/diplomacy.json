@@ -1,0 +1,224 @@
+{
+  "_note": "Війни й договори. wars: прапорець війни, сила ворожого війська (тис., зростає з роками війни), полки на фронті, шанс щорічного наступу, рахунок війни для миру. treaties: чинні договори (прапорець), щорічні ефекти і союзні війська проти певних ворогів у бою. Числа — припущення для балансу.",
+  "wars": {
+    "moscow": {
+      "flag": "war_moscow",
+      "name": "Московське царство",
+      "army": [
+        18,
+        28
+      ],
+      "army_per_war_year": 2,
+      "front": [
+        "chernihiv",
+        "nizhyn",
+        "pryluky",
+        "pereiaslav",
+        "poltava",
+        "myrhorod",
+        "kyiv"
+      ],
+      "offensive_chance": 0.8,
+      "declare_below": 15,
+      "offensive_title": "Московський наступ на {regiment} полк",
+      "offensive_text": "Воєводи ведуть московське військо на {regiment} полк. Якщо не зупинити їх, полк буде сплюндровано."
+    },
+    "poland": {
+      "flag": "war_poland",
+      "name": "Річ Посполита",
+      "army": [
+        16,
+        26
+      ],
+      "army_per_war_year": 2,
+      "front": [
+        "kyiv",
+        "bila_tserkva",
+        "vinnytsia",
+        "bratslav",
+        "uman",
+        "korsun"
+      ],
+      "offensive_chance": 0.7,
+      "declare_below": 12,
+      "offensive_title": "Коронне військо йде на {regiment} полк",
+      "offensive_text": "Гетьман коронний перейшов кордон і йде на {regiment} полк, щоб повернути королю «Задніпров'я»."
+    },
+    "crimea": {
+      "flag": "war_crimea",
+      "name": "Кримське ханство",
+      "army": [
+        12,
+        20
+      ],
+      "army_per_war_year": 1,
+      "front": [
+        "uman",
+        "bratslav",
+        "chyhyryn",
+        "poltava",
+        "myrhorod",
+        "kropyvna"
+      ],
+      "offensive_chance": 0.85,
+      "declare_below": 15,
+      "offensive_title": "Орда йде на {regiment} полк",
+      "offensive_text": "Хан послав орду на {regiment} полк. Татари женуть ясир і палять села."
+    },
+    "ottomans": {
+      "flag": "war_ottomans",
+      "name": "Османська держава",
+      "army": [
+        30,
+        45
+      ],
+      "army_per_war_year": 2,
+      "front": [
+        "chyhyryn",
+        "uman",
+        "bratslav",
+        "cherkasy"
+      ],
+      "offensive_chance": 0.6,
+      "declare_below": 10,
+      "offensive_title": "Турецьке військо під {regiment_loc}",
+      "offensive_text": "Візир веде турецьке військо з гарматами на {regiment} полк."
+    }
+  },
+  "war_rules": {
+    "win_score": 1,
+    "rout_score": 2,
+    "loss_score": -1,
+    "crushed_score": -2,
+    "campaign_win_score": 2,
+    "peace_offer_at": 3,
+    "forced_peace_at": -3,
+    "loss_ruin": 1,
+    "crushed_ruin": 2,
+    "loss_population": -10,
+    "relations_after_peace": 30,
+    "declare_chance": 0.34,
+    "occupy_ruin": 2
+  },
+  "treaties": {
+    "pereiaslav": {
+      "title": "Переяславська угода (1654)",
+      "summary": "Протекторат московського царя. Цар шле ратних людей проти Корони й орди.",
+      "per_year": {
+        "moscow": 1
+      },
+      "allies": {
+        "poland": 10,
+        "crimea": 8,
+        "ottomans": 10
+      },
+      "ends_on_war": "moscow"
+    },
+    "voevody": {
+      "title": "Переяславські статті (воєводи в містах)",
+      "summary": "Московські воєводи сидять у полкових містах. Цар допомагає військом, але люд невдоволений.",
+      "per_year": {
+        "money": -2,
+        "moscow": 2
+      },
+      "allies": {
+        "poland": 14,
+        "crimea": 10,
+        "ottomans": 14,
+        "rival": 6
+      },
+      "ends_on_war": "moscow",
+      "replaces": [
+        "pereiaslav"
+      ]
+    },
+    "hadiach": {
+      "title": "Гадяцький договір (Велике князівство Руське)",
+      "summary": "Гетьманщина як Велике князівство Руське в унії з Короною. Король шле коронне військо, шляхта на нашому боці, але чернь не любить панів.",
+      "per_year": {
+        "gentry": 2,
+        "poland": 1,
+        "authority": 1,
+        "commoners": -1
+      },
+      "allies": {
+        "moscow": 12,
+        "crimea": 6,
+        "rival": 6
+      },
+      "income": 3,
+      "ends_on_war": "poland",
+      "replaces": [
+        "pereiaslav",
+        "voevody"
+      ]
+    },
+    "crimea_alliance": {
+      "title": "Союз із ханом",
+      "summary": "Орда ходить з нами в походи, але бере ясир навіть у союзника.",
+      "per_year": {
+        "population": -3,
+        "commoners": -1
+      },
+      "allies": {
+        "moscow": 10,
+        "poland": 10,
+        "rival": 6
+      },
+      "ends_on_war": "crimea"
+    },
+    "porte_protectorate": {
+      "title": "Протекторат Порти",
+      "summary": "Султан бере Гетьманщину під свою руку. Турецьке військо й орда — на нашому боці, але люд боїться бусурман.",
+      "per_year": {
+        "commoners": -2,
+        "authority": 1
+      },
+      "allies": {
+        "poland": 18,
+        "moscow": 15,
+        "rival": 8
+      },
+      "ends_on_war": "ottomans",
+      "replaces": [
+        "pereiaslav",
+        "voevody",
+        "hadiach"
+      ]
+    }
+  },
+  "rival_ai": {
+    "_note": "Що щороку робить гетьман з-за Дніпра. Ваги — частота вибору.",
+    "actions": [
+      {
+        "id": "agitate",
+        "weight": 3,
+        "text": "{rival} підбурює старшину {regiment} полку перейти під його булаву."
+      },
+      {
+        "id": "patron",
+        "weight": 2,
+        "text": "{rival} шле посольство до {power}: при дворі гудуть, що ви — зрадник."
+      },
+      {
+        "id": "muster",
+        "weight": 2,
+        "text": "{rival} збирає охочих: його військо зростає."
+      },
+      {
+        "id": "raid",
+        "weight": 2,
+        "text": "Загони гетьмана з-за Дніпра переправилися через Дніпро й плюндрують {regiment} полк."
+      },
+      {
+        "id": "envoy",
+        "weight": 1,
+        "text": "{rival} шле листа: пропонує замиритися."
+      }
+    ],
+    "defect_loyalty": 25,
+    "agitate_loyalty": -12,
+    "patron_relations": -4,
+    "envoy_relations": 6
+  }
+}

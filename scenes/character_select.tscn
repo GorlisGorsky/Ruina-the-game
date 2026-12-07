@@ -68,9 +68,22 @@ theme_override_constants/separation = 8
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="Info" type="RichTextLabel" parent="Margin/VBox/Body/InfoPanel"]
+[node name="InfoRow" type="HBoxContainer" parent="Margin/VBox/Body/InfoPanel"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Portrait" type="TextureRect" parent="Margin/VBox/Body/InfoPanel/InfoRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(270, 360)
+layout_mode = 2
+size_flags_vertical = 0
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Info" type="RichTextLabel" parent="Margin/VBox/Body/InfoPanel/InfoRow"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 bbcode_enabled = true
 text = "Оберіть персонажа зі списку."
 

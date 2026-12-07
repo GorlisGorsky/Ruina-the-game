@@ -21,6 +21,11 @@ const INK := Color("3b2410")
 const RED := Color("8b1a10")
 const PAPER := Color("f1e4c6")
 const GOLD := Color("c9a040")
+## Колір і підпис окупанта на карті.
+const OCCUPIER_COLORS := {"moscow": Color("6e1f6a"), "poland": Color("b02a2a"), "crimea": Color("2e6b3a"), "ottomans": Color("1d5a7a")}
+const OCCUPIER_SHORT := {"moscow": "Моск.", "poland": "Корона", "crimea": "Крим", "ottomans": "Порта"}
+## Розмальовка меж полків, як на старих гравірованих картах (номер — поле tint у map.json).
+const TINTS := [Color("c8796b"), Color("8fa86a"), Color("d4a84b"), Color("7f9fb5"), Color("a38bb0"), Color("d08c4e")]
 
 ## Обраний полк (підсвічено червоним штрихом).
 var selected: String = "":
@@ -37,17 +42,36 @@ var owners: Dictionary = {}:
 	set(v):
 		owners = v
 		queue_redraw()
+## Стан полку в owners: player, rival, rebel (чорний прапор) або occupied:<держава> (прапор окупанта).
+## Полки, на які цього року наступає ворог (позначка схрещених шабель).
+var threatened: Array = []:
+	set(v):
+		threatened = v
+		queue_redraw()
 
 var _geo: Dictionary = {}
 var _bank: Dictionary = {}
 ## Полігони полків у координатах карти (PackedVector2Array).
 var _polys: Dictionary = {}
 
+## Наближення карти: 1 — уся карта, до MAX_ZOOM. Зсув — у пікселях екрана.
+const MAX_ZOOM := 3.0
+var _zoom: float = 1.0
+var _pan: Vector2 = Vector2.ZERO
+var _base_k: float = 1.0
+## Жест: дотики (індекс → позиція), чи палець уже тягнув карту.
+var _touches: Dictionary = {}
+var _dragged: bool = false
+var _press_pos: Vector2 = Vector2.ZERO
+
 
 func _ready() -> void:
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	resized.connect(queue_redraw)
+	clip_contents = true
+	resized.connect(func() -> void:
+		_clamp_pan()
+		queue_redraw())
 
 
 ## Підключає дані: геометрію карти й береги полків.
@@ -69,7 +93,10 @@ func _fit() -> Transform2D:
 	var vs := Vector2(view[2], view[3])
 	var k := minf(size.x / vs.x, size.y / vs.y)
 	var offset := (size - vs * k) / 2.0 - Vector2(view[0], view[1]) * k
-	return Transform2D(0.0, Vector2(k, k), 0.0, offset)
+	_base_k = k
+	var base := Transform2D(0.0, Vector2(k, k), 0.0, offset)
+	var zoom := Transform2D(0.0, Vector2(_zoom, _zoom), 0.0, size / 2.0 * (1.0 - _zoom) + _pan)
+	return zoom * base
 
 
 func _draw() -> void:
@@ -91,14 +118,22 @@ func _draw() -> void:
 		draw_polygon(pts, PackedColorArray([Color.WHITE]), uvs, tex)
 		var closed := pts.duplicate()
 		closed.append(pts[0])
+		var tint: Color = TINTS[int(r.get("tint", 0)) % TINTS.size()]
+		draw_polyline(closed, Color(tint, 0.5), 8.0 * t.get_scale().x, true)
 		for i in closed.size() - 1:
 			draw_dashed_line(closed[i], closed[i + 1], Color(INK, 0.7), 1.0, 4.0)
+		var status := str(owners.get(id, "player"))
+		if status.begins_with("occupied:"):
+			draw_colored_polygon(pts, Color(OCCUPIER_COLORS.get(status.trim_prefix("occupied:"), INK), 0.33))
+		elif status == "rebel":
+			draw_colored_polygon(pts, Color(0.1, 0.05, 0.02, 0.28))
 	draw_texture_rect(RIVERS, map_rect, false)
 
 	for r: Dictionary in _geo.get("regiments", []):
 		var id: String = r["id"]
 		var pos: Vector2 = t * Vector2(r["town_pos"][0], r["town_pos"][1])
-		var k := t.get_scale().x
+		# Знаки й підписи ростуть повільніше за карту: при наближенні міста розходяться.
+		var k := _base_k * sqrt(_zoom)
 		var is_capital := id == capital
 		if is_capital:
 			_draw_capital(pos, k)
@@ -107,7 +142,7 @@ func _draw() -> void:
 			draw_arc(pos, 6.0 * k, 0, TAU, 24, INK, 1.5 * k, true)
 			draw_circle(pos, 2.2 * k, INK)
 		var font: Font = FONT_TOWN_BOLD if is_capital or id == selected else FONT_TOWN
-		var fs := roundi((17.0 if is_capital else 14.0) * k)
+		var fs := roundi((21.0 if is_capital else 18.0) * k)
 		var col := RED if is_capital or id == selected else Color("2a1a0c")
 		# Підпис: зсув від знака й край, яким текст прилягає до знака (data/map.json).
 		var spec: Array = r.get("label", [10, -9, "left_edge"])
@@ -119,12 +154,21 @@ func _draw() -> void:
 			at.x -= font.get_string_size(town, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		draw_string_outline(font, at, town, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(2, roundi(4 * k)), PAPER)
 		draw_string(font, at, town, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+		if threatened.has(id):
+			_draw_sabres(pos + Vector2(0, -22) * k, k)
+		var st := str(owners.get(id, "player"))
+		if st == "rebel":
+			_draw_flag(pos + Vector2(-14, -20) * k, k, Color("1a0f08"), "")
+		elif st.begins_with("occupied:"):
+			var occ := st.trim_prefix("occupied:")
+			_draw_flag(pos + Vector2(-14, -20) * k, k, OCCUPIER_COLORS.get(occ, INK), str(OCCUPIER_SHORT.get(occ, "")))
 
 
 func _hatch_kind(id: String) -> String:
 	if id == selected:
 		return "selected"
-	if owners.get(id, "player") != "player":
+	var st := str(owners.get(id, "player"))
+	if st == "rival" or st.begins_with("occupied:"):
 		return "rival"
 	return "right" if _bank.get(id, "right") == "right" else "left"
 
@@ -144,14 +188,89 @@ func _draw_capital(pos: Vector2, k: float) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
-	# Дотик на телефоні Godot перетворює на клік мишею (emulate_mouse_from_touch).
-	var pressed: bool = event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT
-	if not pressed:
-		return
-	var id := regiment_at(event.position)
-	if id != "":
-		regiment_pressed.emit(id)
+	# Коліщатко миші й жест на тачпаді — наближення; тягнення — зсув; дотик — вибір полку.
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
+			zoom_at(mb.position, 1.15)
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
+			zoom_at(mb.position, 1.0 / 1.15)
+		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.double_click:
+				reset_view()
+			elif mb.pressed:
+				_dragged = false
+				_press_pos = mb.position
+			elif not _dragged and _touches.size() < 2:
+				var id := regiment_at(mb.position)
+				if id != "":
+					regiment_pressed.emit(id)
 		accept_event()
+	elif event is InputEventMouseMotion:
+		var mm := event as InputEventMouseMotion
+		if mm.button_mask & MOUSE_BUTTON_MASK_LEFT and _touches.size() < 2:
+			if _dragged or mm.position.distance_to(_press_pos) > 10.0:
+				_dragged = true
+				pan_by(mm.relative)
+	elif event is InputEventMagnifyGesture:
+		var mg := event as InputEventMagnifyGesture
+		zoom_at(mg.position, mg.factor)
+	elif event is InputEventPanGesture:
+		pan_by(-(event as InputEventPanGesture).delta * 10.0)
+	elif event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		if st.pressed:
+			_touches[st.index] = st.position
+		else:
+			_touches.erase(st.index)
+		if _touches.size() >= 2:
+			_dragged = true
+	elif event is InputEventScreenDrag:
+		# Два пальці: щипок наближає навколо середини між пальцями.
+		var sd := event as InputEventScreenDrag
+		if _touches.size() >= 2 and _touches.has(sd.index):
+			var other: Vector2 = Vector2.ZERO
+			for i: int in _touches:
+				if i != sd.index:
+					other = _touches[i]
+					break
+			var before: float = (_touches[sd.index] as Vector2).distance_to(other)
+			var after := sd.position.distance_to(other)
+			if before > 1.0:
+				zoom_at((sd.position + other) / 2.0, after / before)
+		_touches[sd.index] = sd.position
+
+
+## Наближує карту в factor разів так, щоб точка focus лишилася на місці.
+func zoom_at(focus: Vector2, factor: float) -> void:
+	var new_zoom := clampf(_zoom * factor, 1.0, MAX_ZOOM)
+	if is_equal_approx(new_zoom, _zoom):
+		return
+	var center := size / 2.0
+	# Точка екрана p = center + (q - center) * zoom + pan; тримаємо q під focus.
+	var q := (focus - center - _pan) / _zoom + center
+	_zoom = new_zoom
+	_pan = focus - center - (q - center) * _zoom
+	_clamp_pan()
+	queue_redraw()
+
+
+func pan_by(delta: Vector2) -> void:
+	_pan += delta
+	_clamp_pan()
+	queue_redraw()
+
+
+## Уся карта знову в кадрі (подвійний дотик).
+func reset_view() -> void:
+	_zoom = 1.0
+	_pan = Vector2.ZERO
+	queue_redraw()
+
+
+func _clamp_pan() -> void:
+	var limit := size * (_zoom - 1.0) / 2.0
+	_pan = _pan.clamp(-limit, limit)
 
 
 ## Полк під точкою контролу; найближче місто, якщо точка між полками.
@@ -163,3 +282,25 @@ func regiment_at(point: Vector2) -> String:
 		if Geometry2D.is_point_in_polygon(p, _polys[id]):
 			return id
 	return ""
+
+
+## Схрещені шаблі над полком, на який наступає ворог.
+func _draw_sabres(at: Vector2, k: float) -> void:
+	var r := 11.0 * k
+	draw_circle(at, r + 3.0 * k, PAPER)
+	draw_arc(at, r + 3.0 * k, 0, TAU, 24, RED, 2.0 * k, true)
+	draw_line(at + Vector2(-r, -r) * 0.7, at + Vector2(r, r) * 0.7, RED, 3.0 * k, true)
+	draw_line(at + Vector2(r, -r) * 0.7, at + Vector2(-r, r) * 0.7, RED, 3.0 * k, true)
+
+
+## Прапорець над полком: чорний — бунт, кольоровий із підписом — окупант.
+func _draw_flag(at: Vector2, k: float, color: Color, label: String) -> void:
+	draw_line(at, at + Vector2(0, 18) * k, INK, 2.0 * k, true)
+	var cloth := PackedVector2Array([at, at + Vector2(14, 3) * k, at + Vector2(0, 8) * k])
+	draw_colored_polygon(cloth, color)
+	if label != "":
+		var fs := roundi(15.0 * k)
+		var pos := at + Vector2(-4, -4) * k
+		pos.x -= FONT_TOWN_BOLD.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		draw_string_outline(FONT_TOWN_BOLD, pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(2, roundi(3 * k)), PAPER)
+		draw_string(FONT_TOWN_BOLD, pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, color)

@@ -32,6 +32,9 @@ func _run() -> void:
 	screen._refresh_letter(game.phase())
 	screen._on_regiment_pressed("poltava")
 	await _shot("05-karta-lysty")
+	screen.map_view.zoom_at(screen.map_view.size * Vector2(0.55, 0.62), 2.0)
+	await _shot("05b-karta-nablyzhena")
+	screen.map_view.reset_view()
 	screen._letter_hidden = false
 	screen._refresh_letter(game.phase())
 	while game.phase() == "events":

@@ -48,12 +48,19 @@ layout_mode = 2
 theme_type_variation = &"TopYearLabel"
 text = "Року 1657"
 
+[node name="RulerPortrait" type="TextureRect" parent="VBox/TopBar/TopRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(36, 44)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
 [node name="RulerLabel" type="Label" parent="VBox/TopBar/TopRow"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"TopLabel"
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 20
 text = "Гетьман"
 clip_text = true
 
@@ -66,8 +73,8 @@ fit_content = true
 scroll_active = false
 autowrap_mode = 0
 theme_override_colors/default_color = Color(0.945, 0.886, 0.75, 1)
-theme_override_font_sizes/normal_font_size = 16
-theme_override_font_sizes/bold_font_size = 16
+theme_override_font_sizes/normal_font_size = 20
+theme_override_font_sizes/bold_font_size = 20
 
 [node name="PowerLabel" type="Label" parent="VBox/TopBar/TopRow"]
 unique_name_in_owner = true
@@ -130,9 +137,9 @@ layout_mode = 2
 bbcode_enabled = true
 fit_content = true
 scroll_active = false
-theme_override_font_sizes/normal_font_size = 16
-theme_override_font_sizes/bold_font_size = 16
-theme_override_font_sizes/italics_font_size = 15
+theme_override_font_sizes/normal_font_size = 20
+theme_override_font_sizes/bold_font_size = 20
+theme_override_font_sizes/italics_font_size = 19
 
 [node name="ChancelleryPanel" type="PanelContainer" parent="VBox/Margin/Inner/Tabs/Map/Side"]
 layout_mode = 2
@@ -164,9 +171,9 @@ size_flags_horizontal = 3
 unique_name_in_owner = true
 layout_mode = 2
 bbcode_enabled = true
-theme_override_font_sizes/normal_font_size = 18
-theme_override_font_sizes/bold_font_size = 18
-theme_override_font_sizes/italics_font_size = 16
+theme_override_font_sizes/normal_font_size = 21
+theme_override_font_sizes/bold_font_size = 21
+theme_override_font_sizes/italics_font_size = 20
 
 [node name="ActionsPanel" type="PanelContainer" parent="VBox/Margin/Inner/Tabs/Internal"]
 layout_mode = 2
@@ -198,9 +205,9 @@ size_flags_horizontal = 3
 unique_name_in_owner = true
 layout_mode = 2
 bbcode_enabled = true
-theme_override_font_sizes/normal_font_size = 18
-theme_override_font_sizes/bold_font_size = 18
-theme_override_font_sizes/italics_font_size = 16
+theme_override_font_sizes/normal_font_size = 21
+theme_override_font_sizes/bold_font_size = 21
+theme_override_font_sizes/italics_font_size = 20
 
 [node name="ActionsPanel" type="PanelContainer" parent="VBox/Margin/Inner/Tabs/Foreign"]
 layout_mode = 2
@@ -232,9 +239,9 @@ size_flags_horizontal = 3
 unique_name_in_owner = true
 layout_mode = 2
 bbcode_enabled = true
-theme_override_font_sizes/normal_font_size = 18
-theme_override_font_sizes/bold_font_size = 18
-theme_override_font_sizes/italics_font_size = 16
+theme_override_font_sizes/normal_font_size = 21
+theme_override_font_sizes/bold_font_size = 21
+theme_override_font_sizes/italics_font_size = 20
 
 [node name="ActionsPanel" type="PanelContainer" parent="VBox/Margin/Inner/Tabs/Military"]
 layout_mode = 2
@@ -266,9 +273,9 @@ size_flags_horizontal = 3
 unique_name_in_owner = true
 layout_mode = 2
 bbcode_enabled = true
-theme_override_font_sizes/normal_font_size = 18
-theme_override_font_sizes/bold_font_size = 18
-theme_override_font_sizes/italics_font_size = 16
+theme_override_font_sizes/normal_font_size = 21
+theme_override_font_sizes/bold_font_size = 21
+theme_override_font_sizes/italics_font_size = 20
 
 [node name="ActionsPanel" type="PanelContainer" parent="VBox/Margin/Inner/Tabs/Economy"]
 layout_mode = 2
@@ -295,8 +302,8 @@ unique_name_in_owner = true
 layout_mode = 2
 bbcode_enabled = true
 scroll_following = true
-theme_override_font_sizes/normal_font_size = 18
-theme_override_font_sizes/bold_font_size = 18
+theme_override_font_sizes/normal_font_size = 21
+theme_override_font_sizes/bold_font_size = 21
 
 [node name="Footer" type="HBoxContainer" parent="VBox/Margin/Inner"]
 layout_mode = 2

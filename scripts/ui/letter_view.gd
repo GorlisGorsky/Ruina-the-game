@@ -82,6 +82,7 @@ func show_event(game: RuinaGame, ev: Dictionary) -> void:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var inner := VBoxContainer.new()
 	inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inner.add_theme_constant_override("separation", 8)
 	scroll.add_child(inner)
 	var addr := _label("Ясновельможному панові гетьманові Війська Запорозького — здоров'я і щастя од Бога.", FONT_LETTER, 17, Color("5a4325"))
 	addr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -91,7 +92,7 @@ func show_event(game: RuinaGame, ev: Dictionary) -> void:
 	body.fit_content = true
 	body.scroll_active = false
 	body.add_theme_font_override("normal_font", FONT_LETTER)
-	body.add_theme_font_size_override("normal_font_size", 20)
+	body.add_theme_font_size_override("normal_font_size", 23)
 	body.add_theme_color_override("default_color", Color("2a1a0c"))
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var text := game.fill(str(ev.get("text", "")))
@@ -120,26 +121,33 @@ func show_event(game: RuinaGame, ev: Dictionary) -> void:
 	seal.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	seal.self_modulate = seal_color(str(letter.get("seal", "chancery")))
 	sign_row.add_child(seal)
-	_box.add_child(sign_row)
+	inner.add_child(sign_row)
 
 	var options: Array = ev.get("options", [])
 	for i in options.size():
 		var opt: Dictionary = options[i]
-		var details := UiUtil.effects_text(game.data, opt.get("effects", {}))
-		if opt.has("battle"):
-			details += ("; " if details != "" else "") + ("бій: ворог ~%d тис." if details != "" else "Бій: ворог ~%d тис.") % int(opt["battle"].get("enemy", 0))
+		var details := game.describe_option(opt)
+		if details != "":
+			details += "."
+		if str(opt.get("hint", "")) != "":
+			details += (" " if details != "" else "") + str(opt["hint"])
+		var why := game.option_block_reason(ev, i)
 		var b := _answer(game.fill(str(opt.get("text", ""))), details)
-		b.disabled = not game.option_available(ev, i)
+		b.disabled = why != ""
 		b.pressed.connect(func() -> void: option_chosen.emit(i))
-		_box.add_child(b)
+		inner.add_child(b)
+		if why != "":
+			var why_label := _label(why, FONT_LETTER, 19, RED)
+			why_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			inner.add_child(why_label)
 	if str(ev.get("history", "")) != "":
 		var hist := RichTextLabel.new()
 		hist.bbcode_enabled = true
 		hist.fit_content = true
 		hist.scroll_active = false
-		hist.add_theme_font_size_override("italics_font_size", 15)
+		hist.add_theme_font_size_override("italics_font_size", 19)
 		hist.text = "[i][color=#6b5233]Як було насправді: %s[/color][/i]" % ev["history"]
-		_box.add_child(hist)
+		inner.add_child(hist)
 
 
 static func seal_color(kind: String) -> Color:
