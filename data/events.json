@@ -1,5 +1,5 @@
 {
-  "_note": "Події прототипу v0.2. Умови: [показник, оператор, число]. chance: кидок кубиків dice, подія стається, якщо результат ≤ max. Ефекти — зміни показників. once — подія буває раз за гру; cooldown — скільки років подія не повторюється. battle — бій: гравець отримує лист обозного й обирає наказ (data/battles.json); win/draw/loss — наслідки. Варіант з requires_union доступний лише за виконаних умов унії. letter — як подію показано листом: відправник (from), підпис, місце й печатка (seal: starshyna, poland, moscow, crimea, porte, church, commoners, secret, chancery). Історичні довідки з пам'яті, звірити. У текстах можна писати {capital} (місто-столиця), {capital_loc} («у Чигирині» без прийменника: «Чигирині») і {capital_regiment} (назва полку).",
+  "_note": "Події прототипу v0.2. Умови: [показник, оператор, число]. chance: кидок кубиків dice, подія стається, якщо результат ≤ max. Ефекти — зміни показників. once — подія буває раз за гру; cooldown — скільки років подія не повторюється. battle — бій: гравець отримує лист обозного й обирає наказ (data/battles.json); win/draw/loss — наслідки. Варіант з requires_union доступний лише за виконаних умов унії. letter — як подію показано листом: відправник (from), підпис, місце й печатка (seal: starshyna, poland, moscow, crimea, porte, church, commoners, secret, chancery). Історичні довідки з пам'яті, звірити. У текстах можна писати {capital} (місто-столиця), {capital_loc} («у Чигирині» без прийменника: «Чигирині») і {capital_regiment} (назва полку). Узгодженість (v0.4): figures — історичні постаті з data/figures.json (подія не стається, якщо постать — гравець, суперник або мертва/вибула: прапорці dead_<id>, gone_<id>); hostile/friendly — держави, що в події ворожі чи дружні (подія не стається, якщо це суперечить союзу, війні чи відносинам, див. rules.consistency); group — з групи взаємовиключних подій лише одна за гру. Тригери: characters_forbidden, rival_characters, flags_any, player_bank. Перевірка даних: python3 tools/check_events.py. Правила написання подій: docs/EVENTS_UK.md.",
   "events": [
     {
       "id": "election_1657",
@@ -144,6 +144,9 @@
               ">=",
               40
             ]
+          ],
+          "flags_forbidden": [
+            "war_poland"
           ]
         }
       ],
@@ -170,6 +173,9 @@
           "effects": {
             "poland": -5,
             "moscow": 5
+          },
+          "set_timed_flags": {
+            "grudge_poland": 2
           }
         },
         {
@@ -196,6 +202,9 @@
             "crimea_alliance"
           ]
         }
+      ],
+      "friendly": [
+        "poland"
       ]
     },
     {
@@ -217,7 +226,9 @@
           "year_from": 1659,
           "year_to": 1660,
           "flags_required": [
-            "hadiach"
+            "hadiach",
+            "war_moscow",
+            "crimea_alliance"
           ]
         }
       ],
@@ -273,7 +284,8 @@
             ]
           ],
           "flags_forbidden": [
-            "hadiach"
+            "hadiach",
+            "war_moscow"
           ]
         }
       ],
@@ -316,6 +328,9 @@
             "moscow": 5
           }
         }
+      ],
+      "friendly": [
+        "moscow"
       ]
     },
     {
@@ -443,6 +458,9 @@
             "crimea": 5,
             "population": -8,
             "commoners": -3
+          },
+          "set_timed_flags": {
+            "truce_crimea": 3
           }
         },
         {
@@ -458,10 +476,16 @@
             "population": -4,
             "commoners": -2,
             "sich": -3
+          },
+          "set_timed_flags": {
+            "truce_crimea": 1
           }
         }
       ],
-      "cooldown": 2
+      "cooldown": 2,
+      "hostile": [
+        "crimea"
+      ]
     },
     {
       "id": "bad_harvest",
@@ -783,9 +807,16 @@
           "text": "Чемно відмовити",
           "effects": {
             "ottomans": -5
+          },
+          "set_timed_flags": {
+            "grudge_ottomans": 3
           }
         }
-      ]
+      ],
+      "friendly": [
+        "ottomans"
+      ],
+      "group": "porte_offer"
     },
     {
       "id": "split",
@@ -854,7 +885,7 @@
       },
       "once": false,
       "mandatory": true,
-      "text": "Гетьман іншого берега втратив владу. Старшина обох берегів готова говорити про об'єднання. Раду можна скликати, якщо виконано умови унії (див. «Зовнішня політика»).",
+      "text": "Гетьман іншого берега слабне, його старшина хитається. Старшина обох берегів готова говорити про об'єднання. Раду можна скликати, якщо виконано умови унії (див. «Зовнішня політика»).",
       "history": "Узагальнена подія для прототипу.",
       "triggers": [
         {
@@ -982,7 +1013,8 @@
           ],
           "flags_forbidden": [
             "war_moscow",
-            "hadiach"
+            "hadiach",
+            "porte_protectorate"
           ]
         }
       ],
@@ -1038,6 +1070,9 @@
             "poland": -5
           }
         }
+      ],
+      "friendly": [
+        "moscow"
       ]
     },
     {
@@ -1238,7 +1273,11 @@
             "poland": 10
           }
         }
-      ]
+      ],
+      "friendly": [
+        "ottomans"
+      ],
+      "group": "podolia_1672"
     },
     {
       "id": "chyhyryn_siege",
@@ -1263,6 +1302,10 @@
           ],
           "regiments_owned": [
             "chyhyryn"
+          ],
+          "flags_any": [
+            "pereiaslav",
+            "voevody"
           ]
         }
       ],
@@ -1305,7 +1348,11 @@
             }
           }
         }
-      ]
+      ],
+      "hostile": [
+        "ottomans"
+      ],
+      "group": "chyhyryn_1677"
     },
     {
       "id": "eternal_peace_1686",
@@ -1324,7 +1371,11 @@
       "triggers": [
         {
           "year_from": 1686,
-          "year_to": 1686
+          "year_to": 1686,
+          "flags_any": [
+            "pereiaslav",
+            "voevody"
+          ]
         }
       ],
       "options": [
@@ -1352,7 +1403,8 @@
             "cossacks": 5
           }
         }
-      ]
+      ],
+      "group": "eternal_peace_1686"
     },
     {
       "id": "kosh_election",
@@ -1454,6 +1506,3665 @@
               "unity": -5,
               "lose_regiment": true
             }
+          }
+        }
+      ]
+    },
+    {
+      "id": "yurii_monastery",
+      "title": "Гетьман хоче до монастиря",
+      "kind": "personal",
+      "letter": {
+        "from": "Генеральний писар",
+        "signature": "Писар генеральний",
+        "place": "Писано в {capital_loc}",
+        "seal": "chancery"
+      },
+      "once": true,
+      "mandatory": true,
+      "text": "Ясновельможний гетьмане! Старшина шепочеться, що ви втомилися від булави й думаєте про чернечий клобук. Полковники вже прикидають, хто стане наступним.",
+      "history": "Юрій Хмельницький на початку 1663 року зрікся булави й постригся в ченці під ім'ям Гедеон.",
+      "triggers": [
+        {
+          "year_from": 1662,
+          "year_to": 1663,
+          "characters": [
+            "yurii_khmelnytsky"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Публічно присягнути, що булаву не складете",
+          "effects": {
+            "authority": -5,
+            "starshyna": -5,
+            "unity": 5,
+            "cossacks": 3
+          }
+        },
+        {
+          "text": "Віддати поточні справи генеральній старшині",
+          "effects": {
+            "starshyna": 10,
+            "authority": -10,
+            "commoners": -3
+          }
+        },
+        {
+          "text": "Поїхати на прощу до Києва й повернутися з новими силами",
+          "requires": [
+            [
+              "money",
+              ">=",
+              6
+            ]
+          ],
+          "effects": {
+            "money": -6,
+            "unity": 3,
+            "morale": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "somko_rival_agitation",
+      "title": "Кошовий Брюховецький мутить чернь",
+      "kind": "personal",
+      "letter": {
+        "from": "Ніжинський полковник",
+        "signature": "Полковник ніжинський",
+        "place": "З Ніжина",
+        "seal": "starshyna"
+      },
+      "once": true,
+      "mandatory": true,
+      "figures": [
+        "briukhovetsky"
+      ],
+      "text": "Колишній гетьманський слуга, а нині запорозький кошовий Іван Брюховецький їздить по полках. Обіцяє голоті «рівність», лає старшину панами й пише до Москви, що ви ляхам служите.",
+      "history": "1662–1663: Брюховецький за підтримки Січі й черні змагався із Сомком за булаву. На Ніжинській чорній раді 1663 року Сомка схопили й згодом стратили.",
+      "triggers": [
+        {
+          "year_from": 1662,
+          "year_to": 1663,
+          "characters": [
+            "somko"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Схопити кошового і вислати до Москви",
+          "effects": {
+            "sich": -15,
+            "commoners": -8,
+            "starshyna": 5,
+            "moscow": -3
+          },
+          "set_flags": [
+            "gone_briukhovetsky"
+          ]
+        },
+        {
+          "text": "Перебити його обіцянки: роздати жалування й хліб",
+          "requires": [
+            [
+              "money",
+              ">=",
+              10
+            ]
+          ],
+          "effects": {
+            "money": -10,
+            "commoners": 6,
+            "cossacks": 5
+          }
+        },
+        {
+          "text": "Не зважати на крикуна",
+          "effects": {
+            "commoners": -5,
+            "cossacks": -5,
+            "tension": 5
+          }
+        }
+      ]
+    },
+    {
+      "id": "briukhovetsky_somko_claim",
+      "title": "Сомко вимагає булави",
+      "kind": "personal",
+      "letter": {
+        "from": "Вірний сотник",
+        "signature": "Сотник",
+        "place": "З-під Ніжина",
+        "seal": "secret"
+      },
+      "once": true,
+      "mandatory": true,
+      "figures": [
+        "somko"
+      ],
+      "text": "Переяславський полковник Яким Сомко зі старшиною не визнає вашої булави і шле послів до царя. Голота кричить, що панів треба судити чорною радою.",
+      "history": "Ніжинська чорна рада (червень 1663) обрала Брюховецького; Сомка й ніжинського полковника Золотаренка стратили в Борзні у вересні 1663 року.",
+      "triggers": [
+        {
+          "year_from": 1662,
+          "year_to": 1663,
+          "characters": [
+            "briukhovetsky"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Чорна рада: судити Сомка",
+          "effects": {
+            "starshyna": -12,
+            "cossacks": 8,
+            "commoners": 8,
+            "unity": -5
+          },
+          "set_flags": [
+            "dead_somko"
+          ]
+        },
+        {
+          "text": "Помиритися: дати Сомкові генеральний уряд",
+          "effects": {
+            "starshyna": 10,
+            "cossacks": -5,
+            "sich": -5,
+            "unity": 5
+          }
+        },
+        {
+          "text": "Хай цар розсудить (авторитет −10)",
+          "requires": [
+            [
+              "authority",
+              ">=",
+              10
+            ]
+          ],
+          "effects": {
+            "authority": -10,
+            "moscow": 8
+          },
+          "set_flags": [
+            "gone_somko"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "briukhovetsky_moscow_articles",
+      "title": "Московські статті",
+      "kind": "personal",
+      "letter": {
+        "from": "Посольський приказ",
+        "signature": "Дяк посольського приказу",
+        "place": "З Москви",
+        "seal": "moscow"
+      },
+      "once": true,
+      "mandatory": true,
+      "friendly": [
+        "moscow"
+      ],
+      "text": "Цар кличе гетьмана до Москви, обіцяє боярський чин і дружину зі знатного роду. Взамін бояри хочуть, щоб податки з міщан і посполитих збирали царські воєводи.",
+      "history": "1665 року Брюховецький першим із гетьманів поїхав до Москви, став боярином і підписав Московські статті: воєводи в містах збирали податки до царської скарбниці.",
+      "triggers": [
+        {
+          "year_from": 1665,
+          "year_to": 1666,
+          "characters": [
+            "briukhovetsky"
+          ],
+          "flags_forbidden": [
+            "voevody"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Підписати й прийняти боярство",
+          "effects": {
+            "moscow": 20,
+            "authority": 5,
+            "starshyna": -10,
+            "commoners": -8
+          },
+          "set_flags": [
+            "voevody"
+          ]
+        },
+        {
+          "text": "Подякувати, але податки лишити гетьманській скарбниці",
+          "effects": {
+            "moscow": -10,
+            "starshyna": 5
+          }
+        },
+        {
+          "text": "Торгуватися за кожен пункт (авторитет −15)",
+          "requires": [
+            [
+              "authority",
+              ">=",
+              15
+            ]
+          ],
+          "effects": {
+            "authority": -15,
+            "moscow": 10,
+            "money": 5
+          }
+        }
+      ]
+    },
+    {
+      "id": "teteria_vyhovsky_trial",
+      "title": "Справа Виговського",
+      "kind": "personal",
+      "letter": {
+        "from": "Полковник Махновський",
+        "signature": "Полковник",
+        "place": "З-під Корсуня",
+        "seal": "poland"
+      },
+      "once": true,
+      "mandatory": true,
+      "figures": [
+        "vyhovsky"
+      ],
+      "group": "vyhovsky_1664",
+      "text": "Колишнього генерального писаря Івана Виговського спіймали серед повстанців Правобережжя. Королівські комісари вимагають страти, козаки — помилування.",
+      "history": "У березні 1664 року Виговського, сенатора Речі Посполитої, без суду розстріляли поляки за підозрою в підтримці повстання. Сучасники звинувачували Тетерю, що той не заступився.",
+      "triggers": [
+        {
+          "year_from": 1664,
+          "year_to": 1664,
+          "characters": [
+            "teteria"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Віддати комісарам",
+          "effects": {
+            "poland": 10,
+            "cossacks": -10,
+            "unity": -5
+          },
+          "set_flags": [
+            "dead_vyhovsky"
+          ]
+        },
+        {
+          "text": "Заступитися перед королем",
+          "effects": {
+            "poland": -10,
+            "gentry": -5,
+            "starshyna": 5,
+            "cossacks": 5
+          }
+        },
+        {
+          "text": "Тайкома випустити за кордон",
+          "effects": {
+            "poland": -5,
+            "authority": -5
+          },
+          "set_flags": [
+            "gone_vyhovsky"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vyhovsky_execution_1664",
+      "title": "Розстріл Виговського",
+      "kind": "historical",
+      "letter": {
+        "from": "Київський полковник",
+        "signature": "Полковник київський",
+        "place": "З Києва",
+        "seal": "starshyna"
+      },
+      "once": true,
+      "mandatory": true,
+      "figures": [
+        "vyhovsky"
+      ],
+      "group": "vyhovsky_1664",
+      "text": "З-за Дніпра звістка: колишнього генерального писаря Івана Виговського коронні жовніри розстріляли без суду, звинувативши у зраді королеві.",
+      "history": "Березень 1664 року: Виговського розстріляли за наказом польського командування під час придушення повстання на Правобережжі.",
+      "triggers": [
+        {
+          "year_from": 1664,
+          "year_to": 1664,
+          "characters_forbidden": [
+            "teteria"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Оголосити жалобу й розіслати універсал про «ляську правду»",
+          "effects": {
+            "poland": -10,
+            "cossacks": 5,
+            "commoners": 3
+          },
+          "set_flags": [
+            "dead_vyhovsky"
+          ]
+        },
+        {
+          "text": "Тихо відслужити панахиду",
+          "effects": {
+            "unity": 2
+          },
+          "set_flags": [
+            "dead_vyhovsky"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bohun_arrest_1664",
+      "title": "Богуна взято під варту",
+      "kind": "historical",
+      "letter": {
+        "from": "Козак із королівського табору",
+        "signature": "Козак",
+        "place": "З-під Новгорода-Сіверського",
+        "seal": "secret"
+      },
+      "once": true,
+      "mandatory": true,
+      "figures": [
+        "bohun"
+      ],
+      "hostile": [
+        "poland"
+      ],
+      "text": "Полковника Івана Богуна, що ходив із королем за Дніпро, звинуватили в таємних зносинах з обложеними й узяли під варту в коронному таборі.",
+      "history": "У лютому 1664 року під час походу Яна Казимира на Лівобережжя Богуна звинуватили у зраді й розстріляли під Новгородом-Сіверським.",
+      "triggers": [
+        {
+          "year_from": 1663,
+          "year_to": 1664
+        }
+      ],
+      "options": [
+        {
+          "text": "Вимагати від короля звільнити полковника",
+          "effects": {
+            "poland": -10,
+            "cossacks": 5,
+            "authority": -5
+          },
+          "chance_flags": {
+            "chance": 0.5,
+            "flags": [
+              "dead_bohun"
+            ]
+          }
+        },
+        {
+          "text": "Викупити Богуна (12 тис. зл.)",
+          "requires": [
+            [
+              "money",
+              ">=",
+              12
+            ]
+          ],
+          "effects": {
+            "money": -12,
+            "cossacks": 8,
+            "morale": 5
+          }
+        },
+        {
+          "text": "Не втручатися",
+          "effects": {
+            "cossacks": -5,
+            "morale": -5
+          },
+          "set_flags": [
+            "dead_bohun"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bohun_kings_camp",
+      "title": "Король кличе до табору",
+      "kind": "personal",
+      "letter": {
+        "from": "Ян Казимир, король",
+        "signature": "Ioannes Casimirus Rex",
+        "place": "З королівського табору",
+        "seal": "poland"
+      },
+      "once": true,
+      "mandatory": true,
+      "friendly": [
+        "poland"
+      ],
+      "text": "Король кличе вас із полками в похід за Дніпро й до свого табору на раду. Шляхта нашіптує його милості, що ви таємно листуєтеся з обложеними.",
+      "history": "Богун служив у поході Яна Казимира 1663–1664 років; запідозрений у зраді, загинув у лютому 1664 року.",
+      "triggers": [
+        {
+          "year_from": 1663,
+          "year_to": 1664,
+          "characters": [
+            "bohun"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Їхати до табору з малим почтом",
+          "effects": {
+            "poland": 15,
+            "authority": 5
+          },
+          "special": "deposition_risk"
+        },
+        {
+          "text": "Прийти з усім військом",
+          "effects": {
+            "poland": 5,
+            "army": -2,
+            "morale": -3
+          }
+        },
+        {
+          "text": "Відмовити й готуватися до оборони",
+          "effects": {
+            "poland": -20,
+            "cossacks": 8,
+            "commoners": 5
+          }
+        }
+      ]
+    },
+    {
+      "id": "king_campaign_left_1663",
+      "title": "Король іде за Дніпро",
+      "kind": "historical",
+      "letter": {
+        "from": "Стародубський полковник",
+        "signature": "Полковник",
+        "place": "З Глухова",
+        "seal": "starshyna"
+      },
+      "once": true,
+      "mandatory": true,
+      "hostile": [
+        "poland"
+      ],
+      "group": "king_campaign_1663",
+      "text": "Король Ян Казимир із коронним військом, правобережними козаками й ордою переправився через Дніпро й іде на лівобережні міста. Глухів готується до облоги.",
+      "history": "Похід Яна Казимира на Лівобережжя (листопад 1663 — лютий 1664) зазнав невдачі під Глуховом.",
+      "triggers": [
+        {
+          "year_from": 1663,
+          "year_to": 1664,
+          "flags_required": [
+            "split"
+          ],
+          "flags_forbidden": [
+            "united"
+          ],
+          "player_bank": "left"
+        }
+      ],
+      "options": [
+        {
+          "text": "Тримати облогу в Глухові",
+          "battle": {
+            "enemy": 22,
+            "enemy_side": "poland",
+            "fortress_mult": 0.7,
+            "win": {
+              "authority": 10,
+              "poland": -10,
+              "morale": 5,
+              "other_bank": -5
+            },
+            "draw": {
+              "population": -8
+            },
+            "loss": {
+              "population": -15,
+              "unity": -8,
+              "lose_regiment": true
+            }
+          }
+        },
+        {
+          "text": "Просити царя про підмогу",
+          "requires": [
+            [
+              "moscow",
+              ">=",
+              40
+            ]
+          ],
+          "effects": {
+            "moscow": 5,
+            "authority": -5,
+            "population": -6
+          }
+        },
+        {
+          "text": "Відступити за Десну, віддати села",
+          "effects": {
+            "population": -15,
+            "commoners": -6,
+            "morale": -5
+          }
+        }
+      ]
+    },
+    {
+      "id": "king_campaign_right_1663",
+      "title": "Король кличе в похід за Дніпро",
+      "kind": "historical",
+      "letter": {
+        "from": "Ян Казимир, король",
+        "signature": "Ioannes Casimirus Rex",
+        "place": "Зі Львова",
+        "seal": "poland"
+      },
+      "once": true,
+      "mandatory": true,
+      "friendly": [
+        "poland"
+      ],
+      "group": "king_campaign_1663",
+      "text": "Король збирає похід на Лівобережжя проти гетьмана з-за Дніпра й чекає вас із полками. Хан теж обіцяв орду.",
+      "history": "Тетеря з правобережними полками ходив із Яном Казимиром на Лівобережжя 1663–1664 років.",
+      "triggers": [
+        {
+          "year_from": 1663,
+          "year_to": 1664,
+          "flags_required": [
+            "split"
+          ],
+          "flags_forbidden": [
+            "united"
+          ],
+          "player_bank": "right"
+        }
+      ],
+      "options": [
+        {
+          "text": "Іти з королем",
+          "effects": {
+            "poland": 15,
+            "cossacks": -5,
+            "other_bank": -10,
+            "army": -2
+          },
+          "battle": {
+            "enemy": "rival",
+            "enemy_side": "rival",
+            "ally": 15,
+            "win": {
+              "other_bank": 10,
+              "authority": 8
+            },
+            "draw": {
+              "morale": -3
+            },
+            "loss": {
+              "authority": -8,
+              "morale": -5
+            }
+          }
+        },
+        {
+          "text": "Дати лише охочих",
+          "effects": {
+            "poland": 3,
+            "army": -1
+          }
+        },
+        {
+          "text": "Відмовити: козаки не підуть на братів",
+          "effects": {
+            "poland": -15,
+            "cossacks": 6,
+            "other_bank": 6
+          }
+        }
+      ]
+    },
+    {
+      "id": "opara_drozdenko_1665",
+      "title": "Повстання на Правобережжі",
+      "kind": "personal",
+      "letter": {
+        "from": "Білоцерківський полковник",
+        "signature": "Полковник",
+        "place": "З Білої Церкви",
+        "seal": "starshyna"
+      },
+      "once": true,
+      "mandatory": true,
+      "text": "Полки Правобережжя повстали проти панів і коронних залог. Отамани Опара й Дрозденко кличуть козаків скинути гетьмана, що «ляхам служить».",
+      "history": "1664–1665: повстання на Правобережжі проти польської влади. Влітку 1665 року Тетеря втік до Польщі й зрікся булави.",
+      "triggers": [
+        {
+          "year_from": 1664,
+          "year_to": 1665,
+          "characters": [
+            "teteria"
+          ],
+          "conditions_any": [
+            [
+              "commoners",
+              "<",
+              45
+            ],
+            [
+              "cossacks",
+              "<",
+              45
+            ]
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Придушити силою",
+          "battle": {
+            "enemy": 12,
+            "enemy_side": "rebels",
+            "win": {
+              "starshyna": 5,
+              "poland": 5,
+              "commoners": -8
+            },
+            "draw": {
+              "unity": -5
+            },
+            "loss": {
+              "unity": -10,
+              "authority": -5,
+              "rebel_regiment": "random"
+            }
+          }
+        },
+        {
+          "text": "Прогнати коронні залоги з міст",
+          "effects": {
+            "poland": -20,
+            "commoners": 10,
+            "cossacks": 8,
+            "gentry": -8
+          }
+        },
+        {
+          "text": "Просити короля про військо",
+          "requires": [
+            [
+              "poland",
+              ">=",
+              40
+            ]
+          ],
+          "effects": {
+            "poland": -5,
+            "commoners": -10,
+            "authority": -5
+          }
+        }
+      ]
+    },
+    {
+      "id": "sukhovii_1668",
+      "title": "Запорозький претендент",
+      "kind": "historical",
+      "letter": {
+        "from": "Кошовий отаман",
+        "signature": "Кіш Війська Запорозького",
+        "place": "З Січі",
+        "seal": "cossacks"
+      },
+      "once": true,
+      "mandatory": false,
+      "figures": [
+        "sukhovii"
+      ],
+      "text": "Січ і хан проголосили гетьманом колишнього військового писаря Петра Суховія. Він розсилає універсали по полках і кличе козаків під свою булаву.",
+      "history": "1668 року Запоріжжя за підтримки Криму проголосило гетьманом Петра Суховія; 1669 року його розбили, і претендентом став Михайло Ханенко.",
+      "triggers": [
+        {
+          "year_from": 1668,
+          "year_to": 1669,
+          "conditions": [
+            [
+              "sich",
+              "<",
+              45
+            ]
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Розбити претендента",
+          "battle": {
+            "enemy": 10,
+            "enemy_side": "rebels",
+            "win": {
+              "authority": 8,
+              "sich": -5
+            },
+            "draw": {
+              "unity": -3
+            },
+            "loss": {
+              "unity": -8,
+              "sich": -5,
+              "rebel_regiment": "random"
+            }
+          }
+        },
+        {
+          "text": "Задобрити Січ сукном і грішми",
+          "requires": [
+            [
+              "money",
+              ">=",
+              10
+            ]
+          ],
+          "effects": {
+            "money": -10,
+            "sich": 15
+          }
+        },
+        {
+          "text": "Просити хана відступитися від Суховія",
+          "requires": [
+            [
+              "crimea",
+              ">=",
+              35
+            ]
+          ],
+          "effects": {
+            "crimea": -10,
+            "authority": -5
+          }
+        }
+      ]
+    },
+    {
+      "id": "doroshenko_podhaitsi_1667",
+      "title": "Підгаєцька кампанія",
+      "kind": "personal",
+      "letter": {
+        "from": "Калга-султан",
+        "signature": "Калга",
+        "place": "З ординського табору",
+        "seal": "crimea"
+      },
+      "once": true,
+      "mandatory": true,
+      "friendly": [
+        "crimea"
+      ],
+      "hostile": [
+        "poland"
+      ],
+      "text": "Калга-султан привів орду, щоб разом іти на коронного гетьмана Собеського, який засів у таборі під Підгайцями. Татари, втім, неохоче лізуть на шанці.",
+      "history": "Жовтень 1667 року: Дорошенко з ордою обложив табір Собеського під Підгайцями, але хан уклав сепаратний мир, і похід скінчився нічим.",
+      "triggers": [
+        {
+          "year_from": 1667,
+          "year_to": 1667,
+          "characters": [
+            "doroshenko"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Штурмувати табір",
+          "battle": {
+            "enemy": 18,
+            "ally": 10,
+            "enemy_side": "poland",
+            "fortress_mult": 1.2,
+            "win": {
+              "poland": -15,
+              "authority": 10,
+              "gentry": -5
+            },
+            "draw": {
+              "crimea": -5
+            },
+            "loss": {
+              "authority": -8,
+              "morale": -8
+            }
+          }
+        },
+        {
+          "text": "Вимагати від Корони визнати Правобережжя за гетьманом",
+          "effects": {
+            "poland": -5,
+            "authority": 5,
+            "crimea": -5
+          }
+        },
+        {
+          "text": "Розпустити похід",
+          "effects": {
+            "crimea": -10,
+            "cossacks": -3
+          }
+        }
+      ]
+    },
+    {
+      "id": "korsun_rada_1669",
+      "title": "Корсунська рада: під руку султана",
+      "kind": "personal",
+      "letter": {
+        "from": "Генеральна старшина",
+        "signature": "Старшина генеральна",
+        "place": "З Корсуня",
+        "seal": "porte"
+      },
+      "once": true,
+      "mandatory": true,
+      "friendly": [
+        "ottomans"
+      ],
+      "group": "porte_offer",
+      "text": "Старшина зібрала раду в Корсуні. Султанські посли обіцяють, що Порта боронитиме Україну від Корони й Москви і не втручатиметься у внутрішні справи.",
+      "history": "Березень 1669 року: Корсунська рада схвалила протекторат Османської держави над Правобережною Гетьманщиною Дорошенка.",
+      "triggers": [
+        {
+          "year_from": 1668,
+          "year_to": 1670,
+          "characters": [
+            "doroshenko"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Прийняти протекторат",
+          "effects": {
+            "ottomans": 20,
+            "crimea": 10,
+            "moscow": -15,
+            "poland": -10,
+            "commoners": -6
+          },
+          "set_flags": [
+            "porte_protectorate"
+          ]
+        },
+        {
+          "text": "Відкласти до кращих часів",
+          "effects": {
+            "ottomans": -5
+          }
+        }
+      ]
+    },
+    {
+      "id": "mnohohrishny_hlukhiv_1669",
+      "title": "Глухівські статті",
+      "kind": "personal",
+      "letter": {
+        "from": "Боярин Григорій Ромодановський",
+        "signature": "Воєвода білгородський",
+        "place": "З Глухова",
+        "seal": "moscow"
+      },
+      "once": true,
+      "mandatory": true,
+      "friendly": [
+        "moscow"
+      ],
+      "text": "На раді в Глухові царські посли готові пом'якшити статті: воєводи лишаться тільки в п'яти містах і в податки не втручатимуться, реєстр — тридцять тисяч козаків.",
+      "history": "Березень 1669 року: Глухівські статті Многогрішного. Воєводи лишилися в Києві, Чернігові, Переяславі, Ніжині та Острі й не збирали податків.",
+      "triggers": [
+        {
+          "year_from": 1669,
+          "year_to": 1670,
+          "characters": [
+            "mnohohrishny"
+          ],
+          "flags_any": [
+            "pereiaslav",
+            "voevody"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Підписати",
+          "effects": {
+            "moscow": 10,
+            "commoners": 6,
+            "money": 5,
+            "authority": 5
+          }
+        },
+        {
+          "text": "Вимагати вивести всіх воєвод (авторитет −15)",
+          "requires": [
+            [
+              "authority",
+              ">=",
+              15
+            ]
+          ],
+          "effects": {
+            "authority": -15,
+            "moscow": -10,
+            "commoners": 10
+          },
+          "clear_flags": [
+            "voevody"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mnohohrishny_denunciation",
+      "title": "Донос генерального судді",
+      "kind": "personal",
+      "letter": {
+        "from": "Невідомий доброзичливець",
+        "signature": "Ваш вірний слуга",
+        "place": "Без місця",
+        "seal": "secret"
+      },
+      "once": true,
+      "mandatory": true,
+      "figures": [
+        "samoilovych"
+      ],
+      "text": "Генеральний суддя Іван Самойлович зі старшиною пише до Москви доноси: мовляв, гетьман таємно листується з правобережною старшиною й султаном. Ще трохи — і змовники вас схоплять.",
+      "history": "Березень 1672 року: генеральна старшина заарештувала Многогрішного й відправила до Москви; його заслали до Сибіру. Гетьманом обрали Самойловича.",
+      "triggers": [
+        {
+          "year_from": 1671,
+          "year_to": 1672,
+          "characters": [
+            "mnohohrishny"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Випередити: схопити суддю й заслати",
+          "effects": {
+            "starshyna": -12,
+            "moscow": -5,
+            "authority": 5
+          },
+          "set_flags": [
+            "gone_samoilovych"
+          ]
+        },
+        {
+          "text": "Задобрити старшину маєтностями",
+          "requires": [
+            [
+              "money",
+              ">=",
+              12
+            ]
+          ],
+          "effects": {
+            "money": -12,
+            "starshyna": 10,
+            "commoners": -5
+          }
+        },
+        {
+          "text": "Шукати захисту в царя",
+          "effects": {
+            "moscow": 5,
+            "authority": -5
+          },
+          "special": "deposition_risk"
+        }
+      ]
+    },
+    {
+      "id": "sirko_kaffa_1667",
+      "title": "Похід на Кафу",
+      "kind": "personal",
+      "letter": {
+        "from": "Курінний отаман",
+        "signature": "Отаман куреня",
+        "place": "З Січі",
+        "seal": "cossacks"
+      },
+      "once": true,
+      "mandatory": false,
+      "hostile": [
+        "crimea"
+      ],
+      "text": "Товариство рветься в похід на Кафу, найбільший невільничий ринок Криму. Хан із ордою далеко, місто стереже мала залога.",
+      "history": "1667 року Сірко ходив на Крим і взяв Кафу, визволивши багато бранців.",
+      "triggers": [
+        {
+          "year_from": 1665,
+          "year_to": 1670,
+          "characters": [
+            "sirko"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Вести товариство на Кафу",
+          "battle": {
+            "enemy": 10,
+            "enemy_side": "crimea",
+            "win": {
+              "population": 15,
+              "money": 12,
+              "sich": 10,
+              "crimea": -15,
+              "authority": 8
+            },
+            "draw": {
+              "crimea": -10
+            },
+            "loss": {
+              "army": -2,
+              "crimea": -10,
+              "morale": -5
+            }
+          }
+        },
+        {
+          "text": "Не дратувати хана",
+          "effects": {
+            "sich": -8,
+            "crimea": 5
+          }
+        }
+      ]
+    },
+    {
+      "id": "sirko_bakhchysarai_1675",
+      "title": "Похід на Бахчисарай",
+      "kind": "personal",
+      "letter": {
+        "from": "Курінний отаман",
+        "signature": "Отаман куреня",
+        "place": "З Січі",
+        "seal": "cossacks"
+      },
+      "once": true,
+      "mandatory": false,
+      "hostile": [
+        "crimea"
+      ],
+      "text": "Розвідка доносить: хан пішов з ордою на Правобережжя, Бахчисарай майже без оборони. Можна визволити тисячі бранців.",
+      "history": "1675 року Сірко взяв Бахчисарай і визволив тисячі невольників. За переказом, частину визволених, що захотіли повернутися до Криму, козаки стратили — темна сторінка походу.",
+      "triggers": [
+        {
+          "year_from": 1673,
+          "year_to": 1678,
+          "characters": [
+            "sirko"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Іти на Бахчисарай",
+          "battle": {
+            "enemy": 12,
+            "enemy_side": "crimea",
+            "win": {
+              "population": 25,
+              "money": 10,
+              "sich": 10,
+              "crimea": -20,
+              "authority": 10
+            },
+            "draw": {
+              "population": 5,
+              "crimea": -10
+            },
+            "loss": {
+              "army": -3,
+              "crimea": -10,
+              "morale": -8
+            }
+          }
+        },
+        {
+          "text": "Чекати орду на переправах",
+          "effects": {
+            "population": 5,
+            "crimea": -5,
+            "morale": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "sirko_letter_sultan",
+      "title": "Лист до султана",
+      "kind": "personal",
+      "letter": {
+        "from": "Султан Мехмед IV",
+        "signature": "Султан, брат Сонця й Місяця",
+        "place": "З Адріанополя",
+        "seal": "porte"
+      },
+      "once": true,
+      "mandatory": false,
+      "text": "Султан наказує запорожцям скоритися й не чинити йому опору, погрожуючи винищити Січ.",
+      "history": "Легенда про лист запорожців турецькому султанові пов'язується з Сірком (1670-ті). Справжність листа не доведено, але його текст ширився в списках.",
+      "triggers": [
+        {
+          "year_from": 1672,
+          "year_to": 1680,
+          "characters": [
+            "sirko"
+          ],
+          "conditions": [
+            [
+              "ottomans",
+              "<",
+              50
+            ]
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Відповісти так, як уміють запорожці",
+          "effects": {
+            "ottomans": -15,
+            "sich": 10,
+            "cossacks": 8,
+            "morale": 5
+          }
+        },
+        {
+          "text": "Чемна відповідь через посла",
+          "effects": {
+            "ottomans": 5,
+            "sich": -5
+          }
+        }
+      ]
+    },
+    {
+      "id": "sirko_raid_news",
+      "title": "Кошовий Сірко ходив на Крим",
+      "kind": "situational",
+      "letter": {
+        "from": "Кошовий отаман Іван Сірко",
+        "signature": "Іван Сірко, отаман кошовий",
+        "place": "З Січі",
+        "seal": "cossacks"
+      },
+      "cooldown": 5,
+      "figures": [
+        "sirko"
+      ],
+      "hostile": [
+        "crimea"
+      ],
+      "text": "Кошовий Іван Сірко з товариством погромив татарські улуси й привів визволений ясир. Хан гнівається й шле до вас гінців.",
+      "history": "Сірко ходив на Крим і турецькі фортеці десятки разів: 1660 (Очаків, Аслан-Кермен), 1667 (Кафа), 1673, 1675 (Бахчисарай), 1679.",
+      "triggers": [
+        {
+          "year_from": 1659,
+          "year_to": 1680,
+          "chance": {
+            "dice": "1d6",
+            "max": 2
+          }
+        }
+      ],
+      "options": [
+        {
+          "text": "Нагородити запорожців",
+          "requires": [
+            [
+              "money",
+              ">=",
+              6
+            ]
+          ],
+          "effects": {
+            "money": -6,
+            "sich": 10,
+            "population": 8,
+            "crimea": -8
+          }
+        },
+        {
+          "text": "Прийняти бранців, а ханові відписати, що Січ своєвільна",
+          "effects": {
+            "population": 8,
+            "crimea": -5
+          }
+        },
+        {
+          "text": "Осудити похід перед ханом",
+          "effects": {
+            "crimea": 5,
+            "sich": -12
+          },
+          "set_timed_flags": {
+            "truce_crimea": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "sirko_death_1680",
+      "title": "Помер кошовий Сірко",
+      "kind": "historical",
+      "letter": {
+        "from": "Кіш Війська Запорозького",
+        "signature": "Кошовий отаман",
+        "place": "З Січі",
+        "seal": "cossacks"
+      },
+      "once": true,
+      "mandatory": true,
+      "figures": [
+        "sirko"
+      ],
+      "text": "На пасіці в Грушівці помер кошовий отаман Іван Сірко. Товариство поховало його біля Чортомлицької Січі й чекає, чи вшанує гетьман пам'ять лицаря.",
+      "history": "Сірко помер 1 (11) серпня 1680 року в Грушівці й похований біля Чортомлицької Січі.",
+      "triggers": [
+        {
+          "year_from": 1680,
+          "year_to": 1680
+        }
+      ],
+      "options": [
+        {
+          "text": "Послати на Січ дари й відслужити панахиду",
+          "requires": [
+            [
+              "money",
+              ">=",
+              5
+            ]
+          ],
+          "effects": {
+            "money": -5,
+            "sich": 12,
+            "cossacks": 3
+          },
+          "set_flags": [
+            "dead_sirko"
+          ]
+        },
+        {
+          "text": "Обмежитися листом співчуття",
+          "effects": {
+            "sich": 2
+          },
+          "set_flags": [
+            "dead_sirko"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "khanenko_1669",
+      "title": "Ханенко проголошений гетьманом",
+      "kind": "chain",
+      "letter": {
+        "from": "Сотник уманський",
+        "signature": "Сотник",
+        "place": "З Умані",
+        "seal": "starshyna"
+      },
+      "once": true,
+      "mandatory": true,
+      "figures": [
+        "khanenko"
+      ],
+      "text": "Уманський полковник Михайло Ханенко зібрав раду кількох полків і запорожців, і його проголосили гетьманом. Він шле листи до короля й хана.",
+      "history": "Липень 1669 року: рада в Умані проголосила Ханенка гетьманом. У жовтні 1669-го Дорошенко розбив його під Стеблевом.",
+      "triggers": [
+        {
+          "year_from": 1669,
+          "year_to": 1671,
+          "regiments_owned": [
+            "uman"
+          ],
+          "conditions_any": [
+            [
+              "sich",
+              "<",
+              40
+            ],
+            [
+              "poland",
+              "<",
+              30
+            ]
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Розбити Ханенка в полі",
+          "battle": {
+            "enemy": 12,
+            "enemy_side": "rebels",
+            "win": {
+              "authority": 8,
+              "loyalty": {
+                "uman": 10
+              }
+            },
+            "draw": {
+              "unity": -3
+            },
+            "loss": {
+              "unity": -6,
+              "rebel_regiment": "uman"
+            }
+          },
+          "set_flags": [
+            "khanenko_pretender"
+          ]
+        },
+        {
+          "text": "Запропонувати йому уряд генерального обозного",
+          "requires": [
+            [
+              "money",
+              ">=",
+              8
+            ]
+          ],
+          "effects": {
+            "money": -8,
+            "starshyna": 5,
+            "loyalty": {
+              "uman": 10
+            }
+          }
+        },
+        {
+          "text": "Не зважати",
+          "effects": {
+            "loyalty": {
+              "uman": -15
+            },
+            "authority": -5
+          },
+          "set_flags": [
+            "khanenko_pretender"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ostroh_1670",
+      "title": "Король визнав Ханенка",
+      "kind": "chain",
+      "letter": {
+        "from": "Гетьманський резидент у Варшаві",
+        "signature": "Резидент",
+        "place": "З Варшави",
+        "seal": "poland"
+      },
+      "once": true,
+      "mandatory": true,
+      "figures": [
+        "khanenko"
+      ],
+      "text": "Посли Ханенка уклали з Короною угоду в Острозі: король визнає його гетьманом, а він присягає на вірність і обіцяє служити проти вас.",
+      "history": "2 вересня 1670 року посли Ханенка підписали з Польщею Острозьку угоду: визнання й військова допомога в обмін на присягу королю.",
+      "triggers": [
+        {
+          "year_from": 1670,
+          "year_to": 1673,
+          "flags_required": [
+            "khanenko_pretender"
+          ],
+          "flags_forbidden": [
+            "hadiach"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Протест при королівському дворі",
+          "effects": {
+            "poland": -10,
+            "authority": 3
+          }
+        },
+        {
+          "text": "Перекупити полковників Ханенка",
+          "requires": [
+            [
+              "money",
+              ">=",
+              10
+            ]
+          ],
+          "effects": {
+            "money": -10,
+            "loyalty": {
+              "uman": 15
+            }
+          }
+        },
+        {
+          "text": "Змиритися",
+          "effects": {
+            "loyalty": {
+              "uman": -10
+            },
+            "defect_check": "uman"
+          }
+        }
+      ]
+    },
+    {
+      "id": "khanenko_abdication",
+      "title": "Ханенко складає булаву",
+      "kind": "chain",
+      "letter": {
+        "from": "Михайло Ханенко",
+        "signature": "Михайло Ханенко",
+        "place": "З Умані",
+        "seal": "starshyna"
+      },
+      "once": true,
+      "mandatory": true,
+      "figures": [
+        "khanenko"
+      ],
+      "text": "Ханенко, покинутий королем і запорожцями, просить дозволу скласти самозвану булаву й осісти на маєтностях.",
+      "history": "1674 року Ханенко склав булаву перед Самойловичем в обмін на маєтності на Лівобережжі.",
+      "triggers": [
+        {
+          "year_from": 1673,
+          "year_to": 1676,
+          "flags_required": [
+            "khanenko_pretender"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Прийняти й наділити маєтностями",
+          "effects": {
+            "starshyna": 5,
+            "unity": 5,
+            "loyalty": {
+              "uman": 10
+            }
+          },
+          "clear_flags": [
+            "khanenko_pretender"
+          ],
+          "set_flags": [
+            "gone_khanenko"
+          ]
+        },
+        {
+          "text": "Судити як бунтівника",
+          "effects": {
+            "starshyna": -5,
+            "authority": 5
+          },
+          "clear_flags": [
+            "khanenko_pretender"
+          ],
+          "set_flags": [
+            "dead_khanenko"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "kamianets_1672",
+      "title": "Турки взяли Кам'янець",
+      "kind": "historical",
+      "letter": {
+        "from": "Брацлавський полковник",
+        "signature": "Полковник брацлавський",
+        "place": "З Брацлава",
+        "seal": "starshyna"
+      },
+      "once": true,
+      "mandatory": true,
+      "group": "podolia_1672",
+      "text": "Султан із великим військом узяв Кам'янець-Подільський. У Бучачі король поступився Поділлям і обіцяв данину. Турецькі загони вже біля наших полків.",
+      "history": "Серпень 1672 року: османи взяли Кам'янець. За Бучацьким миром (жовтень 1672) Поділля відійшло Порті.",
+      "triggers": [
+        {
+          "year_from": 1672,
+          "year_to": 1672,
+          "flags_forbidden": [
+            "porte_protectorate"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Послати полки на поміч королю",
+          "requires": [
+            [
+              "army",
+              ">=",
+              8
+            ]
+          ],
+          "effects": {
+            "army": -2,
+            "poland": 15,
+            "ottomans": -15,
+            "authority": 5
+          }
+        },
+        {
+          "text": "Зміцнити прикордонні фортеці",
+          "requires": [
+            [
+              "money",
+              ">=",
+              8
+            ]
+          ],
+          "effects": {
+            "money": -8,
+            "morale": 5
+          }
+        },
+        {
+          "text": "Шукати ласки султана",
+          "effects": {
+            "ottomans": 12,
+            "poland": -10,
+            "moscow": -5,
+            "commoners": -3
+          },
+          "set_timed_flags": {
+            "truce_ottomans": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "khotyn_1673",
+      "title": "Хотинська перемога Собеського",
+      "kind": "historical",
+      "letter": {
+        "from": "Гетьманський резидент у Варшаві",
+        "signature": "Резидент",
+        "place": "З Варшави",
+        "seal": "poland"
+      },
+      "once": true,
+      "mandatory": false,
+      "friendly": [
+        "poland"
+      ],
+      "text": "Коронний гетьман Ян Собеський розбив турків під Хотином. Шляхта славить його як оборонця християнства, а король чекає від козаків допомоги в новій війні.",
+      "history": "11 листопада 1673 року Собеський розгромив османів під Хотином; 1674 року його обрали королем.",
+      "triggers": [
+        {
+          "year_from": 1673,
+          "year_to": 1674,
+          "flags_forbidden": [
+            "porte_protectorate"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Привітати переможця посольством",
+          "requires": [
+            [
+              "authority",
+              ">=",
+              5
+            ]
+          ],
+          "effects": {
+            "authority": -5,
+            "poland": 12
+          }
+        },
+        {
+          "text": "Дати охочих козаків на війну з турком",
+          "effects": {
+            "army": -1,
+            "poland": 15,
+            "ottomans": -12,
+            "morale": 3
+          }
+        },
+        {
+          "text": "Промовчати",
+          "effects": {
+            "poland": -3
+          }
+        }
+      ]
+    },
+    {
+      "id": "pereiaslav_rada_1674",
+      "title": "Правобережні полки присягають",
+      "kind": "personal",
+      "letter": {
+        "from": "Старшина з-за Дніпра",
+        "signature": "Полковники правобережні",
+        "place": "З Переяслава",
+        "seal": "starshyna"
+      },
+      "once": true,
+      "mandatory": true,
+      "text": "Полковники з-за Дніпра, стомлені війною й турецькою неволею, приїхали на раду до Переяслава й готові присягнути вам як гетьманові обох берегів.",
+      "history": "Березень 1674 року: на Переяславській раді десять правобережних полків визнали гетьманом обох берегів Самойловича.",
+      "triggers": [
+        {
+          "year_from": 1674,
+          "year_to": 1675,
+          "characters": [
+            "samoilovych"
+          ],
+          "flags_required": [
+            "split"
+          ],
+          "flags_forbidden": [
+            "united"
+          ],
+          "player_bank": "left"
+        }
+      ],
+      "options": [
+        {
+          "text": "Прийняти присягу",
+          "effects": {
+            "other_bank": 25,
+            "authority": 8,
+            "unity": 5
+          }
+        },
+        {
+          "text": "Прийняти, але віддати полки під руку воєвод",
+          "effects": {
+            "other_bank": 15,
+            "moscow": 10,
+            "commoners": -5
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign_1674_join",
+      "title": "Похід за Дніпро з Ромодановським",
+      "kind": "historical",
+      "letter": {
+        "from": "Боярин Григорій Ромодановський",
+        "signature": "Воєвода білгородський",
+        "place": "З табору під Переяславом",
+        "seal": "moscow"
+      },
+      "once": true,
+      "mandatory": true,
+      "friendly": [
+        "moscow"
+      ],
+      "group": "campaign_1674",
+      "text": "Царське військо князя Ромодановського йде за Дніпро на Чигирин і кличе гетьмана з полками. Правобережні містечка одне за одним зачиняють ворота перед гетьманом з-за Дніпра.",
+      "history": "1674 року військо Ромодановського й Самойловича перейшло на Правобережжя й обложило Чигирин; облогу зняли через підхід турків і татар.",
+      "triggers": [
+        {
+          "year_from": 1674,
+          "year_to": 1674,
+          "flags_required": [
+            "split"
+          ],
+          "flags_forbidden": [
+            "united"
+          ],
+          "player_bank": "left",
+          "flags_any": [
+            "pereiaslav",
+            "voevody"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Іти з полками на Чигирин",
+          "battle": {
+            "enemy": "rival",
+            "enemy_side": "rival",
+            "ally": 20,
+            "win": {
+              "other_bank": 15,
+              "authority": 8,
+              "moscow": 5
+            },
+            "draw": {
+              "morale": -3
+            },
+            "loss": {
+              "morale": -8,
+              "authority": -5
+            }
+          }
+        },
+        {
+          "text": "Дати лише кілька полків",
+          "effects": {
+            "moscow": 3,
+            "army": -1
+          }
+        },
+        {
+          "text": "Відмовитися",
+          "effects": {
+            "moscow": -12
+          }
+        }
+      ]
+    },
+    {
+      "id": "campaign_1674_defend",
+      "title": "Московське військо за Дніпром",
+      "kind": "historical",
+      "letter": {
+        "from": "Черкаський полковник",
+        "signature": "Полковник черкаський",
+        "place": "З Черкас",
+        "seal": "starshyna"
+      },
+      "once": true,
+      "mandatory": true,
+      "group": "campaign_1674",
+      "text": "Царське військо з лівобережними полками переправилося через Дніпро. Черкаси й Канів вагаються, кому відчинити ворота.",
+      "history": "1674 року більшість правобережних полків перейшла на бік Самойловича; Дорошенко втримав Чигирин завдяки османам і татарам.",
+      "triggers": [
+        {
+          "year_from": 1674,
+          "year_to": 1674,
+          "flags_required": [
+            "split"
+          ],
+          "flags_forbidden": [
+            "united",
+            "pereiaslav",
+            "voevody"
+          ],
+          "player_bank": "right"
+        }
+      ],
+      "options": [
+        {
+          "text": "Вийти назустріч",
+          "battle": {
+            "enemy": "rival",
+            "enemy_side": "rival",
+            "ally": 0,
+            "win": {
+              "authority": 8,
+              "other_bank": -5,
+              "loyalty": {
+                "cherkasy": 10,
+                "kaniv": 10
+              }
+            },
+            "draw": {
+              "morale": -3
+            },
+            "loss": {
+              "loyalty": {
+                "cherkasy": -15,
+                "kaniv": -15
+              },
+              "defect_check": "kaniv"
+            }
+          }
+        },
+        {
+          "text": "Кликати орду на поміч",
+          "requires": [
+            [
+              "crimea",
+              ">=",
+              40
+            ]
+          ],
+          "effects": {
+            "crimea": -5,
+            "population": -10,
+            "commoners": -8
+          }
+        },
+        {
+          "text": "Сидіти в Чигирині",
+          "effects": {
+            "loyalty": {
+              "cherkasy": -10,
+              "kaniv": -10
+            },
+            "defect_check": "cherkasy"
+          }
+        }
+      ]
+    },
+    {
+      "id": "uman_1674_vassal",
+      "title": "Султан карає Умань",
+      "kind": "historical",
+      "letter": {
+        "from": "Візир Кара-Мустафа",
+        "signature": "Великий візир",
+        "place": "З табору під Ладижином",
+        "seal": "porte"
+      },
+      "once": true,
+      "mandatory": true,
+      "friendly": [
+        "ottomans"
+      ],
+      "group": "uman_1674",
+      "text": "Султанське військо прийшло вам на допомогу, але візир хоче покарати міста, які присягнули гетьманові з-за Дніпра. Ладижин уже взято, тепер черга Умані.",
+      "history": "Серпень–вересень 1674 року: османи взяли й знищили Ладижин і Умань, вирізавши чи забравши в неволю жителів.",
+      "triggers": [
+        {
+          "year_from": 1674,
+          "year_to": 1674,
+          "flags_required": [
+            "porte_protectorate"
+          ],
+          "regiments_owned": [
+            "uman"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Заступитися за уманців",
+          "effects": {
+            "ottomans": -12,
+            "commoners": 5,
+            "loyalty": {
+              "uman": 10
+            }
+          }
+        },
+        {
+          "text": "Викупити місто (12 тис. зл.)",
+          "requires": [
+            [
+              "money",
+              ">=",
+              12
+            ]
+          ],
+          "effects": {
+            "money": -12,
+            "ottomans": 3
+          }
+        },
+        {
+          "text": "Не перечити візирові",
+          "effects": {
+            "ruin": {
+              "uman": 2
+            },
+            "population": -20,
+            "commoners": -10,
+            "unity": -5
+          }
+        }
+      ]
+    },
+    {
+      "id": "uman_1674_siege",
+      "title": "Турки під Уманню",
+      "kind": "historical",
+      "letter": {
+        "from": "Уманський полковник",
+        "signature": "Полковник уманський",
+        "place": "З Умані",
+        "seal": "starshyna"
+      },
+      "once": true,
+      "mandatory": true,
+      "hostile": [
+        "ottomans"
+      ],
+      "group": "uman_1674",
+      "text": "Візир Кара-Мустафа взяв Ладижин і йде на Умань. Місто просить помочі, бо турки не милують тих, хто не відчинив воріт.",
+      "history": "1674 року османи знищили Ладижин і Умань.",
+      "triggers": [
+        {
+          "year_from": 1674,
+          "year_to": 1674,
+          "flags_forbidden": [
+            "porte_protectorate"
+          ],
+          "regiments_owned": [
+            "uman"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Обороняти Умань",
+          "battle": {
+            "enemy": 30,
+            "enemy_side": "ottomans",
+            "fortress_mult": 0.7,
+            "win": {
+              "authority": 12,
+              "ottomans": -10,
+              "loyalty": {
+                "uman": 15
+              }
+            },
+            "draw": {
+              "ruin": {
+                "uman": 1
+              },
+              "population": -8
+            },
+            "loss": {
+              "ruin": {
+                "uman": 3
+              },
+              "population": -25,
+              "unity": -8
+            }
+          }
+        },
+        {
+          "text": "Вивести людей за Дніпро",
+          "effects": {
+            "ruin": {
+              "uman": 2
+            },
+            "population": -8,
+            "commoners": -3
+          }
+        },
+        {
+          "text": "Відкупитися (15 тис. зл.)",
+          "requires": [
+            [
+              "money",
+              ">=",
+              15
+            ]
+          ],
+          "effects": {
+            "money": -15,
+            "ottomans": 5
+          },
+          "set_timed_flags": {
+            "truce_ottomans": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "mazepa_envoy_captured",
+      "title": "Посла перехопили запорожці",
+      "kind": "personal",
+      "letter": {
+        "from": "Генеральний писар",
+        "signature": "Писар генеральний",
+        "place": "З {capital}",
+        "seal": "chancery"
+      },
+      "once": true,
+      "mandatory": false,
+      "figures": [
+        "sirko",
+        "mazepa"
+      ],
+      "group": "mazepa_1674",
+      "text": "Запорожці кошового Сірка перехопили в степу вашого посла до хана, ротмістра Івана Мазепу, разом із листами й татарським почтом. Тепер його можуть віддати вашим ворогам.",
+      "history": "1674 року запорожці Сірка схопили Мазепу, посла Дорошенка до Криму, і передали Самойловичу. Згодом Мазепа став генеральним осавулом, а 1687 року — гетьманом.",
+      "triggers": [
+        {
+          "year_from": 1674,
+          "year_to": 1675,
+          "characters": [
+            "doroshenko"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Викупити посла в Коша",
+          "requires": [
+            [
+              "money",
+              ">=",
+              8
+            ]
+          ],
+          "effects": {
+            "money": -8,
+            "sich": 5
+          },
+          "set_flags": [
+            "mazepa_service"
+          ]
+        },
+        {
+          "text": "Відректися від листів",
+          "effects": {
+            "crimea": -5,
+            "authority": -3
+          },
+          "set_flags": [
+            "gone_mazepa"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mazepa_offer",
+      "title": "Полонений посол з-за Дніпра",
+      "kind": "situational",
+      "letter": {
+        "from": "Кошовий отаман Іван Сірко",
+        "signature": "Іван Сірко, отаман кошовий",
+        "place": "З Січі",
+        "seal": "cossacks"
+      },
+      "once": true,
+      "mandatory": false,
+      "figures": [
+        "sirko",
+        "mazepa"
+      ],
+      "group": "mazepa_1674",
+      "text": "Запорожці перехопили посла гетьмана з-за Дніпра до хана — освіченого шляхтича Івана Мазепу, що бував при королівському дворі. Кошовий питає, що з ним робити.",
+      "history": "1674 року запорожці Сірка схопили Мазепу й передали Самойловичу, у якого той згодом дослужився до генерального осавула.",
+      "triggers": [
+        {
+          "year_from": 1674,
+          "year_to": 1676,
+          "characters_forbidden": [
+            "doroshenko"
+          ],
+          "flags_required": [
+            "split"
+          ],
+          "flags_forbidden": [
+            "united"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Узяти Мазепу на службу",
+          "effects": {
+            "starshyna": 3,
+            "other_bank": -5
+          },
+          "set_flags": [
+            "mazepa_service"
+          ]
+        },
+        {
+          "text": "Відіслати до царя",
+          "effects": {
+            "moscow": 6
+          },
+          "set_flags": [
+            "gone_mazepa"
+          ]
+        },
+        {
+          "text": "Відпустити за Дніпро на знак доброї волі",
+          "effects": {
+            "other_bank": 6
+          }
+        }
+      ]
+    },
+    {
+      "id": "mazepa_osavul",
+      "title": "Порада генерального осавула",
+      "kind": "chain",
+      "letter": {
+        "from": "Генеральний осавул Іван Мазепа",
+        "signature": "Іван Мазепа, осавул генеральний",
+        "place": "Писано в {capital_loc}",
+        "seal": "starshyna"
+      },
+      "once": true,
+      "mandatory": false,
+      "figures": [
+        "mazepa"
+      ],
+      "text": "Генеральний осавул Іван Мазепа, якого ви колись узяли на службу, пропонує їхати з посольством до двору: має там добрих знайомих і вміє говорити з вельможами.",
+      "history": "Мазепа з 1682 року був генеральним осавулом Самойловича й часто їздив із посольствами до Москви.",
+      "triggers": [
+        {
+          "year_from": 1678,
+          "year_to": 1686,
+          "flags_required": [
+            "mazepa_service"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Послати Мазепу до Москви",
+          "effects": {
+            "moscow": 10,
+            "authority": 5
+          }
+        },
+        {
+          "text": "Послати Мазепу до Варшави",
+          "effects": {
+            "poland": 10,
+            "authority": 5
+          }
+        },
+        {
+          "text": "Тримати осавула ближче до себе",
+          "effects": {
+            "starshyna": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "doroshenko_chyhyryn_1676",
+      "title": "Сірко радить скласти булаву",
+      "kind": "personal",
+      "letter": {
+        "from": "Кошовий отаман Іван Сірко",
+        "signature": "Іван Сірко, отаман кошовий",
+        "place": "З-під Чигирина",
+        "seal": "cossacks"
+      },
+      "once": true,
+      "mandatory": true,
+      "figures": [
+        "sirko"
+      ],
+      "text": "Царське військо й лівобережні полки стоять під Чигирином. Кошовий Сірко, давній ваш знайомий, пише: краще присягнути на Запорожжі, ніж віддатися москалям або турку.",
+      "history": "1675 року Дорошенко присягнув на вірність цареві перед Сірком, а у вересні 1676-го капітулював у Чигирині перед Ромодановським і Самойловичем.",
+      "triggers": [
+        {
+          "year_from": 1675,
+          "year_to": 1676,
+          "characters": [
+            "doroshenko"
+          ],
+          "flags_required": [
+            "split"
+          ],
+          "flags_forbidden": [
+            "united",
+            "pereiaslav",
+            "voevody"
+          ],
+          "player_bank": "right"
+        }
+      ],
+      "options": [
+        {
+          "text": "Присягнути перед Сірком і Кошем",
+          "effects": {
+            "sich": 20,
+            "moscow": 10,
+            "ottomans": -15,
+            "authority": -5
+          },
+          "clear_flags": [
+            "porte_protectorate"
+          ]
+        },
+        {
+          "text": "Битися за Чигирин",
+          "battle": {
+            "enemy": "rival",
+            "enemy_side": "rival",
+            "ally": 10,
+            "fortress_mult": 0.8,
+            "win": {
+              "authority": 10,
+              "other_bank": -5
+            },
+            "draw": {
+              "population": -8
+            },
+            "loss": {
+              "lose_regiment": true,
+              "unity": -8
+            }
+          }
+        },
+        {
+          "text": "Тягнути час листами",
+          "effects": {
+            "sich": -5,
+            "authority": -3
+          }
+        }
+      ]
+    },
+    {
+      "id": "yurii_ottoman_prince_1677",
+      "title": "Порта висуває Юрія Хмельницького",
+      "kind": "historical",
+      "letter": {
+        "from": "Брацлавський полковник",
+        "signature": "Полковник брацлавський",
+        "place": "З Брацлава",
+        "seal": "starshyna"
+      },
+      "once": true,
+      "mandatory": true,
+      "figures": [
+        "yurii_khmelnytsky"
+      ],
+      "hostile": [
+        "ottomans"
+      ],
+      "group": "yurii_1677",
+      "text": "Султан витяг із монастирської неволі Юрія Хмельницького й проголосив його «князем Малоросійської України». Юрась розсилає універсали, кличе козаків під батькове ім'я.",
+      "history": "1677 року Порта проголосила Юрія Хмельницького гетьманом-«князем Сарматії й України»; він правив під османською зверхністю в Немирові до 1681 року.",
+      "triggers": [
+        {
+          "year_from": 1677,
+          "year_to": 1678,
+          "flags_forbidden": [
+            "porte_protectorate"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Оголосити Юрася самозванцем",
+          "effects": {
+            "ottomans": -5,
+            "authority": 3,
+            "commoners": -3
+          },
+          "set_flags": [
+            "yurii_pretender"
+          ]
+        },
+        {
+          "text": "Обіцяти амністію тим, хто покине Юрася",
+          "requires": [
+            [
+              "money",
+              ">=",
+              8
+            ]
+          ],
+          "effects": {
+            "money": -8,
+            "unity": 5,
+            "cossacks": 3
+          },
+          "set_flags": [
+            "yurii_pretender"
+          ]
+        },
+        {
+          "text": "Не зважати",
+          "effects": {
+            "commoners": -6,
+            "cossacks": -5
+          },
+          "set_flags": [
+            "yurii_pretender"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "yurii_ottoman_threat_1677",
+      "title": "Порта шукає іншого васала",
+      "kind": "historical",
+      "letter": {
+        "from": "Гетьманський резидент у Стамбулі",
+        "signature": "Резидент",
+        "place": "З Константинополя",
+        "seal": "secret"
+      },
+      "once": true,
+      "mandatory": true,
+      "figures": [
+        "yurii_khmelnytsky"
+      ],
+      "group": "yurii_1677",
+      "text": "Наш резидент доносить: при султанському дворі радяться, чи не замінити вас Юрієм Хмельницьким, бо його ім'я, мовляв, приведе козаків до Порти швидше.",
+      "history": "1677 року Порта проголосила Юрія Хмельницького «князем України» замість Дорошенка, який перед тим капітулював.",
+      "triggers": [
+        {
+          "year_from": 1677,
+          "year_to": 1678,
+          "flags_required": [
+            "porte_protectorate"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Щедрі дари візирові (15 тис. зл.)",
+          "requires": [
+            [
+              "money",
+              ">=",
+              15
+            ]
+          ],
+          "effects": {
+            "money": -15,
+            "ottomans": 12
+          }
+        },
+        {
+          "text": "Показати силу: великий огляд війська",
+          "effects": {
+            "morale": 5,
+            "ottomans": 3,
+            "money": -3
+          }
+        },
+        {
+          "text": "Розірвати з Портою",
+          "effects": {
+            "ottomans": -25,
+            "moscow": 10,
+            "poland": 5
+          },
+          "clear_flags": [
+            "porte_protectorate"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "yurii_execution_1685",
+      "title": "Кінець Юрася Хмельницького",
+      "kind": "chain",
+      "letter": {
+        "from": "Брацлавський полковник",
+        "signature": "Полковник брацлавський",
+        "place": "З Брацлава",
+        "seal": "starshyna"
+      },
+      "once": true,
+      "mandatory": true,
+      "figures": [
+        "yurii_khmelnytsky"
+      ],
+      "text": "З Поділля звістка: турки позбавили Юрія Хмельницького «князівства» за жорстокість і, кажуть, стратили в Кам'янці. Його прибічники розбігаються.",
+      "history": "1681 року Порта усунула Юрія Хмельницького; за найпоширенішою версією, 1685 року його стратили в Кам'янці-Подільському.",
+      "triggers": [
+        {
+          "year_from": 1681,
+          "year_to": 1685,
+          "flags_required": [
+            "yurii_pretender"
+          ],
+          "chance": {
+            "dice": "1d6",
+            "max": 3
+          }
+        }
+      ],
+      "options": [
+        {
+          "text": "Прийняти втікачів від Юрася",
+          "effects": {
+            "population": 10,
+            "cossacks": 3
+          },
+          "clear_flags": [
+            "yurii_pretender"
+          ],
+          "set_flags": [
+            "dead_yurii_khmelnytsky"
+          ]
+        },
+        {
+          "text": "Відслужити панахиду по синові Богдана",
+          "effects": {
+            "unity": 3
+          },
+          "clear_flags": [
+            "yurii_pretender"
+          ],
+          "set_flags": [
+            "dead_yurii_khmelnytsky"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chyhyryn_siege_alone",
+      "title": "Турки під Чигирином",
+      "kind": "historical",
+      "letter": {
+        "from": "Комендант чигиринської залоги",
+        "signature": "Комендант",
+        "place": "З Чигирина",
+        "seal": "starshyna"
+      },
+      "once": true,
+      "mandatory": true,
+      "hostile": [
+        "ottomans"
+      ],
+      "group": "chyhyryn_1677",
+      "text": "Велике турецьке військо з ордою обложило Чигирин. Царського війська з нами немає: боронитися доведеться самим або з тими союзниками, що є.",
+      "history": "1677 року Чигирин вистояв, 1678-го турки його взяли й зруйнували.",
+      "triggers": [
+        {
+          "year_from": 1677,
+          "year_to": 1678,
+          "regiments_owned": [
+            "chyhyryn"
+          ],
+          "flags_forbidden": [
+            "porte_protectorate",
+            "pereiaslav",
+            "voevody"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Тримати облогу",
+          "battle": {
+            "enemy": 40,
+            "enemy_side": "ottomans",
+            "fortress_mult": 0.7,
+            "win": {
+              "authority": 18,
+              "ottomans": -20,
+              "unity": 5
+            },
+            "draw": {
+              "population": -10,
+              "ruin": {
+                "chyhyryn": 1
+              }
+            },
+            "loss": {
+              "population": -30,
+              "unity": -10,
+              "authority": -10,
+              "ruin": {
+                "chyhyryn": 3
+              }
+            }
+          }
+        },
+        {
+          "text": "Шукати миру з візиром",
+          "requires": [
+            [
+              "authority",
+              ">=",
+              15
+            ]
+          ],
+          "effects": {
+            "authority": -15,
+            "ottomans": 10,
+            "money": -10
+          },
+          "set_timed_flags": {
+            "truce_ottomans": 3
+          }
+        },
+        {
+          "text": "Вивести людей і віддати руїни",
+          "effects": {
+            "population": -15,
+            "unity": -8,
+            "authority": -10,
+            "ruin": {
+              "chyhyryn": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "great_expulsion_left",
+      "title": "Згін людей з-за Дніпра",
+      "kind": "historical",
+      "letter": {
+        "from": "Генеральний обозний",
+        "signature": "Обозний генеральний",
+        "place": "З {capital}",
+        "seal": "starshyna"
+      },
+      "once": true,
+      "mandatory": true,
+      "group": "great_expulsion",
+      "text": "Після турецьких походів Правобережжя порожніє. Старшина й воєводи радять силою перегнати людей з Черкащини й Канівщини на наш берег, щоб ворогові лишилася пустка.",
+      "history": "Великий згін 1678–1679 років: за наказом Самойловича й воєвод понад 20 тисяч жителів Правобережжя переселили на Лівобережжя; Черкаси, Канів, Корсунь спалили.",
+      "triggers": [
+        {
+          "year_from": 1678,
+          "year_to": 1680,
+          "flags_required": [
+            "split"
+          ],
+          "flags_forbidden": [
+            "united"
+          ],
+          "player_bank": "left"
+        }
+      ],
+      "options": [
+        {
+          "text": "Зганяти людей за Дніпро",
+          "effects": {
+            "population": 40,
+            "other_bank": -20,
+            "commoners": -5,
+            "ruin": {
+              "cherkasy": 1,
+              "kaniv": 1,
+              "korsun": 1
+            }
+          }
+        },
+        {
+          "text": "Приймати лише тих, хто йде сам",
+          "effects": {
+            "population": 15,
+            "commoners": 3
+          }
+        },
+        {
+          "text": "Заборонити згін",
+          "effects": {
+            "moscow": -5,
+            "other_bank": 5
+          }
+        }
+      ]
+    },
+    {
+      "id": "great_expulsion_right",
+      "title": "Лівобережці зганяють людей",
+      "kind": "historical",
+      "letter": {
+        "from": "Канівський сотник",
+        "signature": "Сотник",
+        "place": "З Канева",
+        "seal": "starshyna"
+      },
+      "once": true,
+      "mandatory": true,
+      "group": "great_expulsion",
+      "text": "Загони з-за Дніпра палять села на Канівщині й Черкащині, а людей женуть на переправи, щоб наш берег обезлюднів.",
+      "history": "Великий згін 1678–1679 років: лівобережна старшина й воєводи переселили понад 20 тисяч правобережців.",
+      "triggers": [
+        {
+          "year_from": 1678,
+          "year_to": 1680,
+          "flags_required": [
+            "split"
+          ],
+          "flags_forbidden": [
+            "united"
+          ],
+          "player_bank": "right"
+        }
+      ],
+      "options": [
+        {
+          "text": "Перехопити загони на переправах",
+          "battle": {
+            "enemy": "rival",
+            "enemy_side": "rival",
+            "win": {
+              "authority": 6,
+              "other_bank": -5
+            },
+            "draw": {
+              "population": -15
+            },
+            "loss": {
+              "population": -30,
+              "ruin": {
+                "kaniv": 1,
+                "cherkasy": 1
+              }
+            }
+          }
+        },
+        {
+          "text": "Платити тим, хто лишиться (10 тис. зл.)",
+          "requires": [
+            [
+              "money",
+              ">=",
+              10
+            ]
+          ],
+          "effects": {
+            "money": -10,
+            "population": -10,
+            "commoners": 5
+          }
+        },
+        {
+          "text": "Змиритися",
+          "effects": {
+            "population": -35,
+            "ruin": {
+              "kaniv": 1,
+              "cherkasy": 1,
+              "korsun": 1
+            },
+            "unity": -5
+          }
+        }
+      ]
+    },
+    {
+      "id": "bakhchysarai_1681",
+      "title": "Бахчисарайське перемир'я",
+      "kind": "historical",
+      "letter": {
+        "from": "Гетьманські посли з Бахчисарая",
+        "signature": "Посли",
+        "place": "З Бахчисарая",
+        "seal": "crimea"
+      },
+      "once": true,
+      "mandatory": true,
+      "text": "Москва, Порта й Крим уклали двадцятилітнє перемир'я. Кордон пройде Дніпром, а землі між Бугом і Дніпром мають лишатися незаселеними. Нас знову не спитали.",
+      "history": "13 січня 1681 року Бахчисарайський мир: перемир'я на 20 років, кордон по Дніпру, заборона заселяти землі між Бугом і Дніпром.",
+      "triggers": [
+        {
+          "year_from": 1681,
+          "year_to": 1681
+        }
+      ],
+      "options": [
+        {
+          "text": "Приєднатися до перемир'я",
+          "requires": [
+            [
+              "moscow",
+              ">=",
+              45
+            ]
+          ],
+          "effects": {
+            "moscow": 5,
+            "crimea": 10,
+            "ottomans": 10,
+            "authority": -5
+          },
+          "clear_flags": [
+            "war_crimea",
+            "war_ottomans"
+          ],
+          "set_flags": [
+            "bakhchysarai"
+          ],
+          "set_timed_flags": {
+            "truce_crimea": 6,
+            "truce_ottomans": 6
+          }
+        },
+        {
+          "text": "Протестувати й заселяти пустки (авторитет −10)",
+          "requires": [
+            [
+              "authority",
+              ">=",
+              10
+            ]
+          ],
+          "effects": {
+            "authority": -10,
+            "population": 15,
+            "ottomans": -10,
+            "crimea": -10
+          }
+        },
+        {
+          "text": "Прийняти до відома",
+          "effects": {
+            "unity": -3
+          },
+          "set_flags": [
+            "bakhchysarai"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vienna_1683",
+      "title": "Король кличе під Відень",
+      "kind": "historical",
+      "letter": {
+        "from": "Ян III Собеський, король",
+        "signature": "Ioannes III Rex",
+        "place": "З Кракова",
+        "seal": "poland"
+      },
+      "once": true,
+      "mandatory": true,
+      "friendly": [
+        "poland"
+      ],
+      "hostile": [
+        "ottomans"
+      ],
+      "group": "vienna_1683",
+      "text": "Великий візир обложив Відень. Король Ян Собеський іде на поміч цісареві й кличе охочих козаків: здобич і слава чекають.",
+      "history": "12 вересня 1683 року Собеський розбив османів під Віднем. Правобережні козаки під проводом Куницького того ж року ходили на Молдавію й Буджак.",
+      "triggers": [
+        {
+          "year_from": 1683,
+          "year_to": 1683
+        }
+      ],
+      "options": [
+        {
+          "text": "Послати охочі полки",
+          "requires": [
+            [
+              "army",
+              ">=",
+              6
+            ]
+          ],
+          "effects": {
+            "army": -2,
+            "poland": 15,
+            "ottomans": -15,
+            "authority": 6,
+            "morale": 5,
+            "money": 5
+          }
+        },
+        {
+          "text": "Дозволити йти охочим самим",
+          "effects": {
+            "poland": 5,
+            "cossacks": 3
+          }
+        },
+        {
+          "text": "Відмовити",
+          "effects": {
+            "poland": -8
+          },
+          "set_timed_flags": {
+            "grudge_poland": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "vienna_1683_vassal",
+      "title": "Султан кличе під Відень",
+      "kind": "historical",
+      "letter": {
+        "from": "Великий візир Кара-Мустафа",
+        "signature": "Великий візир",
+        "place": "З Белграда",
+        "seal": "porte"
+      },
+      "once": true,
+      "mandatory": true,
+      "friendly": [
+        "ottomans"
+      ],
+      "group": "vienna_1683",
+      "text": "Великий візир іде на Відень і наказує васалові-гетьманові прислати козаків. Відмову в Стамбулі не забудуть.",
+      "history": "1683 року в облозі Відня брали участь війська османських васалів; облога скінчилася розгромом візира.",
+      "triggers": [
+        {
+          "year_from": 1683,
+          "year_to": 1683,
+          "flags_required": [
+            "porte_protectorate"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Послати полки",
+          "requires": [
+            [
+              "army",
+              ">=",
+              6
+            ]
+          ],
+          "effects": {
+            "army": -3,
+            "ottomans": 10,
+            "poland": -15,
+            "morale": -5
+          }
+        },
+        {
+          "text": "Відкупитися грішми (12 тис. зл.)",
+          "requires": [
+            [
+              "money",
+              ">=",
+              12
+            ]
+          ],
+          "effects": {
+            "money": -12,
+            "ottomans": 5
+          },
+          "set_timed_flags": {
+            "truce_ottomans": 2
+          }
+        },
+        {
+          "text": "Відмовити",
+          "effects": {
+            "ottomans": -20,
+            "poland": 5
+          }
+        }
+      ]
+    },
+    {
+      "id": "holy_league_1684",
+      "title": "Свята ліга",
+      "kind": "historical",
+      "letter": {
+        "from": "Ян III Собеський, король",
+        "signature": "Ioannes III Rex",
+        "place": "З Варшави",
+        "seal": "poland"
+      },
+      "once": true,
+      "mandatory": false,
+      "friendly": [
+        "poland"
+      ],
+      "text": "Цісар, король і Венеція уклали Святу лігу проти Порти й кличуть до неї всіх християнських володарів. Король пропонує гетьманові приєднатися.",
+      "history": "Березень 1684 року: Свята ліга (Австрія, Річ Посполита, Венеція). Москва приєдналася 1686 року після «Вічного миру».",
+      "triggers": [
+        {
+          "year_from": 1684,
+          "year_to": 1685,
+          "flags_forbidden": [
+            "porte_protectorate"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Приєднатися: війна з Портою",
+          "effects": {
+            "poland": 20,
+            "authority": 8,
+            "crimea": -10
+          },
+          "set_flags": [
+            "war_ottomans"
+          ]
+        },
+        {
+          "text": "Обіцяти підтримку без війни",
+          "effects": {
+            "poland": 5
+          }
+        },
+        {
+          "text": "Відмовити",
+          "effects": {
+            "poland": -5,
+            "ottomans": 5
+          }
+        }
+      ]
+    },
+    {
+      "id": "palii_fastiv",
+      "title": "Палій осаджує Фастівщину",
+      "kind": "situational",
+      "letter": {
+        "from": "Семен Палій",
+        "signature": "Семен Палій, полковник охочекомонний",
+        "place": "З Фастова",
+        "seal": "cossacks"
+      },
+      "once": true,
+      "mandatory": false,
+      "figures": [
+        "palii"
+      ],
+      "text": "Запорожець Семен Палій просить дозволу осадити спустошену Фастівщину: кличе людей на слободи з пільгами, обіцяє тримати там козацький полк.",
+      "history": "З 1684 року Палій відроджував козацтво на Фастівщині; 1685 року король дозволив йому осадити ці землі.",
+      "triggers": [
+        {
+          "year_from": 1683,
+          "year_to": 1686,
+          "conditions": [
+            [
+              "population",
+              "<",
+              1300
+            ]
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Дати універсал на слободи",
+          "effects": {
+            "population": 20,
+            "cossacks": 5,
+            "poland": -5,
+            "army": 1
+          }
+        },
+        {
+          "text": "Відмовити: свавілля не потрібне",
+          "effects": {
+            "sich": -3
+          }
+        }
+      ]
+    },
+    {
+      "id": "kyiv_metropolis_1685",
+      "title": "Київська митрополія і Москва",
+      "kind": "historical",
+      "letter": {
+        "from": "Духовенство Київської митрополії",
+        "signature": "Отці собору",
+        "place": "З Києва",
+        "seal": "church"
+      },
+      "once": true,
+      "mandatory": true,
+      "friendly": [
+        "moscow"
+      ],
+      "text": "Москва хоче, щоб нового київського митрополита висвятили в Москві, а не в Царгороді. Князь Гедеон Четвертинський готовий їхати. Духовенство просить гетьмана заступитися за давні права митрополії.",
+      "history": "1685 року за наполяганням Самойловича митрополитом обрали Гедеона Четвертинського, якого висвятили в Москві; 1686 року Константинопольський патріархат під тиском передав Москві право висвячувати київських митрополитів.",
+      "triggers": [
+        {
+          "year_from": 1685,
+          "year_to": 1686,
+          "flags_any": [
+            "pereiaslav",
+            "voevody"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Підтримати Москву",
+          "effects": {
+            "moscow": 12,
+            "unity": -5,
+            "commoners": -3
+          }
+        },
+        {
+          "text": "Вимагати зберегти права митрополії",
+          "effects": {
+            "moscow": 3,
+            "authority": -5,
+            "unity": 3
+          }
+        },
+        {
+          "text": "Стати на бік духовенства (авторитет −15)",
+          "requires": [
+            [
+              "authority",
+              ">=",
+              15
+            ]
+          ],
+          "effects": {
+            "authority": -15,
+            "moscow": -12,
+            "unity": 8,
+            "commoners": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "eternal_peace_1686_free",
+      "title": "«Вічний мир» без гетьмана",
+      "kind": "historical",
+      "letter": {
+        "from": "Генеральний писар",
+        "signature": "Писар генеральний",
+        "place": "З канцелярії",
+        "seal": "chancery"
+      },
+      "once": true,
+      "mandatory": true,
+      "group": "eternal_peace_1686",
+      "text": "Москва й Річ Посполита уклали «вічний мир» і на папері поділили Україну: Київ і Лівобережжя — цареві, Правобережжя — пустка під королем. Ваших послів ніхто не слухав.",
+      "history": "Квітень 1686 року: «Вічний мир» Москви й Речі Посполитої закріпив поділ України; Самойлович був проти.",
+      "triggers": [
+        {
+          "year_from": 1686,
+          "year_to": 1686,
+          "flags_forbidden": [
+            "pereiaslav",
+            "voevody"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Розіслати маніфест: гетьманщина не визнає поділу",
+          "requires": [
+            [
+              "authority",
+              ">=",
+              10
+            ]
+          ],
+          "effects": {
+            "authority": -10,
+            "unity": 8,
+            "moscow": -8,
+            "poland": -8
+          }
+        },
+        {
+          "text": "Шукати опори в Порті й Криму",
+          "effects": {
+            "ottomans": 10,
+            "crimea": 8,
+            "moscow": -5,
+            "poland": -5
+          },
+          "set_timed_flags": {
+            "truce_crimea": 2
+          }
+        },
+        {
+          "text": "Промовчати",
+          "effects": {
+            "unity": -5
+          }
+        }
+      ]
+    },
+    {
+      "id": "crimean_campaign_call_1686",
+      "title": "Москва готує похід на Крим",
+      "kind": "historical",
+      "letter": {
+        "from": "Князь Василь Голіцин",
+        "signature": "Оберегатель посольських справ",
+        "place": "З Москви",
+        "seal": "moscow"
+      },
+      "once": true,
+      "mandatory": false,
+      "friendly": [
+        "moscow"
+      ],
+      "hostile": [
+        "crimea"
+      ],
+      "text": "Після «вічного миру» цар вступає у Святу лігу. Князь Голіцин наступного літа поведе військо на Крим і вимагає, щоб гетьман готував полки, хліб і вози.",
+      "history": "1687 року відбувся перший Кримський похід Голіцина й Самойловича; після його невдачі Самойловича скинули, гетьманом став Мазепа.",
+      "triggers": [
+        {
+          "year_from": 1686,
+          "year_to": 1686,
+          "flags_any": [
+            "pereiaslav",
+            "voevody"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Обіцяти полки й хліб",
+          "effects": {
+            "moscow": 10,
+            "crimea": -15,
+            "money": -5
+          }
+        },
+        {
+          "text": "Радити не йти в степ улітку",
+          "effects": {
+            "moscow": -8,
+            "authority": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "orendy",
+      "title": "Оренди на шинки й млини",
+      "kind": "situational",
+      "letter": {
+        "from": "Генеральний підскарбій",
+        "signature": "Підскарбій",
+        "place": "З {capital}",
+        "seal": "chancery"
+      },
+      "cooldown": 6,
+      "text": "Скарбниця порожня. Генеральний підскарбій радить віддати шинки, млини й торгівлю горілкою в оренду: гроші підуть одразу, але люд нарікає на орендарів.",
+      "history": "За Самойловича оренди стали головним джерелом гетьманської скарбниці (1670–1680-ті) і викликали невдоволення козаків і посполитих.",
+      "triggers": [
+        {
+          "year_from": 1670,
+          "conditions": [
+            [
+              "money",
+              "<",
+              25
+            ]
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Запровадити оренди",
+          "effects": {
+            "money": 14,
+            "commoners": -6,
+            "cossacks": -3
+          }
+        },
+        {
+          "text": "Обійтися без оренд",
+          "effects": {
+            "starshyna": -3
+          }
+        }
+      ]
+    },
+    {
+      "id": "mercenary_regiments",
+      "title": "Компанійці й сердюки",
+      "kind": "situational",
+      "letter": {
+        "from": "Генеральний обозний",
+        "signature": "Обозний генеральний",
+        "place": "З {capital}",
+        "seal": "starshyna"
+      },
+      "once": true,
+      "text": "Полковим козакам усе менше можна вірити. Обозний радить найняти власні гетьманські полки: кінних компанійців і піхоту-сердюків, які служитимуть за плату тільки гетьманові.",
+      "history": "Многогрішний і Самойлович тримали наймані полки компанійців і сердюків — опору гетьмана, незалежну від полкової старшини.",
+      "triggers": [
+        {
+          "year_from": 1668,
+          "conditions": [
+            [
+              "money",
+              ">=",
+              15
+            ]
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Найняти полки",
+          "effects": {
+            "money": -15,
+            "mercenaries": 2,
+            "starshyna": -3,
+            "cossacks": -3,
+            "authority": 3
+          }
+        },
+        {
+          "text": "Покладатися на козаків",
+          "effects": {
+            "cossacks": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "starshyna_estates",
+      "title": "Старшина просить маєтностей",
+      "kind": "situational",
+      "letter": {
+        "from": "Генеральна старшина",
+        "signature": "Старшина генеральна",
+        "place": "З {capital}",
+        "seal": "starshyna"
+      },
+      "cooldown": 5,
+      "text": "Полковники й генеральна старшина просять підтвердити універсалами села «на ранг» і послушенство посполитих. Без цього, кажуть, не втримають порядку.",
+      "history": "У 1670–1680-х старшина швидко перетворювалася на землевласницьку верству; гетьмани роздавали маєтності універсалами.",
+      "triggers": [
+        {
+          "year_from": 1669,
+          "conditions": [
+            [
+              "starshyna",
+              "<",
+              60
+            ]
+          ],
+          "chance": {
+            "dice": "1d6",
+            "max": 2
+          }
+        }
+      ],
+      "options": [
+        {
+          "text": "Підтвердити маєтності",
+          "effects": {
+            "starshyna": 10,
+            "commoners": -8,
+            "gentry": 3
+          }
+        },
+        {
+          "text": "Дати лише рангові маєтності на час уряду",
+          "effects": {
+            "starshyna": 4,
+            "commoners": -3
+          }
+        },
+        {
+          "text": "Відмовити",
+          "effects": {
+            "starshyna": -8,
+            "commoners": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "flight_to_sloboda",
+      "title": "Люди тікають на Слобожанщину",
+      "kind": "situational",
+      "letter": {
+        "from": "Полтавський полковник",
+        "signature": "Полковник полтавський",
+        "place": "З Полтави",
+        "seal": "starshyna"
+      },
+      "cooldown": 5,
+      "text": "Посполиті цілими селами йдуть на слободи під Харків і Суми, де податки менші, а воєвод немає.",
+      "history": "Утікачі від війни й податків осаджували Слобідську Україну протягом усієї доби Руїни.",
+      "triggers": [
+        {
+          "year_from": 1660,
+          "conditions": [
+            [
+              "commoners",
+              "<",
+              40
+            ]
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Дати пільги новим слободам у своїх полках",
+          "requires": [
+            [
+              "money",
+              ">=",
+              8
+            ]
+          ],
+          "effects": {
+            "money": -8,
+            "population": 5,
+            "commoners": 5
+          }
+        },
+        {
+          "text": "Ставити застави на шляхах",
+          "effects": {
+            "commoners": -5,
+            "population": -5
+          }
+        },
+        {
+          "text": "Хай ідуть",
+          "effects": {
+            "population": -15
+          }
+        }
+      ]
+    },
+    {
+      "id": "locusts",
+      "title": "Сарана",
+      "kind": "situational",
+      "letter": {
+        "from": "Посполиті полкових сіл",
+        "signature": "Громади",
+        "place": "З полкових сіл",
+        "seal": "commoners"
+      },
+      "cooldown": 10,
+      "text": "Хмари сарани сіли на поля. Хліб і трави поїдено, громади просять порятунку.",
+      "history": "Навали сарани описують літописи 1680-х років.",
+      "triggers": [
+        {
+          "year_from": 1670,
+          "chance": {
+            "dice": "2d6",
+            "max": 3
+          }
+        }
+      ],
+      "options": [
+        {
+          "text": "Роздати хліб із гетьманських засіків",
+          "requires": [
+            [
+              "money",
+              ">=",
+              8
+            ]
+          ],
+          "effects": {
+            "money": -8,
+            "commoners": 5,
+            "population": -5
+          }
+        },
+        {
+          "text": "Звільнити громади від податку на рік",
+          "effects": {
+            "money": -4,
+            "commoners": 3,
+            "population": -8
+          }
+        },
+        {
+          "text": "Нічого не робити",
+          "effects": {
+            "commoners": -6,
+            "population": -15
+          }
+        }
+      ]
+    },
+    {
+      "id": "nizhyn_greeks",
+      "title": "Ніжинські греки просять привілею",
+      "kind": "situational",
+      "letter": {
+        "from": "Грецьке братство в Ніжині",
+        "signature": "Купці грецькі",
+        "place": "З Ніжина",
+        "seal": "chancery"
+      },
+      "once": true,
+      "triggers": [
+        {
+          "year_from": 1665,
+          "regiments_owned": [
+            "nizhyn"
+          ]
+        }
+      ],
+      "text": "Грецькі купці Ніжина просять підтвердити їхній суд і пільги в торгівлі. Обіцяють везти товари з Туреччини й платити до скарбниці.",
+      "history": "Ніжинське грецьке братство мало гетьманські привілеї від Хмельницького; наступні гетьмани їх підтверджували.",
+      "options": [
+        {
+          "text": "Підтвердити привілей",
+          "effects": {
+            "money": 6,
+            "ottomans": 3,
+            "commoners": -2
+          }
+        },
+        {
+          "text": "Відмовити на користь міщан",
+          "effects": {
+            "commoners": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "synopsis_1674",
+      "title": "Друк «Синопсису»",
+      "kind": "historical",
+      "letter": {
+        "from": "Архімандрит Києво-Печерської лаври",
+        "signature": "Архімандрит",
+        "place": "З Києва",
+        "seal": "church"
+      },
+      "once": true,
+      "text": "Печерська друкарня готує книгу про давню історію Русі від Києва до наших днів. Архімандрит просить гетьманської підтримки на папір і друк.",
+      "history": "«Синопсис», приписуваний Інокентієві Гізелю, вийшов у Києво-Печерській друкарні 1674 року і став найпопулярнішим підручником історії.",
+      "triggers": [
+        {
+          "year_from": 1674,
+          "year_to": 1677,
+          "regiments_owned": [
+            "kyiv"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Дати кошти на друк",
+          "requires": [
+            [
+              "money",
+              ">=",
+              6
+            ]
+          ],
+          "effects": {
+            "money": -6,
+            "unity": 4,
+            "authority": 3
+          }
+        },
+        {
+          "text": "Подякувати й не дати",
+          "effects": {}
+        }
+      ]
+    },
+    {
+      "id": "kyiv_collegium",
+      "title": "Колегіум просить підтримки",
+      "kind": "situational",
+      "letter": {
+        "from": "Ректор Київського колегіуму",
+        "signature": "Ректор",
+        "place": "З Києва",
+        "seal": "church"
+      },
+      "once": true,
+      "text": "Київський колегіум зубожів за війни: бурси напівпорожні, професорам нема чим платити. Ректор просить гетьмана про маєтності на утримання школи.",
+      "history": "Києво-Могилянський колегіум у 1660–1680-х підтримували гетьмани й старшина, хоч і нерегулярно.",
+      "triggers": [
+        {
+          "year_from": 1665,
+          "regiments_owned": [
+            "kyiv"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Надати маєтності колегіуму",
+          "requires": [
+            [
+              "money",
+              ">=",
+              8
+            ]
+          ],
+          "effects": {
+            "money": -8,
+            "unity": 3,
+            "gentry": 3,
+            "authority": 3
+          }
+        },
+        {
+          "text": "Відкласти",
+          "effects": {}
+        }
+      ]
+    },
+    {
+      "id": "chernihiv_press",
+      "title": "Друкарня в Чернігові",
+      "kind": "situational",
+      "letter": {
+        "from": "Архієпископ Лазар Баранович",
+        "signature": "Лазар, архієпископ чернігівський",
+        "place": "З Чернігова",
+        "seal": "church"
+      },
+      "once": true,
+      "text": "Архієпископ чернігівський Лазар Баранович хоче перенести друкарню до Чернігова й друкувати книги для церков і шкіл. Просить гетьманського універсалу й підмоги.",
+      "history": "Баранович заснував друкарню в Новгороді-Сіверському (1674), 1679 року її перенесли до Чернігова.",
+      "triggers": [
+        {
+          "year_from": 1674,
+          "year_to": 1686,
+          "regiments_owned": [
+            "chernihiv"
+          ]
+        }
+      ],
+      "options": [
+        {
+          "text": "Дати універсал і кошти",
+          "requires": [
+            [
+              "money",
+              ">=",
+              5
+            ]
+          ],
+          "effects": {
+            "money": -5,
+            "unity": 3,
+            "authority": 2
+          }
+        },
+        {
+          "text": "Тільки універсал",
+          "effects": {
+            "unity": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "sich_against_orendy",
+      "title": "Січ проти оренд",
+      "kind": "situational",
+      "letter": {
+        "from": "Кіш Війська Запорозького",
+        "signature": "Кошовий отаман",
+        "place": "З Січі",
+        "seal": "cossacks"
+      },
+      "cooldown": 6,
+      "text": "Запорожці пишуть грізного листа: гетьман, мовляв, обдирає люд орендами, а товариству не шле ні сукна, ні хліба. Грозять прийти на волость.",
+      "history": "Січ неодноразово виступала проти оренд і податкової політики Самойловича.",
+      "triggers": [
+        {
+          "year_from": 1672,
+          "conditions": [
+            [
+              "sich",
+              "<",
+              35
+            ]
+          ],
+          "chance": {
+            "dice": "1d6",
+            "max": 3
+          }
+        }
+      ],
+      "options": [
+        {
+          "text": "Послати сукно й хліб",
+          "requires": [
+            [
+              "money",
+              ">=",
+              6
+            ]
+          ],
+          "effects": {
+            "money": -6,
+            "sich": 12
+          }
+        },
+        {
+          "text": "Заборонити возити на Січ хліб",
+          "effects": {
+            "sich": -10,
+            "money": 3
+          }
+        },
+        {
+          "text": "Відповісти листом",
+          "effects": {
+            "sich": -3
           }
         }
       ]

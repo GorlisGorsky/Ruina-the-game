@@ -19,6 +19,8 @@ var map: Dictionary = {}
 var battles: Dictionary = {}
 ## Війни, договори й поведінка суперника (data/diplomacy.json).
 var diplomacy: Dictionary = {}
+## Історичні постаті з подій: смерть, імена (data/figures.json).
+var figures: Array = []
 var errors: PackedStringArray = []
 
 
@@ -35,6 +37,7 @@ func load_all() -> bool:
 	map = _read("map.json")
 	battles = _read("battles.json")
 	diplomacy = _read("diplomacy.json")
+	figures = _read("figures.json").get("figures", [])
 	for e in errors:
 		push_error(e)
 	return errors.is_empty()
@@ -46,6 +49,10 @@ func character(id: String) -> Dictionary:
 
 func regiment(id: String) -> Dictionary:
 	return _find(regiments, id)
+
+
+func figure(id: String) -> Dictionary:
+	return _find(figures, id)
 
 
 func event(id: String) -> Dictionary:

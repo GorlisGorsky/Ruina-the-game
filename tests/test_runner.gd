@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -580,3 +580,168 @@ func test_rebellion() -> bool:
 	g2.end_year()
 	check(g2.game_over and not g2.victory, "менше 3 полків — поразка")
 	return true
+
+
+# ---------------------------------------------------------------- несуперечність подій
+
+## Окремі правила узгодженості на штучних станах.
+func test_consistency_rules() -> bool:
+	var d := _data()
+	var g := RuinaGame.new(d)
+	g.start("samoilovych", "pereiaslav", 3)
+	g.event_queue.clear()
+	var raid := d.event("tatar_raid")
+	g.stats["crimea"] = 30.0
+	check(g.event_conflict(raid) == "", "набіг можливий за поганих відносин із Кримом")
+	g.stats["crimea"] = 70.0
+	check(g.event_conflict(raid) != "", "за добрих відносин із Кримом набігів немає")
+	g.stats["crimea"] = 30.0
+	g.set_flag("crimea_alliance")
+	check(g.event_conflict(raid) != "", "союз із ханом блокує набіг")
+	g.flags.erase("crimea_alliance")
+	g.set_timed_flag("truce_crimea", 2)
+	check(g.event_conflict(raid) != "", "нещодавнє перемир'я блокує набіг")
+	g.year += 2
+	g._expire_timed_flags()
+	check(g.event_conflict(raid) == "", "перемир'я минає")
+	# Союз із Короною: її ворожі події й бої проти неї не трапляються
+	g.set_flag("hadiach")
+	check(not g.flags.has("pereiaslav"), "Гадяч скасовує Переяславську угоду")
+	check(g.event_conflict(d.event("bohun_arrest_1664")) != "", "Корона-союзник не арештовує Богуна")
+	g.set_flag("voevody")
+	check(not g.flags.has("hadiach"), "воєводи скасовують Гадяч: протекторати взаємовиключні")
+	check(g.event_conflict(d.event("pereiaslav_articles")) != "", "не пропонують договір, що вже діє")
+	# Постаті
+	check(g.event_conflict(d.event("mnohohrishny_denunciation")) != "", "Самойлович не доносить сам на себе")
+	g.flags["dead_sirko"] = true
+	check(g.event_conflict(d.event("sirko_raid_news")) != "", "мертвий Сірко не ходить на Крим")
+	g.rival_character = d.character("bohun")
+	check(g.event_conflict(d.event("bohun_arrest_1664")).contains("з-за Дніпра"), "суперник не стає героєм чужої події")
+	# Групи
+	g.fired_groups["great_expulsion"] = "great_expulsion_left"
+	check(g.event_conflict(d.event("great_expulsion_right")) != "", "лише одна подія з групи")
+	# Природна смерть постаті
+	var g2 := RuinaGame.new(d)
+	g2.start("vyhovsky", "chyhyryn", 4)
+	g2.year = 1681
+	g2._figures_year()
+	check(g2.flags.has("dead_sirko"), "Сірко помирає після 1680")
+	check(not g2.flags.has("dead_vyhovsky"), "гравець не помирає за календарем")
+	var g3 := RuinaGame.new(d)
+	g3.start("sirko", "chyhyryn", 4)
+	g3.year = 1685
+	g3._figures_year()
+	check(not g3.flags.has("dead_sirko"), "гравець-Сірко живий і після 1680")
+	return true
+
+
+## Сотні партій із випадковими рішеннями й розхитаним станом. На кожній події
+## перевіряємо, що вона не суперечить стану гри, а після кожного рішення — що
+## стан сам собі не суперечить. Наприкінці — що кожна подія з даних хоч раз сталася.
+func test_event_consistency() -> bool:
+	var d := _data()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1657
+	var seen: Dictionary = {}
+	var allegiance := ["pereiaslav", "voevody", "hadiach", "porte_protectorate"]
+	var powers := ["moscow", "poland", "crimea", "ottomans"]
+	var bad := 0
+	var games := 0
+	for c: Dictionary in d.characters:
+		for capital: String in ["chyhyryn", "pereiaslav", "kyiv", "poltava"]:
+			for seed_value in 8:
+				games += 1
+				var g := RuinaGame.new(d)
+				g.start(c["id"], capital, seed_value * 97 + games)
+				var groups: Dictionary = {}
+				var once_seen: Dictionary = {}
+				var dead: Dictionary = {}
+				var safety := 0
+				while not g.game_over and safety < 600:
+					safety += 1
+					if g.phase() == "events":
+						var ev := g.current_event()
+						var id := str(ev.get("id", ""))
+						var from_data := not d.event(id).is_empty() and id != "split"
+						if from_data:
+							seen[id] = true
+							var problem := _event_problem(g, ev, groups, once_seen)
+							if problem != "":
+								bad += 1
+								if bad <= 15:
+									push_error("%s, %s, %d: подія %s — %s" % [c["id"], capital, g.year, id, problem])
+							if ev.has("group"):
+								groups[str(ev["group"])] = id
+							once_seen[id] = int(once_seen.get(id, 0)) + 1
+						var avail: Array = []
+						for i in (ev.get("options", []) as Array).size():
+							if g.option_available(ev, i):
+								avail.append(i)
+						if avail.is_empty():
+							bad += 1
+							push_error("%d: подія %s без доступних варіантів" % [g.year, id])
+							g.event_queue.pop_front()
+						else:
+							g.choose_option(avail[rng.randi_range(0, avail.size() - 1)])
+					else:
+						_simple_ai(g)
+						# Розхитуємо стан, щоб пройти різні гілки, і тримаємо партію живою до 1686.
+						if rng.randf() < 0.4:
+							g.stats[powers[rng.randi_range(0, 3)]] = float(rng.randi_range(0, 100))
+						for k: String in ["unity", "starshyna", "cossacks"]:
+							g.stats[k] = maxf(g.stat(k), 35.0)
+						g.end_year()
+					var treaties := 0
+					for t: String in allegiance:
+						if g.flags.has(t):
+							treaties += 1
+					if treaties > 1:
+						bad += 1
+						push_error("%d: одночасно кілька протекторатів" % g.year)
+					for f: String in g.flags:
+						if f.begins_with("dead_"):
+							dead[f] = true
+					for f: String in dead:
+						if not g.flags.has(f):
+							bad += 1
+							push_error("%d: воскрес %s" % [g.year, f])
+	check(bad == 0, "події не суперечать стану гри (%d партій, порушень: %d)" % [games, bad])
+	var never: PackedStringArray = []
+	for ev: Dictionary in d.events:
+		var id := str(ev["id"])
+		if id in ["split", "union_chance", "rival_attack"]:
+			continue
+		if not seen.has(id):
+			never.append(id)
+	check(never.is_empty(), "кожна подія хоч раз сталася; ніколи: %s" % ", ".join(never))
+	return true
+
+
+func _event_problem(g: RuinaGame, ev: Dictionary, groups: Dictionary, once_seen: Dictionary) -> String:
+	var id := str(ev["id"])
+	var conflict := g.event_conflict(ev)
+	if conflict != "":
+		return "суперечить стану: " + conflict
+	for f: String in ev.get("figures", []):
+		if f == g.character.get("id", "") or f == g.rival_character.get("id", "") or g.flags.has("dead_" + f) or g.flags.has("gone_" + f):
+			return "постать %s недоречна" % f
+	for p: String in ev.get("hostile", []):
+		if not g.at_war(p) and (g.allied_with(p) != "" or g.flags.has("truce_" + p)):
+			return "ворожа подія від союзника %s" % p
+	for p: String in ev.get("friendly", []):
+		if g.at_war(p):
+			return "дружня подія від ворога %s" % p
+	if ev.has("group") and groups.has(str(ev["group"])) and groups[str(ev["group"])] != id:
+		return "друга подія з групи %s" % ev["group"]
+	if bool(ev.get("once", false)) and once_seen.has(id) and id != "pushkar_revolt":
+		return "подія once повторилась"
+	var in_window := (ev.get("triggers", []) as Array).is_empty()
+	for o: Dictionary in ev.get("options", []):
+		if o.has("repeat_next_year_chance"):
+			in_window = true  # подію свідомо повторено наступного року
+	for t: Dictionary in ev.get("triggers", []):
+		if g.year >= int(t.get("year_from", 0)) and g.year <= int(t.get("year_to", 9999)):
+			in_window = true
+	if not in_window:
+		return "поза роками подій"
+	return ""

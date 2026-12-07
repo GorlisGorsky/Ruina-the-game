@@ -34,6 +34,12 @@ var tension_brake_used: int = 0
 var actions_used: Dictionary = {}
 var event_queue: Array = []
 var fired_once: Dictionary = {}
+## Групи взаємовиключних подій (поле group): з кожної групи буває лише одна подія за гру.
+var fired_groups: Dictionary = {}
+## Тимчасові прапорці «пам'яті» про нещодавні рішення: прапорець -> останній рік дії.
+## truce_<держава> — перемир'я: її ворожі події не стаються; grudge_<держава> — образа:
+## її пропозиції не приходять (див. event_conflict).
+var timed_flags: Dictionary = {}
 var repeat_next_year: Array = []
 var pending_split: bool = false
 var rival_character: Dictionary = {}
@@ -119,12 +125,17 @@ func begin_year() -> void:
 		if regiments.has(rid) and bool(regiments[rid].get("rebel", false)):
 			event_queue.append(_rebellion_event(rid))
 	pending_rebellions.clear()
+	_figures_year()
+	_expire_timed_flags()
 	var forced := repeat_next_year.duplicate()
 	repeat_next_year.clear()
 	var situational: Array = []
 	for ev: Dictionary in data.events:
 		var id: String = ev["id"]
 		if id == "split":
+			continue
+		# Подія не з'являється, якщо суперечить стану гри (див. event_conflict).
+		if event_conflict(ev) != "" or not _has_available_option(ev):
 			continue
 		if forced.has(id):
 			event_queue.append(ev)
@@ -144,6 +155,7 @@ func begin_year() -> void:
 		var pick := rng.randi_range(0, situational.size() - 1)
 		event_queue.append(situational[pick])
 		situational.remove_at(pick)
+	_prune_queue()
 	changed.emit()
 
 
@@ -260,6 +272,8 @@ func option_available(ev: Dictionary, index: int) -> bool:
 		for ok: bool in union_conditions().values():
 			if not ok:
 				return false
+	if option_conflict(opt) != "":
+		return false
 	return true
 
 
@@ -275,12 +289,17 @@ func option_block_reason(ev: Dictionary, index: int) -> String:
 	for f: String in opt.get("requires_flags_absent", []):
 		if flags.has(f):
 			parts.append("уже використано за цю гру")
+	var conflict := option_conflict(opt)
+	if conflict != "":
+		parts.append(conflict)
 	if bool(opt.get("requires_union", false)):
 		var names := {"relations": "відносини з іншим берегом ≥ 80", "authority": "авторитет ≥ 40", "army_or_protector": "військо ≥ 1,3 суперника або протектор ≥ 70"}
 		var cond := union_conditions()
 		for k: String in cond:
 			if not cond[k]:
 				parts.append(str(names.get(k, k)))
+	if conflict != "" and parts.size() == 1:
+		return "Недоступно: " + conflict
 	return "Недоступно: потрібно " + "; ".join(parts) if not parts.is_empty() else "Недоступно."
 
 
@@ -300,12 +319,16 @@ func choose_option(index: int) -> void:
 			return
 	fired_once[ev["id"]] = true
 	last_fired[ev["id"]] = year
+	if ev.has("group"):
+		fired_groups[str(ev["group"])] = ev["id"]
 	log_line("[b]%s.[/b] Рішення: %s." % [fill(str(ev.get("title", ""))), fill(str(opt.get("text", "")))])
 	apply_effects(opt.get("effects", {}))
 	for f: String in opt.get("set_flags", []):
 		set_flag(f)
 	for f: String in opt.get("clear_flags", []):
 		clear_flag(f)
+	for f: String in (opt.get("set_timed_flags", {}) as Dictionary):
+		set_timed_flag(f, int(opt["set_timed_flags"][f]))
 	if opt.has("chance_flags"):
 		var cf: Dictionary = opt["chance_flags"]
 		if rng.randf() < float(cf.get("chance", 0.5)):
@@ -331,6 +354,7 @@ func choose_option(index: int) -> void:
 			_peace_talks(str(opt.get("power", "")))
 	if ev["id"] == "split" and not flags.has("split"):
 		pending_split = false
+	_prune_queue()
 	changed.emit()
 
 
@@ -723,7 +747,7 @@ func _apply_split(other_bank_relations: float) -> void:
 	rival_army = float(data.rules.get("rival", {}).get("army", 20))
 	var others: Array = []
 	for c: Dictionary in data.characters:
-		if c["id"] != character.get("id", ""):
+		if c["id"] != character.get("id", "") and figure_alive(str(c["id"])):
 			others.append(c)
 	rival_character = others[rng.randi_range(0, others.size() - 1)]
 	var bank_name := "Лівобережжя" if player_bank == "right" else "Правобережжя"
@@ -961,6 +985,20 @@ func _trigger_matches(t: Dictionary) -> bool:
 			return false
 	if t.has("characters") and not (t["characters"] as Array).has(character.get("id", "")):
 		return false
+	if (t.get("characters_forbidden", []) as Array).has(character.get("id", "")):
+		return false
+	if t.has("rival_characters") and (rival_character.is_empty() or not (t["rival_characters"] as Array).has(rival_character.get("id", ""))):
+		return false
+	if t.has("player_bank") and str(t["player_bank"]) != player_bank:
+		return false
+	var flags_any: Array = t.get("flags_any", [])
+	if not flags_any.is_empty():
+		var any_flag := false
+		for f: String in flags_any:
+			if flags.has(f):
+				any_flag = true
+		if not any_flag:
+			return false
 	for f: String in t.get("flags_required", []):
 		if not flags.has(f):
 			return false
@@ -1005,6 +1043,137 @@ func _condition(c: Array) -> bool:
 			return value < target
 		"==":
 			return is_equal_approx(value, target)
+	return false
+
+
+# ---------------------------------------------------------------- узгодженість подій
+#
+# Події не мають суперечити стану гри. Перш ніж подія потрапить у чергу року,
+# event_conflict() звіряє її з поточним станом:
+#   • figures — історичні постаті з події живі, не вибули й не є гравцем
+#     чи гетьманом з-за Дніпра (data/figures.json);
+#   • hostile — держави, що в події діють вороже (набіг, облога, похід):
+#     подія не стається, якщо з державою союз чи протекторат або добрі
+#     відносини (rules.consistency.hostile_blocked_at), — хіба що вже війна;
+#   • friendly — держави, що в події щось пропонують чи просять:
+#     не стається під час війни з ними або за дуже поганих відносин;
+#   • договір, який подія пропонує (set_flags у варіанті), уже діє;
+#   • group — з групи взаємовиключних подій буває лише одна за гру.
+# option_conflict() так само ховає варіанти: бій проти союзника
+# чи протектора (enemy_side) і договір, який уже діє.
+
+## Рішення в одній події могло змінити стан (договір, смерть, війна): прибираємо
+## з черги року події, які тепер йому суперечать або вже належать до зіграної групи.
+func _prune_queue() -> void:
+	var kept: Array = []
+	for ev: Dictionary in event_queue:
+		var from_data := not data.event(str(ev.get("id", ""))).is_empty()
+		if from_data and ev.get("id", "") != "split" and (event_conflict(ev) != "" or not _has_available_option(ev)):
+			continue
+		kept.append(ev)
+	event_queue = kept
+
+
+## Чи жива постать і чи не вибула з політики.
+func figure_alive(id: String) -> bool:
+	return not flags.has("dead_" + id) and not flags.has("gone_" + id)
+
+
+## Природні смерті постатей (death: natural) з наступного року після died.
+func _figures_year() -> void:
+	for f: Dictionary in data.figures:
+		var id := str(f.get("id", ""))
+		if str(f.get("death", "")) != "natural" or not f.has("died") or year <= int(f["died"]):
+			continue
+		if id == str(character.get("id", "")) or id == str(rival_character.get("id", "")):
+			continue
+		if not flags.has("dead_" + id):
+			flags["dead_" + id] = true
+			log_line("Помер %s." % f.get("name", id))
+
+
+## Держава, з якою зараз союз чи протекторат (договір, що розривається війною з нею).
+func allied_with(power: String) -> String:
+	var treaties: Dictionary = data.diplomacy.get("treaties", {})
+	for t: String in active_treaties():
+		if str(treaties[t].get("ends_on_war", "")) == power:
+			return t
+	return ""
+
+
+func _consistency(key: String, default_value: float) -> float:
+	return float((data.rules.get("consistency", {}) as Dictionary).get(key, default_value))
+
+
+## Ставить прапорець на years років (включно з поточним).
+func set_timed_flag(f: String, years: int) -> void:
+	flags[f] = true
+	timed_flags[f] = maxi(int(timed_flags.get(f, 0)), year + years - 1)
+
+
+func _expire_timed_flags() -> void:
+	for f: String in timed_flags.keys():
+		if year > int(timed_flags[f]):
+			timed_flags.erase(f)
+			flags.erase(f)
+
+
+## Чому подія зараз суперечить стану гри (порожньо — не суперечить).
+func event_conflict(ev: Dictionary) -> String:
+	if ev.has("group") and fired_groups.has(str(ev["group"])) and fired_groups[str(ev["group"])] != ev.get("id", ""):
+		return "уже сталася інша подія з групи «%s»" % ev["group"]
+	for id: String in ev.get("figures", []):
+		var name := str(data.figure(id).get("name", id))
+		if id == str(character.get("id", "")):
+			return "%s — це гравець" % name
+		if not rival_character.is_empty() and id == str(rival_character.get("id", "")):
+			return "%s — гетьман з-за Дніпра" % name
+		if not figure_alive(id):
+			return "%s уже не живий або зійшов зі сцени" % name
+	var treaties: Dictionary = data.diplomacy.get("treaties", {})
+	for p: String in ev.get("hostile", []):
+		if at_war(p):
+			continue
+		if flags.has("truce_" + p):
+			return "нещодавнє перемир'я з державою «%s»" % data.powers.get(p, p)
+		var t := allied_with(p)
+		if t != "":
+			return "діє договір «%s»" % treaties[t].get("title", t)
+		if stat(p) >= _consistency("hostile_blocked_at", 65):
+			return "добрі відносини з державою «%s»" % data.powers.get(p, p)
+	for p: String in ev.get("friendly", []):
+		if at_war(p):
+			return "війна з державою «%s»" % data.powers.get(p, p)
+		if flags.has("grudge_" + p):
+			return "держава «%s» ще пам'ятає нещодавню відмову" % data.powers.get(p, p)
+		if stat(p) < _consistency("friendly_blocked_below", 20):
+			return "ворожі відносини з державою «%s»" % data.powers.get(p, p)
+	for opt: Dictionary in ev.get("options", []):
+		for f: String in opt.get("set_flags", []):
+			if treaties.has(f) and flags.has(f):
+				return "договір «%s» уже діє" % treaties[f].get("title", f)
+	return ""
+
+
+## Чому варіант суперечить стану гри (порожньо — не суперечить).
+func option_conflict(opt: Dictionary) -> String:
+	var treaties: Dictionary = data.diplomacy.get("treaties", {})
+	if opt.has("battle"):
+		var side := str((opt["battle"] as Dictionary).get("enemy_side", ""))
+		var t := allied_with(side)
+		if t != "" and not at_war(side):
+			return "суперечить договору «%s»" % treaties[t].get("title", t)
+	for f: String in opt.get("set_flags", []):
+		if treaties.has(f) and flags.has(f):
+			return "договір «%s» уже діє" % treaties[f].get("title", f)
+	return ""
+
+
+func _has_available_option(ev: Dictionary) -> bool:
+	for i in (ev.get("options", []) as Array).size():
+		var opt: Dictionary = ev["options"][i]
+		if option_conflict(opt) == "":
+			return true
 	return false
 
 
@@ -1081,6 +1250,7 @@ func _make_peace(power: String, return_land: bool = true) -> void:
 				_liberate(id)
 	clear_flag(str(_war_info(power).get("flag", "war_" + power)))
 	stats[power] = maxf(stat(power), _war_rule("relations_after_peace", 30))
+	set_timed_flag("truce_" + power, int(_consistency("truce_after_peace", 3)))
 	log_line("[b]Мир.[/b] Війну з державою «%s» завершено." % _war_info(power).get("name", power))
 
 
@@ -1133,6 +1303,8 @@ func _ai_declare_wars() -> void:
 		for t: String in active_treaties():
 			if str(treaties[t].get("ends_on_war", "")) == p:
 				protected = true
+		if flags.has("truce_" + p):
+			protected = true  # нещодавнє перемир'я чи мир
 		if protected or rng.randf() >= _war_rule("declare_chance", 0.34):
 			continue
 		set_flag(str(wars[p].get("flag", "war_" + p)))
@@ -1463,6 +1635,10 @@ func describe_flags(set_list: Array, clear_list: Array) -> PackedStringArray:
 			parts.append("Андрусівський поділ: інший берег опиратиметься унії вдвічі сильніше")
 		elif f == "split_delayed":
 			parts.append("розкол відкладено (лише раз за гру)")
+		elif f.begins_with("dead_"):
+			parts.append("%s загине" % data.figure(f.trim_prefix("dead_")).get("name", f))
+		elif f.begins_with("gone_"):
+			parts.append("%s зійде з політичної сцени" % data.figure(f.trim_prefix("gone_")).get("name", f))
 	for f: String in clear_list:
 		if f.begins_with("war_") and at_war(f.trim_prefix("war_")):
 			parts.append("мир із державою «%s»" % wars[f.trim_prefix("war_")].get("name", f))
@@ -1483,6 +1659,14 @@ func describe_option(opt: Dictionary) -> String:
 	if not eff.is_empty():
 		parts.append(", ".join(eff))
 	parts.append_array(describe_flags(opt.get("set_flags", []), opt.get("clear_flags", [])))
+	var timed: Dictionary = opt.get("set_timed_flags", {})
+	for f: String in timed:
+		var p := f.get_slice("_", 1)
+		var pname := str(data.powers.get(p, p))
+		if f.begins_with("truce_"):
+			parts.append("%d р. без нападів: %s" % [int(timed[f]), pname])
+		elif f.begins_with("grudge_"):
+			parts.append("%d р. без пропозицій: %s ображена" % [int(timed[f]), pname])
 	if opt.has("chance_flags"):
 		var cf: Dictionary = opt["chance_flags"]
 		var risk := describe_flags(cf.get("flags", []), [])
