@@ -100,7 +100,12 @@ func show_event(game: RuinaGame, ev: Dictionary) -> void:
 	if text.length() > 1:
 		text = "[font_size=34][color=#8b1a10]%s[/color][/font_size]%s" % [text.left(1), text.substr(1)]
 	body.text = text
-	inner.add_child(body)
+	if str(ev.get("kind", "")) == "news" and ev.has("cards"):
+		# Звістки — як картки з колоди: рамка кольору тону, назва, текст і наслідки.
+		for p: Dictionary in ev["cards"]:
+			inner.add_child(_news_card(game, p))
+	else:
+		inner.add_child(body)
 	_box.add_child(scroll)
 
 	var place := _label(game.fill(str(letter.get("place", ""))) + (", року %d" % game.year), null, 15, Color("5a4325"))
@@ -126,7 +131,7 @@ func show_event(game: RuinaGame, ev: Dictionary) -> void:
 	var options: Array = ev.get("options", [])
 	for i in options.size():
 		var opt: Dictionary = options[i]
-		var details := game.describe_option(opt)
+		var details := "" if str(ev.get("kind", "")) == "news" else game.describe_option(opt)
 		if details != "":
 			details += "."
 		if str(opt.get("hint", "")) != "":
@@ -148,6 +153,41 @@ func show_event(game: RuinaGame, ev: Dictionary) -> void:
 		hist.add_theme_font_size_override("italics_font_size", 19)
 		hist.text = "[i][color=#6b5233]Як було насправді: %s[/color][/i]" % ev["history"]
 		inner.add_child(hist)
+
+
+## Кольори рамки картки-звістки за тоном.
+const TONE_COLORS := {"good": Color("2e6b3e"), "bad": Color("8b1a10"), "neutral": Color("6b5a40")}
+
+
+func _news_card(game: RuinaGame, p: Dictionary) -> Control:
+	var tone := str(p.get("tone", "neutral"))
+	var color: Color = TONE_COLORS.get(tone, TONE_COLORS["neutral"])
+	var panel := PanelContainer.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(1.0, 0.97, 0.88, 0.55)
+	st.border_color = color
+	st.set_border_width_all(2)
+	st.border_width_left = 8
+	st.set_corner_radius_all(6)
+	st.content_margin_left = 16
+	st.content_margin_right = 12
+	st.content_margin_top = 8
+	st.content_margin_bottom = 8
+	panel.add_theme_stylebox_override("panel", st)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 2)
+	panel.add_child(col)
+	var head := _label("%s %s" % [NewsDeck.tone_mark(tone), str(p.get("title", ""))], FONT_LETTER, 22, color)
+	col.add_child(head)
+	var body := _label(str(p.get("text", "")), FONT_LETTER, 20, Color("2a1a0c"))
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(body)
+	var eff := game.describe_effects(p.get("effects", {}), false)
+	if not eff.is_empty():
+		var e := _label(", ".join(eff), FONT_LETTER, 18, color)
+		e.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		col.add_child(e)
+	return panel
 
 
 static func seal_color(kind: String) -> Color:

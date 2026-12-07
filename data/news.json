@@ -1,0 +1,2064 @@
+{
+  "_note": "Колода звісток — випадкові події без вибору (scripts/core/news_deck.gd). Щоходу гра тягне draws карток (year — у річному режимі, season — у сезонному, з імовірністю draw_chance) і показує їх одним листом. Тон обирається за пропорцією tones (40 % добрих, 40 % поганих, 20 % нейтральних), потім картка тону — за вагою rarity або weight, помноженою на weight_mods [показник, оператор, число, множник]. Картка доступна, лише якщо не суперечить стану гри — ті самі правила, що й для подій: hostile, friendly, figures (див. RuinaGame.event_conflict), плюс year_from/year_to, season (winter/spring/summer/autumn; у річному режимі ігнорується), triggers (як у подіях), conditions, target (полк-ціль: свій, не бунтівний, з переліку regiments, ruin_from/ruin_below). Ефекти — числа або діапазон [мін, макс]; regiment_effects (ruin, loyalty) — для полку-цілі. Після витягу картка у відбої cooldown років (once — назавжди); з одним tag за рік — лише одна картка; excludes_events — листи, з якими картка не приходить у той самий рік. У текстах: {regiment}, {regiment_loc}, {capital}, {capital_loc}. Перевірка: python3 tools/check_events.py.",
+  "draws": {
+    "year": 2,
+    "season": 1
+  },
+  "draw_chance": {
+    "year": 1.0,
+    "season": 0.75
+  },
+  "tones": {
+    "good": 0.4,
+    "bad": 0.4,
+    "neutral": 0.2
+  },
+  "rarity": {
+    "common": 6,
+    "uncommon": 3,
+    "rare": 1
+  },
+  "default_cooldown": 4,
+  "button": "Взяти до відома",
+  "letter": {
+    "from": "Генеральний писар",
+    "signature": "Писар генеральний",
+    "place": "З канцелярії",
+    "seal": "chancery"
+  },
+  "cards": [
+    {
+      "id": "harvest_great",
+      "tone": "good",
+      "title": "Щедрі жнива",
+      "text": "Хліб уродив так, що комори тріщать. Посполиті везуть зерно на торги, мито йде до скарбниці.",
+      "effects": {
+        "money": [
+          2,
+          4
+        ],
+        "commoners": 3,
+        "population": [
+          5,
+          10
+        ]
+      },
+      "season": "autumn",
+      "tag": "harvest",
+      "excludes_events": [
+        "good_harvest",
+        "bad_harvest"
+      ]
+    },
+    {
+      "id": "harvest_good_regiment",
+      "tone": "good",
+      "title": "Урожай на {regiment} полку",
+      "text": "{regiment} полк зібрав добрий урожай: збіжжя вистачить і на зиму, і на продаж.",
+      "effects": {
+        "money": [
+          1,
+          3
+        ]
+      },
+      "season": [
+        "summer",
+        "autumn"
+      ],
+      "tag": "harvest",
+      "target": "regiment",
+      "regiment_effects": {
+        "loyalty": 3
+      },
+      "excludes_events": [
+        "good_harvest",
+        "bad_harvest"
+      ]
+    },
+    {
+      "id": "honey_wax",
+      "tone": "good",
+      "title": "Медовий рік",
+      "text": "Пасічники Чернігівщини й Ніжинщини зібрали стільки меду й воску, що купці з Гданська й Москви б'ються за товар.",
+      "effects": {
+        "money": [
+          2,
+          3
+        ]
+      },
+      "season": [
+        "summer",
+        "autumn"
+      ],
+      "tag": "trade",
+      "triggers": [
+        {
+          "regiments_owned": [
+            "chernihiv"
+          ]
+        },
+        {
+          "regiments_owned": [
+            "nizhyn"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "saltpeter",
+      "tone": "good",
+      "title": "Селітряні майдани",
+      "text": "Майданники наварили селітри, порох буде свій, не треба везти з-за кордону.",
+      "effects": {
+        "money": 2,
+        "training": 1
+      },
+      "season": [
+        "spring",
+        "summer"
+      ],
+      "rarity": "uncommon",
+      "target": "regiment",
+      "regiments": [
+        "poltava",
+        "myrhorod",
+        "pryluky",
+        "pereiaslav"
+      ]
+    },
+    {
+      "id": "fair_nizhyn",
+      "tone": "good",
+      "title": "Ярмарок у Ніжині",
+      "text": "На ніжинський ярмарок з'їхалися греки, москалі й ляхи. Мито й ярмаркові збори пішли до скарбниці.",
+      "effects": {
+        "money": [
+          3,
+          5
+        ],
+        "commoners": 1
+      },
+      "season": [
+        "summer",
+        "autumn"
+      ],
+      "tag": "fair",
+      "triggers": [
+        {
+          "regiments_owned": [
+            "nizhyn"
+          ]
+        }
+      ],
+      "excludes_events": [
+        "summer_fair"
+      ]
+    },
+    {
+      "id": "fair_kyiv",
+      "tone": "good",
+      "title": "Контрактовий торг у Києві",
+      "text": "Київські купці уклали великі угоди на хліб і сукно. Магістрат платить гетьманові добру частку.",
+      "effects": {
+        "money": [
+          2,
+          4
+        ]
+      },
+      "season": [
+        "winter",
+        "spring"
+      ],
+      "tag": "fair",
+      "triggers": [
+        {
+          "regiments_owned": [
+            "kyiv"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fair_poltava",
+      "tone": "good",
+      "title": "Ярмарок у Полтаві",
+      "text": "Полтавський ярмарок зібрав чумаків, волоських купців і запорожців. Торг вдався.",
+      "effects": {
+        "money": [
+          2,
+          3
+        ],
+        "sich": 2
+      },
+      "season": [
+        "summer",
+        "autumn"
+      ],
+      "tag": "fair",
+      "triggers": [
+        {
+          "regiments_owned": [
+            "poltava"
+          ]
+        }
+      ],
+      "excludes_events": [
+        "summer_fair"
+      ]
+    },
+    {
+      "id": "chumaky_salt",
+      "tone": "good",
+      "title": "Чумаки привезли сіль",
+      "text": "Чумацькі валки щасливо повернулися з Криму із сіллю й рибою. Сіль подешевшала, люд вдоволений.",
+      "effects": {
+        "commoners": 3,
+        "money": 1
+      },
+      "season": [
+        "summer",
+        "autumn"
+      ],
+      "tag": "chumaky",
+      "conditions": [
+        [
+          "crimea",
+          ">=",
+          35
+        ]
+      ],
+      "hostile": [
+        "crimea"
+      ]
+    },
+    {
+      "id": "settlers_slobody",
+      "tone": "good",
+      "title": "Нові слободи",
+      "text": "У {regiment_loc} осіли переселенці з-за кордону: ставлять хати, корчують ліс, просять пільг на кілька років.",
+      "effects": {
+        "population": [
+          10,
+          20
+        ]
+      },
+      "season": [
+        "spring",
+        "summer"
+      ],
+      "target": "regiment",
+      "regiment_effects": {
+        "loyalty": 2
+      },
+      "triggers": [
+        {
+          "flags_forbidden": [
+            "war_moscow",
+            "war_poland",
+            "war_crimea",
+            "war_ottomans"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "refugees_from_poland",
+      "tone": "good",
+      "title": "Утікачі з-за Случі",
+      "text": "З Волині й Поділля тікають від панщини селяни й осідають на наших землях.",
+      "effects": {
+        "population": [
+          10,
+          18
+        ],
+        "gentry": -2,
+        "poland": -1
+      },
+      "season": [
+        "spring",
+        "summer"
+      ],
+      "tag": "migration",
+      "year_to": 1680
+    },
+    {
+      "id": "defectors_rival",
+      "tone": "good",
+      "title": "Перебіжчики з-за Дніпра",
+      "text": "Цілі сотні з-за Дніпра переходять на наш берег: втомилися від свого гетьмана.",
+      "effects": {
+        "population": [
+          8,
+          15
+        ],
+        "other_bank": -2,
+        "army": 1
+      },
+      "tag": "migration",
+      "triggers": [
+        {
+          "flags_required": [
+            "split"
+          ],
+          "flags_forbidden": [
+            "united"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "captives_return",
+      "tone": "good",
+      "title": "Бранці повернулися",
+      "text": "З Кафи й Козлова викуплені братствами бранці повернулися додому. По церквах дзвонять.",
+      "effects": {
+        "population": [
+          4,
+          8
+        ],
+        "unity": 2
+      },
+      "rarity": "uncommon"
+    },
+    {
+      "id": "sich_loot",
+      "tone": "good",
+      "title": "Січ прислала здобич",
+      "text": "Запорожці вдало сходили на море й прислали гетьманові частку здобичі та турецьку гармату.",
+      "effects": {
+        "money": [
+          3,
+          6
+        ],
+        "sich": 3
+      },
+      "season": [
+        "summer",
+        "autumn"
+      ],
+      "conditions": [
+        [
+          "sich",
+          ">=",
+          45
+        ]
+      ],
+      "hostile": [
+        "ottomans"
+      ]
+    },
+    {
+      "id": "sich_recruits",
+      "tone": "good",
+      "title": "Охочі з Низу",
+      "text": "На Січі зібралося багато «голоти», яка шукає служби. Кошовий шле охочих до гетьманського війська.",
+      "effects": {
+        "army": 1,
+        "sich": 1
+      },
+      "season": [
+        "spring"
+      ],
+      "conditions": [
+        [
+          "sich",
+          ">=",
+          50
+        ]
+      ]
+    },
+    {
+      "id": "good_horses",
+      "tone": "good",
+      "title": "Табун з Дикого поля",
+      "text": "Козаки пригнали з Дикого поля табун добрих коней. Кіннота буде жвавіша.",
+      "effects": {
+        "morale": 3,
+        "training": 1
+      },
+      "season": [
+        "spring",
+        "summer"
+      ],
+      "rarity": "uncommon"
+    },
+    {
+      "id": "veterans_drill",
+      "tone": "good",
+      "title": "Старі вояки вчать молодь",
+      "text": "Сивоусі товариші, що пам'ятають Корсунь і Пилявці, взялися муштрувати молодих козаків.",
+      "effects": {
+        "training": 1,
+        "morale": 2
+      },
+      "season": [
+        "winter",
+        "spring"
+      ],
+      "year_to": 1672
+    },
+    {
+      "id": "starshyna_gift",
+      "tone": "good",
+      "title": "Дарунок від старшини",
+      "text": "Полковники склалися на гетьманську скарбницю, щоб показати свою вірність.",
+      "effects": {
+        "money": [
+          3,
+          5
+        ],
+        "starshyna": 2
+      },
+      "conditions": [
+        [
+          "starshyna",
+          ">=",
+          55
+        ]
+      ],
+      "rarity": "uncommon"
+    },
+    {
+      "id": "loyal_colonel",
+      "tone": "good",
+      "title": "Вірний полковник",
+      "text": "Полковник {regiment} полку публічно присягнув гетьманові й покарав баламутів.",
+      "effects": {
+        "authority": 2
+      },
+      "target": "regiment",
+      "regiment_effects": {
+        "loyalty": 8
+      }
+    },
+    {
+      "id": "church_blessing",
+      "tone": "good",
+      "title": "Митрополит благословив гетьмана",
+      "text": "У Софії відслужили молебень за гетьмана і військо. Люди кажуть, що Бог на нашому боці.",
+      "effects": {
+        "unity": 3,
+        "commoners": 2
+      },
+      "tag": "church",
+      "rarity": "uncommon",
+      "triggers": [
+        {
+          "regiments_owned": [
+            "kyiv"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pilgrims_lavra",
+      "tone": "good",
+      "title": "Прощі до Лаври",
+      "text": "До Печерської лаври зійшлися прочани з усіх земель. Місто торгує, а слава Києва росте.",
+      "effects": {
+        "money": 2,
+        "unity": 1
+      },
+      "season": [
+        "summer"
+      ],
+      "tag": "church",
+      "triggers": [
+        {
+          "regiments_owned": [
+            "kyiv"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "school_brotherhood",
+      "tone": "good",
+      "title": "Братська школа",
+      "text": "Міщани {regiment_loc} відкрили при братстві школу. Діти вчаться грамоти й латини.",
+      "effects": {
+        "unity": 2,
+        "gentry": 1
+      },
+      "rarity": "uncommon",
+      "target": "regiment",
+      "regiments": [
+        "kyiv",
+        "nizhyn",
+        "chernihiv",
+        "pereiaslav",
+        "poltava",
+        "bila_tserkva",
+        "vinnytsia",
+        "chyhyryn"
+      ]
+    },
+    {
+      "id": "printing_book",
+      "tone": "good",
+      "title": "Нова книга з друкарні",
+      "text": "Печерська друкарня випустила нову книгу. Її читають і в шляхетських дворах, і в козацьких хатах.",
+      "effects": {
+        "unity": 2,
+        "authority": 1
+      },
+      "rarity": "rare",
+      "tag": "church",
+      "triggers": [
+        {
+          "regiments_owned": [
+            "kyiv"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mild_winter",
+      "tone": "good",
+      "title": "Тепла зима",
+      "text": "Зима видалася м'яка: худоба цілою дожила до весни, люд не мерз.",
+      "effects": {
+        "population": [
+          5,
+          10
+        ],
+        "commoners": 2
+      },
+      "season": "winter",
+      "tag": "weather"
+    },
+    {
+      "id": "early_spring",
+      "tone": "good",
+      "title": "Рання весна",
+      "text": "Сніг зійшов рано, сіяти почали вчасно.",
+      "effects": {
+        "commoners": 2,
+        "money": 1
+      },
+      "season": "spring",
+      "tag": "weather"
+    },
+    {
+      "id": "fish_catch",
+      "tone": "good",
+      "title": "Рибний рік",
+      "text": "Дніпро й лимани дали стільки риби, що її солять возами.",
+      "effects": {
+        "money": [
+          1,
+          3
+        ],
+        "commoners": 2
+      },
+      "season": [
+        "spring",
+        "summer"
+      ],
+      "tag": "river",
+      "triggers": [
+        {
+          "regiments_owned": [
+            "kyiv"
+          ]
+        },
+        {
+          "regiments_owned": [
+            "cherkasy"
+          ]
+        },
+        {
+          "regiments_owned": [
+            "kaniv"
+          ]
+        },
+        {
+          "regiments_owned": [
+            "pereiaslav"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mill_built",
+      "tone": "good",
+      "title": "Нові млини",
+      "text": "На річках {regiment} полку збудували нові млини. Мірчук іде до скарбниці.",
+      "effects": {
+        "money": [
+          1,
+          2
+        ]
+      },
+      "target": "regiment",
+      "regiment_effects": {
+        "loyalty": 2
+      },
+      "conditions": [
+        [
+          "money",
+          "<",
+          60
+        ]
+      ]
+    },
+    {
+      "id": "ruins_rebuilt",
+      "tone": "good",
+      "title": "Відбудова",
+      "text": "Люди {regiment} полку повертаються на згарища й ставлять нові хати.",
+      "effects": {
+        "population": [
+          5,
+          10
+        ]
+      },
+      "target": "regiment",
+      "ruin_from": 1,
+      "regiment_effects": {
+        "ruin": -1
+      },
+      "triggers": [
+        {
+          "flags_forbidden": [
+            "war_moscow",
+            "war_poland",
+            "war_crimea",
+            "war_ottomans"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "moscow_merchants",
+      "tone": "good",
+      "title": "Московські купці",
+      "text": "Московські купці привезли хутро й залізо і скуповують наше збіжжя.",
+      "effects": {
+        "money": [
+          2,
+          4
+        ],
+        "moscow": 1
+      },
+      "friendly": [
+        "moscow"
+      ],
+      "tag": "trade"
+    },
+    {
+      "id": "polish_merchants",
+      "tone": "good",
+      "title": "Купці з Корони",
+      "text": "Львівські й краківські купці знову їздять нашими шляхами. Торг жвавішає.",
+      "effects": {
+        "money": [
+          2,
+          3
+        ],
+        "poland": 1
+      },
+      "friendly": [
+        "poland"
+      ],
+      "tag": "trade"
+    },
+    {
+      "id": "turkish_trade",
+      "tone": "good",
+      "title": "Торг з Очаковом",
+      "text": "Турецькі купці з Очакова міняють тканини й зброю на наш хліб і шкіри.",
+      "effects": {
+        "money": [
+          2,
+          4
+        ],
+        "ottomans": 1
+      },
+      "friendly": [
+        "ottomans"
+      ],
+      "tag": "trade"
+    },
+    {
+      "id": "greek_merchants",
+      "tone": "good",
+      "title": "Грецькі купці",
+      "text": "Грецькі купці привезли з Царгорода прянощі й вина, платять мито сріблом.",
+      "effects": {
+        "money": [
+          1,
+          3
+        ]
+      },
+      "tag": "trade",
+      "triggers": [
+        {
+          "regiments_owned": [
+            "nizhyn"
+          ]
+        },
+        {
+          "regiments_owned": [
+            "kyiv"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "crimea_gifts",
+      "tone": "good",
+      "title": "Ханські дарунки",
+      "text": "Хан прислав посольство з дарунками: кінь у сріблі й шуба з соболем. Каже, що бажає миру.",
+      "effects": {
+        "crimea": 3,
+        "authority": 1
+      },
+      "friendly": [
+        "crimea"
+      ],
+      "conditions": [
+        [
+          "crimea",
+          ">=",
+          45
+        ]
+      ],
+      "rarity": "uncommon"
+    },
+    {
+      "id": "steppe_watch",
+      "tone": "good",
+      "title": "Сторожа впіймала чамбул",
+      "text": "Степова сторожа вчасно помітила малий татарський загін і розігнала його, ясиру не дала.",
+      "effects": {
+        "morale": 3,
+        "population": 2
+      },
+      "season": [
+        "summer",
+        "autumn"
+      ],
+      "hostile": [
+        "crimea"
+      ],
+      "target": "regiment",
+      "regiments": [
+        "uman",
+        "bratslav",
+        "chyhyryn",
+        "poltava",
+        "myrhorod",
+        "kropyvna"
+      ],
+      "regiment_effects": {
+        "loyalty": 3
+      }
+    },
+    {
+      "id": "deserters_return",
+      "tone": "good",
+      "title": "Утікачі повернулися до полків",
+      "text": "Козаки, що розбіглися по хуторах, повертаються до сотень: чутки про жалування дійшли.",
+      "effects": {
+        "army": 1,
+        "cossacks": 1
+      },
+      "season": [
+        "spring"
+      ],
+      "conditions": [
+        [
+          "money",
+          ">=",
+          20
+        ]
+      ]
+    },
+    {
+      "id": "peace_year",
+      "tone": "good",
+      "title": "Мирний рік",
+      "text": "Рік минув без походів і набігів. Люди сіють, торгують і женять дітей.",
+      "effects": {
+        "population": [
+          10,
+          15
+        ],
+        "commoners": 2,
+        "unity": 1
+      },
+      "season": "autumn",
+      "tag": "peace",
+      "triggers": [
+        {
+          "flags_forbidden": [
+            "war_moscow",
+            "war_poland",
+            "war_crimea",
+            "war_ottomans"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wedding_starshyna",
+      "tone": "good",
+      "title": "Старшинське весілля",
+      "text": "Посваталися дві старшинські родини, що довго ворогували. На весіллі пили за гетьмана.",
+      "effects": {
+        "starshyna": 3,
+        "unity": 1
+      },
+      "season": [
+        "autumn",
+        "winter"
+      ],
+      "rarity": "uncommon"
+    },
+    {
+      "id": "cossack_feast",
+      "tone": "good",
+      "title": "Козацька рада гуляє",
+      "text": "На храмове свято козаки гуляли три дні, хвалили гетьмана й обіцяли стояти за нього.",
+      "effects": {
+        "cossacks": 3,
+        "money": -1
+      },
+      "season": [
+        "autumn",
+        "winter"
+      ]
+    },
+    {
+      "id": "good_iron",
+      "tone": "good",
+      "title": "Руда з боліт",
+      "text": "Рудні на Чернігівщині дали багато заліза. Ковалі кують шаблі й підкови.",
+      "effects": {
+        "training": 1,
+        "money": 1
+      },
+      "rarity": "uncommon",
+      "triggers": [
+        {
+          "regiments_owned": [
+            "chernihiv"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "foreign_officer",
+      "tone": "good",
+      "title": "Чужоземний офіцер",
+      "text": "До гетьмана на службу попросився німецький інженер, що вміє будувати шанці й лити гармати.",
+      "effects": {
+        "training": 1,
+        "money": -1
+      },
+      "rarity": "rare"
+    },
+    {
+      "id": "sirko_victory_news",
+      "tone": "good",
+      "title": "Сірко побив орду",
+      "text": "Кошовий Іван Сірко з товариством розбив татарський чамбул і відбив ясир.",
+      "effects": {
+        "population": [
+          4,
+          8
+        ],
+        "sich": 3,
+        "morale": 2
+      },
+      "figures": [
+        "sirko"
+      ],
+      "hostile": [
+        "crimea"
+      ],
+      "season": [
+        "summer",
+        "autumn"
+      ],
+      "rarity": "uncommon",
+      "year_to": 1680
+    },
+    {
+      "id": "rival_quarrel",
+      "tone": "good",
+      "title": "Сварка за Дніпром",
+      "text": "Старшина з-за Дніпра посварилася між собою. Їхньому гетьманові не до походів.",
+      "effects": {
+        "other_bank": 3
+      },
+      "rarity": "uncommon",
+      "triggers": [
+        {
+          "flags_required": [
+            "split"
+          ],
+          "flags_forbidden": [
+            "united"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ambassador_praise",
+      "tone": "good",
+      "title": "Похвала при дворі",
+      "text": "Наш резидент пише, що при чужоземному дворі хвалять мудрість гетьмана.",
+      "effects": {
+        "authority": 2
+      },
+      "rarity": "rare"
+    },
+    {
+      "id": "cheap_bread",
+      "tone": "good",
+      "title": "Дешевий хліб",
+      "text": "Ціни на хліб упали. Чернь не нарікає, а міщани вдоволені.",
+      "effects": {
+        "commoners": 3
+      },
+      "season": [
+        "autumn",
+        "winter"
+      ],
+      "tag": "harvest"
+    },
+    {
+      "id": "mercenaries_cheap",
+      "tone": "good",
+      "title": "Найманці без діла",
+      "text": "Волоські й сербські найманці, що лишилися без служби, погоджуються служити за малу плату.",
+      "effects": {
+        "mercenaries": 1,
+        "money": -2
+      },
+      "rarity": "rare",
+      "year_from": 1665
+    },
+    {
+      "id": "raid_regiment",
+      "tone": "bad",
+      "title": "Набіг на {regiment} полк",
+      "text": "Татарський чамбул прорвався в {regiment} полк, спалив кілька сіл і погнав ясир у степ.",
+      "effects": {
+        "population": [
+          -15,
+          -6
+        ],
+        "commoners": -2
+      },
+      "hostile": [
+        "crimea"
+      ],
+      "season": [
+        "summer",
+        "winter"
+      ],
+      "tag": "raid",
+      "target": "regiment",
+      "regiments": [
+        "uman",
+        "bratslav",
+        "chyhyryn",
+        "poltava",
+        "myrhorod",
+        "kropyvna"
+      ],
+      "regiment_effects": {
+        "ruin": 1
+      },
+      "weight_mods": [
+        [
+          "sich",
+          "<",
+          30,
+          2
+        ],
+        [
+          "crimea",
+          "<",
+          25,
+          2
+        ]
+      ]
+    },
+    {
+      "id": "raid_small",
+      "tone": "bad",
+      "title": "Малий татарський загін",
+      "text": "Татари вночі вкрали табун коней і захопили кількох пастухів біля {regiment_loc}.",
+      "effects": {
+        "population": [
+          -4,
+          -2
+        ],
+        "morale": -2
+      },
+      "hostile": [
+        "crimea"
+      ],
+      "season": [
+        "summer",
+        "autumn",
+        "winter"
+      ],
+      "tag": "raid",
+      "target": "regiment",
+      "regiments": [
+        "uman",
+        "bratslav",
+        "chyhyryn",
+        "poltava",
+        "myrhorod",
+        "kropyvna"
+      ]
+    },
+    {
+      "id": "nogai_raid",
+      "tone": "bad",
+      "title": "Ногайці за Ворсклою",
+      "text": "Білгородська орда пройшла за Ворсклу й поплюндрувала хутори.",
+      "effects": {
+        "population": [
+          -10,
+          -5
+        ]
+      },
+      "hostile": [
+        "crimea"
+      ],
+      "season": [
+        "summer"
+      ],
+      "tag": "raid",
+      "target": "regiment",
+      "regiments": [
+        "poltava",
+        "myrhorod"
+      ],
+      "regiment_effects": {
+        "ruin": 1
+      }
+    },
+    {
+      "id": "drought",
+      "tone": "bad",
+      "title": "Посуха",
+      "text": "Ціле літо ані краплі дощу. Хліб вигорів, худоба худне.",
+      "effects": {
+        "commoners": -3,
+        "money": [
+          -3,
+          -1
+        ],
+        "population": [
+          -8,
+          -3
+        ]
+      },
+      "season": "summer",
+      "tag": "harvest",
+      "excludes_events": [
+        "good_harvest"
+      ]
+    },
+    {
+      "id": "hail",
+      "tone": "bad",
+      "title": "Град побив жито",
+      "text": "Над {regiment} полком пройшла буря з градом завбільшки з горіх. Хліб побило.",
+      "effects": {
+        "money": [
+          -2,
+          -1
+        ],
+        "commoners": -2
+      },
+      "season": "summer",
+      "tag": "harvest",
+      "target": "regiment",
+      "excludes_events": [
+        "good_harvest"
+      ]
+    },
+    {
+      "id": "bad_harvest_regiment",
+      "tone": "bad",
+      "title": "Недорід на {regiment} полку",
+      "text": "Хліб на {regiment} полку не вродив. Посполиті просять відстрочки податку.",
+      "effects": {
+        "money": -2
+      },
+      "season": "autumn",
+      "tag": "harvest",
+      "target": "regiment",
+      "regiment_effects": {
+        "loyalty": -3
+      },
+      "excludes_events": [
+        "good_harvest"
+      ]
+    },
+    {
+      "id": "locust_swarm",
+      "tone": "bad",
+      "title": "Сарана",
+      "text": "З півдня налетіла сарана й поїла посіви на кількох полках.",
+      "effects": {
+        "population": [
+          -6,
+          -3
+        ],
+        "commoners": -3,
+        "money": -2
+      },
+      "season": "summer",
+      "tag": "harvest",
+      "rarity": "uncommon",
+      "excludes_events": [
+        "good_harvest"
+      ]
+    },
+    {
+      "id": "hard_frost",
+      "tone": "bad",
+      "title": "Люта зима",
+      "text": "Мороз такий, що птахи падають на льоту. Худоба гине, люди мерзнуть.",
+      "effects": {
+        "population": [
+          -10,
+          -4
+        ],
+        "commoners": -2
+      },
+      "season": "winter",
+      "tag": "weather"
+    },
+    {
+      "id": "snow_storm",
+      "tone": "bad",
+      "title": "Хуртовина",
+      "text": "Хуртовина замела шляхи. Обози з хлібом і грошима застрягли на тижні.",
+      "effects": {
+        "money": -2,
+        "morale": -2
+      },
+      "season": "winter",
+      "tag": "weather"
+    },
+    {
+      "id": "spring_flood",
+      "tone": "bad",
+      "title": "Повінь",
+      "text": "Дніпро вийшов з берегів, затопив луки й поніс кілька млинів на {regiment} полку.",
+      "effects": {
+        "money": -2,
+        "population": [
+          -4,
+          -1
+        ]
+      },
+      "season": "spring",
+      "tag": "river",
+      "target": "regiment",
+      "regiments": [
+        "kyiv",
+        "kaniv",
+        "cherkasy",
+        "pereiaslav",
+        "kropyvna",
+        "chyhyryn"
+      ]
+    },
+    {
+      "id": "late_frost",
+      "tone": "bad",
+      "title": "Весняні приморозки",
+      "text": "Травневий мороз побив сади й городи.",
+      "effects": {
+        "commoners": -2,
+        "money": -1
+      },
+      "season": "spring",
+      "tag": "weather"
+    },
+    {
+      "id": "fire_town",
+      "tone": "bad",
+      "title": "Пожежа в {regiment_loc}",
+      "text": "У {regiment_loc} спалахнула пожежа: згоріли торгові ряди й десятки хат.",
+      "effects": {
+        "money": [
+          -4,
+          -2
+        ],
+        "population": [
+          -4,
+          -2
+        ]
+      },
+      "season": [
+        "summer",
+        "autumn"
+      ],
+      "tag": "fire",
+      "target": "regiment",
+      "regiments": [
+        "kyiv",
+        "nizhyn",
+        "chernihiv",
+        "pereiaslav",
+        "poltava",
+        "bila_tserkva",
+        "vinnytsia",
+        "chyhyryn"
+      ]
+    },
+    {
+      "id": "fire_capital",
+      "tone": "bad",
+      "title": "Пожежа в столиці",
+      "text": "У {capital_loc} згоріла частина міста разом із гетьманськими коморами.",
+      "effects": {
+        "money": [
+          -6,
+          -3
+        ],
+        "unity": -1
+      },
+      "season": [
+        "summer"
+      ],
+      "tag": "fire",
+      "rarity": "rare"
+    },
+    {
+      "id": "epidemic_regiment",
+      "tone": "bad",
+      "title": "Пошесть на {regiment} полку",
+      "text": "На {regiment} полку почалася пошесть. Люди тікають з сіл, мертвих ховають без дзвонів.",
+      "effects": {
+        "population": [
+          -15,
+          -8
+        ],
+        "commoners": -2
+      },
+      "season": [
+        "summer",
+        "autumn"
+      ],
+      "tag": "epidemic",
+      "target": "regiment",
+      "rarity": "uncommon",
+      "excludes_events": [
+        "plague"
+      ]
+    },
+    {
+      "id": "cattle_plague",
+      "tone": "bad",
+      "title": "Падіж худоби",
+      "text": "Пошесть косить волів і корів. Нема чим орати.",
+      "effects": {
+        "money": -2,
+        "commoners": -3
+      },
+      "season": [
+        "spring",
+        "summer"
+      ],
+      "tag": "epidemic"
+    },
+    {
+      "id": "bandits",
+      "tone": "bad",
+      "title": "Гайдамаки на шляхах",
+      "text": "Ватага розбійників грабує купців на шляху з {regiment_loc}. Купці бояться їздити.",
+      "effects": {
+        "money": -2,
+        "commoners": -1
+      },
+      "target": "regiment",
+      "regiment_effects": {
+        "loyalty": -2
+      }
+    },
+    {
+      "id": "tax_collectors_steal",
+      "tone": "bad",
+      "title": "Злодійство збирачів",
+      "text": "Ревізія виявила: збирачі податків на {regiment} полку поклали чималу суму собі в кишеню.",
+      "effects": {
+        "money": [
+          -4,
+          -2
+        ]
+      },
+      "target": "regiment",
+      "regiment_effects": {
+        "loyalty": -3
+      }
+    },
+    {
+      "id": "treasury_theft",
+      "tone": "bad",
+      "title": "Крадіжка в скарбниці",
+      "text": "Підскарбій доповідає про нестачу. Хтось із канцеляристів погрів руки.",
+      "effects": {
+        "money": [
+          -5,
+          -3
+        ],
+        "authority": -1
+      },
+      "rarity": "uncommon",
+      "conditions": [
+        [
+          "money",
+          ">=",
+          15
+        ]
+      ]
+    },
+    {
+      "id": "colonel_insolent",
+      "tone": "bad",
+      "title": "Свавільний полковник",
+      "text": "Полковник {regiment} полку роздає маєтності своїм родичам і не слухає гетьманських універсалів.",
+      "effects": {
+        "authority": -2,
+        "commoners": -1
+      },
+      "target": "regiment",
+      "regiment_effects": {
+        "loyalty": -8
+      }
+    },
+    {
+      "id": "starshyna_feud",
+      "tone": "bad",
+      "title": "Чвари старшини",
+      "text": "Генеральний писар і обозний посварилися на раді, кожен тягне полковників на свій бік.",
+      "effects": {
+        "starshyna": -3,
+        "unity": -2
+      }
+    },
+    {
+      "id": "cossacks_unpaid",
+      "tone": "bad",
+      "title": "Козаки без жалування",
+      "text": "Сотні нарікають, що жалування не платили з весни. Дехто вже йде додому.",
+      "effects": {
+        "cossacks": -3,
+        "army": -1
+      },
+      "conditions": [
+        [
+          "money",
+          "<",
+          15
+        ]
+      ],
+      "weight_mods": [
+        [
+          "money",
+          "<",
+          5,
+          2
+        ]
+      ]
+    },
+    {
+      "id": "desertion_war",
+      "tone": "bad",
+      "title": "Утікачі з табору",
+      "text": "Довга війна стомила козаків: у таборі щоночі хтось тікає додому.",
+      "effects": {
+        "army": -1,
+        "morale": -3
+      },
+      "triggers": [
+        {
+          "flags_any": [
+            "war_moscow",
+            "war_poland",
+            "war_crimea",
+            "war_ottomans"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "war_requisitions",
+      "tone": "bad",
+      "title": "Постої війська",
+      "text": "Війська на постоях об'їдають села. Посполиті скаржаться на свавілля.",
+      "effects": {
+        "commoners": -3,
+        "money": -1
+      },
+      "season": [
+        "autumn",
+        "winter"
+      ],
+      "triggers": [
+        {
+          "flags_any": [
+            "war_moscow",
+            "war_poland",
+            "war_crimea",
+            "war_ottomans"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "powder_explosion",
+      "tone": "bad",
+      "title": "Вибух порохового льоху",
+      "text": "У {regiment_loc} вибухнув пороховий льох. Загинули гармаші, згоріли запаси.",
+      "effects": {
+        "training": -1,
+        "money": -2
+      },
+      "rarity": "rare",
+      "target": "regiment",
+      "regiments": [
+        "kyiv",
+        "nizhyn",
+        "chernihiv",
+        "pereiaslav",
+        "poltava",
+        "bila_tserkva",
+        "vinnytsia",
+        "chyhyryn"
+      ]
+    },
+    {
+      "id": "sich_unrest",
+      "tone": "bad",
+      "title": "Січ гомонить",
+      "text": "На Січі кричать, що гетьман забув запорожців. Кошовий ледве втримує товариство від походу на волость.",
+      "effects": {
+        "sich": -4,
+        "cossacks": -1
+      },
+      "conditions": [
+        [
+          "sich",
+          "<",
+          40
+        ]
+      ]
+    },
+    {
+      "id": "sich_selfwill",
+      "tone": "bad",
+      "title": "Своєвільний похід запорожців",
+      "text": "Запорожці без дозволу пішли на турецькі береги. Порта шле гнівні листи гетьманові.",
+      "effects": {
+        "ottomans": -4,
+        "crimea": -2,
+        "sich": 2
+      },
+      "season": [
+        "summer"
+      ],
+      "rarity": "uncommon",
+      "hostile": [
+        "ottomans"
+      ]
+    },
+    {
+      "id": "voevoda_abuse",
+      "tone": "bad",
+      "title": "Свавілля воєводи",
+      "text": "Царський воєвода в {regiment_loc} самочинно бере податки й сварить міщан із козаками.",
+      "effects": {
+        "commoners": -3,
+        "moscow": -1
+      },
+      "triggers": [
+        {
+          "flags_required": [
+            "voevody"
+          ]
+        }
+      ],
+      "target": "regiment",
+      "regiments": [
+        "kyiv",
+        "chernihiv",
+        "pereiaslav",
+        "nizhyn",
+        "poltava"
+      ],
+      "regiment_effects": {
+        "loyalty": -3
+      }
+    },
+    {
+      "id": "szlachta_claims",
+      "tone": "bad",
+      "title": "Пани вимагають маєтностей",
+      "text": "Шляхта, що повернулася з Корони, позивається за свої давні маєтності й виганяє козаків із сіл.",
+      "effects": {
+        "cossacks": -3,
+        "commoners": -2,
+        "gentry": 3
+      },
+      "triggers": [
+        {
+          "flags_required": [
+            "hadiach"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "porte_tribute",
+      "tone": "bad",
+      "title": "Данина Порті",
+      "text": "Султанський чауш нагадав про подарунки, яких Порта чекає від свого васала.",
+      "effects": {
+        "money": [
+          -5,
+          -3
+        ],
+        "ottomans": 2
+      },
+      "triggers": [
+        {
+          "flags_required": [
+            "porte_protectorate"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "yasyr_allies",
+      "tone": "bad",
+      "title": "Союзники беруть ясир",
+      "text": "Орда, що йшла нам на поміч, по дорозі набрала ясиру в наших же селах.",
+      "effects": {
+        "population": [
+          -10,
+          -5
+        ],
+        "commoners": -3
+      },
+      "triggers": [
+        {
+          "flags_required": [
+            "crimea_alliance"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rival_agents",
+      "tone": "bad",
+      "title": "Чужі агітатори",
+      "text": "По шинках {regiment} полку ходять люди гетьмана з-за Дніпра й кличуть козаків під його булаву.",
+      "effects": {
+        "cossacks": -1
+      },
+      "target": "regiment",
+      "regiment_effects": {
+        "loyalty": -5
+      },
+      "triggers": [
+        {
+          "flags_required": [
+            "split"
+          ],
+          "flags_forbidden": [
+            "united"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "emigration_left",
+      "tone": "bad",
+      "title": "Люди тікають за кордон",
+      "text": "Посполиті з {regiment} полку тікають на слободи, де податки менші.",
+      "effects": {
+        "population": [
+          -12,
+          -6
+        ]
+      },
+      "target": "regiment",
+      "conditions": [
+        [
+          "commoners",
+          "<",
+          40
+        ]
+      ],
+      "weight_mods": [
+        [
+          "commoners",
+          "<",
+          25,
+          2
+        ]
+      ]
+    },
+    {
+      "id": "wolves",
+      "tone": "bad",
+      "title": "Вовки",
+      "text": "Зима голодна, і вовки підходять до самих хат. На {regiment} полку погризли худобу.",
+      "effects": {
+        "commoners": -1,
+        "money": -1
+      },
+      "season": "winter",
+      "target": "regiment",
+      "regiments": [
+        "chernihiv",
+        "nizhyn",
+        "pryluky",
+        "poltava",
+        "myrhorod",
+        "uman",
+        "bratslav",
+        "kropyvna"
+      ]
+    },
+    {
+      "id": "bridge_collapse",
+      "tone": "bad",
+      "title": "Переправа зруйнована",
+      "text": "Крига знесла міст і пороми на {regiment} полку. Торг і пошта стали.",
+      "effects": {
+        "money": -2
+      },
+      "season": [
+        "spring"
+      ],
+      "tag": "river",
+      "target": "regiment",
+      "regiments": [
+        "kyiv",
+        "kaniv",
+        "cherkasy",
+        "pereiaslav",
+        "kropyvna",
+        "chyhyryn"
+      ]
+    },
+    {
+      "id": "merchant_robbed",
+      "tone": "bad",
+      "title": "Пограбований караван",
+      "text": "Купецький караван пограбували в степу. Купці кажуть, що більше не їздитимуть цим шляхом.",
+      "effects": {
+        "money": [
+          -3,
+          -1
+        ]
+      },
+      "season": [
+        "summer",
+        "autumn"
+      ],
+      "tag": "trade"
+    },
+    {
+      "id": "church_quarrel",
+      "tone": "bad",
+      "title": "Суперечка за парафію",
+      "text": "Митрополит і місцеві братчики посварилися за парафію. Обидві сторони скаржаться гетьманові.",
+      "effects": {
+        "unity": -2
+      },
+      "tag": "church"
+    },
+    {
+      "id": "old_wounds",
+      "tone": "bad",
+      "title": "Старі рани",
+      "text": "Кількох досвідчених сотників звалила хвороба. Вишкіл полків занепадає.",
+      "effects": {
+        "training": -1
+      },
+      "conditions": [
+        [
+          "training",
+          ">=",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "drunk_army",
+      "tone": "bad",
+      "title": "Козаки загуляли",
+      "text": "Полк, що стояв на квартирах, пропив жалування й побив шинкарів.",
+      "effects": {
+        "morale": -2,
+        "commoners": -2
+      },
+      "season": [
+        "autumn",
+        "winter"
+      ]
+    },
+    {
+      "id": "false_hetman",
+      "tone": "bad",
+      "title": "Самозваний «гетьманич»",
+      "text": "По селах ходить пройдисвіт, що видає себе за сина Хмельницького, і збирає гроші на «похід».",
+      "effects": {
+        "commoners": -2,
+        "authority": -1
+      },
+      "rarity": "uncommon",
+      "year_from": 1665
+    },
+    {
+      "id": "price_rise",
+      "tone": "bad",
+      "title": "Подорожчання",
+      "text": "Через війни й недороди все подорожчало: сіль, залізо, сукно.",
+      "effects": {
+        "money": -2,
+        "commoners": -2
+      },
+      "season": [
+        "winter",
+        "spring"
+      ]
+    },
+    {
+      "id": "polish_raid_border",
+      "tone": "bad",
+      "title": "Коронні жовніри на кордоні",
+      "text": "Загін коронних жовнірів перейшов кордон і пограбував прикордонні села.",
+      "effects": {
+        "population": [
+          -6,
+          -3
+        ]
+      },
+      "hostile": [
+        "poland"
+      ],
+      "target": "regiment",
+      "regiments": [
+        "vinnytsia",
+        "bratslav",
+        "bila_tserkva",
+        "kyiv"
+      ],
+      "regiment_effects": {
+        "loyalty": -2
+      }
+    },
+    {
+      "id": "moscow_soldiers_robbery",
+      "tone": "bad",
+      "title": "Ратні люди грабують",
+      "text": "Ратні люди, що йшли через {regiment} полк, забрали в селян коней і хліб.",
+      "effects": {
+        "commoners": -2
+      },
+      "hostile": [
+        "moscow"
+      ],
+      "target": "regiment",
+      "regiments": [
+        "chernihiv",
+        "nizhyn",
+        "pryluky",
+        "pereiaslav",
+        "poltava",
+        "kyiv"
+      ],
+      "regiment_effects": {
+        "loyalty": -2
+      }
+    },
+    {
+      "id": "turks_border",
+      "tone": "bad",
+      "title": "Турецькі залоги лютують",
+      "text": "Турки з подільських залог роблять вилазки й забирають людей у неволю.",
+      "effects": {
+        "population": [
+          -6,
+          -3
+        ]
+      },
+      "hostile": [
+        "ottomans"
+      ],
+      "year_from": 1672,
+      "target": "regiment",
+      "regiments": [
+        "bratslav",
+        "vinnytsia",
+        "uman"
+      ],
+      "regiment_effects": {
+        "ruin": 1
+      }
+    },
+    {
+      "id": "comet",
+      "tone": "neutral",
+      "title": "Комета",
+      "text": "Над Україною третій тиждень світить хвостата зоря. Попи кажуть про кару Божу, старі козаки — про війну.",
+      "effects": {
+        "tension": 2
+      },
+      "rarity": "rare",
+      "tag": "omen"
+    },
+    {
+      "id": "eclipse",
+      "tone": "neutral",
+      "title": "Затемнення сонця",
+      "text": "Серед дня сонце потемніло. Люди моляться, а вчені ченці пояснюють, що це звичайний хід світил.",
+      "rarity": "rare",
+      "tag": "omen"
+    },
+    {
+      "id": "foreign_traveller",
+      "tone": "neutral",
+      "title": "Чужоземний мандрівник",
+      "text": "Через {capital} проїхав чужоземний мандрівник. Розпитує про козаків і записує все в книжечку.",
+      "rarity": "uncommon"
+    },
+    {
+      "id": "embassy_passes",
+      "tone": "neutral",
+      "title": "Посольство проїздом",
+      "text": "Через наші землі проїхало велике посольство з Москви до Царгорода. Старшина приймала гостей.",
+      "effects": {
+        "money": -1,
+        "moscow": 1,
+        "ottomans": 1
+      },
+      "rarity": "uncommon",
+      "friendly": [
+        "moscow",
+        "ottomans"
+      ]
+    },
+    {
+      "id": "kobzar",
+      "tone": "neutral",
+      "title": "Кобзар на ярмарку",
+      "text": "Сліпий кобзар співає на торгу думу про Корсунську битву. Люди плачуть і дають йому гроші.",
+      "effects": {
+        "unity": 1
+      },
+      "season": [
+        "summer",
+        "autumn"
+      ]
+    },
+    {
+      "id": "new_colonel_elected",
+      "tone": "neutral",
+      "title": "Нові полкові вибори",
+      "text": "Козаки {regiment} полку обрали нового полковника. Він ще не показав, чий він.",
+      "target": "regiment",
+      "regiment_effects": {
+        "loyalty": [
+          -5,
+          5
+        ]
+      }
+    },
+    {
+      "id": "monastery_founded",
+      "tone": "neutral",
+      "title": "Новий монастир",
+      "text": "Багатий сотник заповів маєтність на монастир. Ченці моляться за гетьмана, а податку з тих сіл уже не буде.",
+      "effects": {
+        "unity": 1,
+        "money": -1
+      },
+      "tag": "church"
+    },
+    {
+      "id": "rumors_war",
+      "tone": "neutral",
+      "title": "Чутки про війну",
+      "text": "Купці приносять чутки, що сусіди збирають військо. Ніхто не знає, на кого.",
+      "effects": {
+        "morale": 1,
+        "commoners": -1
+      },
+      "rarity": "uncommon"
+    },
+    {
+      "id": "census",
+      "tone": "neutral",
+      "title": "Перепис",
+      "text": "Канцелярія переписала двори в кількох полках. Тепер відомо, скільки з кого брати.",
+      "effects": {
+        "money": 1,
+        "commoners": -1
+      },
+      "rarity": "uncommon"
+    },
+    {
+      "id": "rains",
+      "tone": "neutral",
+      "title": "Дощове літо",
+      "text": "Ціле літо дощі. Хліб рясний, та мокне в копах, а шляхи розмило.",
+      "effects": {
+        "money": -1,
+        "commoners": 1
+      },
+      "season": "summer",
+      "tag": "weather"
+    },
+    {
+      "id": "ice_road",
+      "tone": "neutral",
+      "title": "Крига на Дніпрі",
+      "text": "Дніпро став міцною кригою. Купці їздять навпростець, але й орда може перейти.",
+      "effects": {
+        "money": 1,
+        "tension": 1
+      },
+      "season": "winter",
+      "tag": "river"
+    },
+    {
+      "id": "duel_starshyna",
+      "tone": "neutral",
+      "title": "Двобій двох сотників",
+      "text": "Двоє сотників посварилися за землю й билися на шаблях. Один поранений, обидва кличуть гетьмана на суд.",
+      "effects": {
+        "starshyna": -1,
+        "cossacks": 1
+      }
+    },
+    {
+      "id": "witch_trial",
+      "tone": "neutral",
+      "title": "Суд над «відьмою»",
+      "text": "У {regiment_loc} міщани звинуватили вдову в чарах. Полковий суд відпустив її, бо доказів немає.",
+      "target": "regiment",
+      "regiments": [
+        "kyiv",
+        "nizhyn",
+        "chernihiv",
+        "pereiaslav",
+        "poltava",
+        "bila_tserkva",
+        "vinnytsia",
+        "chyhyryn"
+      ],
+      "rarity": "uncommon"
+    },
+    {
+      "id": "strange_birth",
+      "tone": "neutral",
+      "title": "Дивне знамення",
+      "text": "У селі на {regiment} полку народилося теля з двома головами. Ворожки пророкують усяке.",
+      "target": "regiment",
+      "rarity": "rare",
+      "tag": "omen"
+    },
+    {
+      "id": "old_veteran_dies",
+      "tone": "neutral",
+      "title": "Помер старий полковник",
+      "text": "Помер сивий полковник, що ходив ще з Хмельницьким під Жовті Води. Ховали всім полком.",
+      "effects": {
+        "morale": -1,
+        "unity": 1
+      },
+      "year_to": 1680
+    },
+    {
+      "id": "jesuit_debate",
+      "tone": "neutral",
+      "title": "Учений диспут",
+      "text": "У колегіумі студенти диспутували з єзуїтами про віру. Кожен вважає, що переміг.",
+      "rarity": "uncommon",
+      "triggers": [
+        {
+          "regiments_owned": [
+            "kyiv"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "market_prices",
+      "tone": "neutral",
+      "title": "Торг без змін",
+      "text": "Ціни на хліб і сіль цього сезону не зрушили. Купці нудьгують, посполиті не нарікають."
+    },
+    {
+      "id": "courier_lost",
+      "tone": "neutral",
+      "title": "Гонець загубився",
+      "text": "Гетьманський гонець із листами загубився в степу й з'явився аж через місяць, живий і здоровий."
+    },
+    {
+      "id": "wolf_hunt",
+      "tone": "neutral",
+      "title": "Лови",
+      "text": "Старшина влаштувала великі лови на вовків і кабанів. Здобичі багато, а ще більше розмов.",
+      "effects": {
+        "starshyna": 1,
+        "money": -1
+      },
+      "season": [
+        "autumn",
+        "winter"
+      ]
+    },
+    {
+      "id": "stargazer",
+      "tone": "neutral",
+      "title": "Календар-пророцтво",
+      "text": "Друкар випустив календар із пророцтвами на рік. Пророкує і мир, і війну водночас.",
+      "rarity": "uncommon"
+    },
+    {
+      "id": "rival_feast",
+      "tone": "neutral",
+      "title": "Гуляння за Дніпром",
+      "text": "З-за Дніпра чути гарматні постріли: там справляють весілля в родині гетьмана.",
+      "triggers": [
+        {
+          "flags_required": [
+            "split"
+          ],
+          "flags_forbidden": [
+            "united"
+          ]
+        }
+      ],
+      "rarity": "uncommon"
+    },
+    {
+      "id": "letters_from_abroad",
+      "tone": "neutral",
+      "title": "Листи з-за кордону",
+      "text": "Резидент пише про нові війни між цісарем і французьким королем. Нас це поки не стосується.",
+      "rarity": "uncommon",
+      "year_from": 1667
+    }
+  ]
+}

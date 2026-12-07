@@ -11,7 +11,9 @@
   • постаті: хто згаданий у тексті, той у figures; смерть/вибуття ставить лише подія з цією постаттю;
   • роки: вікно в межах гри, постать ще жива на початку вікна;
   • у кожної події є варіант без умов (гра не застрягне);
-  • групи взаємовиключних подій; покриття подіями по роках.
+  • групи взаємовиключних подій; покриття подіями по роках;
+  • колоду звісток (data/news.json): ті самі посилання, тон відповідає наслідкам,
+    ворожі дії держав позначено hostile, середній внесок звістки в показники.
 """
 import json, re, sys
 from collections import defaultdict
@@ -250,6 +252,125 @@ for g, members in groups.items():
     if len(members) < 2:
         warn(g, f"у групі лише одна подія: {members}")
 
+
+# ---------- колода звісток (data/news.json)
+news = D("news.json")
+CARD_KEYS = {"id", "tone", "title", "text", "effects", "regiment_effects", "rarity", "weight", "weight_mods", "weight_flags",
+             "season", "tag", "cooldown", "once", "target", "regiments", "ruin_from", "ruin_below", "hostile", "friendly",
+             "figures", "triggers", "conditions", "year_from", "year_to", "excludes_events", "history", "group"}
+SEASON_IDS = {"winter", "spring", "summer", "autumn"}
+event_ids = {e["id"] for e in events}
+tones_cnt = defaultdict(int)
+mean = defaultdict(float)  # середній внесок однієї картки в показник (з урахуванням пропорції тонів)
+tone_share = news.get("tones", {})
+by_tone_cards = defaultdict(list)
+card_ids = set()
+for c in news.get("cards", []):
+    cid = "картка " + c.get("id", "?")
+    if c.get("id") in card_ids:
+        err(cid, "повторюється id")
+    card_ids.add(c.get("id"))
+    for k in c:
+        if k not in CARD_KEYS:
+            err(cid, f"невідоме поле «{k}»")
+    if c.get("tone") not in tone_share:
+        err(cid, f"невідомий тон {c.get('tone')}")
+    tones_cnt[c.get("tone")] += 1
+    by_tone_cards[c.get("tone")].append(c)
+    if c.get("rarity", "common") not in news.get("rarity", {}):
+        err(cid, f"невідома рідкість {c.get('rarity')}")
+    seasons = c.get("season", [])
+    for sn in ([seasons] if isinstance(seasons, str) else seasons):
+        if sn not in SEASON_IDS:
+            err(cid, f"невідомий сезон {sn}")
+    for k, v in c.get("effects", {}).items():
+        if k not in STATS:
+            err(cid, f"невідомий показник «{k}»")
+        if isinstance(v, list) and (len(v) != 2 or v[0] > v[1]):
+            err(cid, f"поганий діапазон {k}: {v}")
+    for k, v in c.get("regiment_effects", {}).items():
+        if k not in ("ruin", "loyalty"):
+            err(cid, f"regiment_effects: лише ruin і loyalty, а не {k}")
+    if c.get("regiment_effects") and c.get("target") != "regiment":
+        err(cid, "regiment_effects без target: regiment")
+    for r in c.get("regiments", []):
+        if r not in regiments:
+            err(cid, f"невідомий полк {r}")
+    for f in c.get("figures", []):
+        if f not in figures:
+            err(cid, f"невідома постать {f}")
+    hostile, friendly = set(c.get("hostile", [])), set(c.get("friendly", []))
+    for pw in hostile | friendly:
+        if pw not in powers:
+            err(cid, f"невідома держава {pw}")
+    if hostile & friendly:
+        err(cid, "держава водночас ворожа й дружня")
+    for t in c.get("triggers", []):
+        for k in t:
+            if k not in TRIGGER_KEYS:
+                err(cid, f"невідомий ключ тригера «{k}»")
+            if k == "chance":
+                err(cid, "у картки шанс задає вага, а не chance")
+        for f in set(t.get("flags_required", [])) | set(t.get("flags_forbidden", [])) | set(t.get("flags_any", [])):
+            if not flag_known(f):
+                err(cid, f"прапорець «{f}» ніхто не ставить")
+        if set(t.get("flags_required", [])) & set(t.get("flags_forbidden", [])):
+            err(cid, "прапорець водночас потрібен і заборонений")
+        for r in t.get("regiments_owned", []):
+            if r not in regiments:
+                err(cid, f"невідомий полк {r}")
+    for cond in c.get("conditions", []) + [m[:3] for m in c.get("weight_mods", [])]:
+        if cond[0] not in STATS or cond[1] not in (">=", ">", "<=", "<", "=="):
+            err(cid, f"погана умова {cond}")
+    if c.get("year_from", START) > c.get("year_to", END):
+        err(cid, "year_from > year_to")
+    for eid in c.get("excludes_events", []):
+        if eid not in event_ids:
+            warn(cid, f"excludes_events: події {eid} поки немає в events.json (можливо, прийде з сезонами)")
+    # Ворожі дії держави мусять бути позначені hostile, інакше картка суперечитиме союзу
+    # (виняток — картка саме про союзника: тригер вимагає договору з цією державою).
+    txt = c.get("title", "") + " " + c.get("text", "")
+    for pw, rx in {"crimea": r"[Тт]атар|[Оо]рд[аиу]|чамбул|[Нн]огай", "ottomans": r"[Тт]урецьк[іи] залог|[Тт]урки з", "poland": r"[Кк]оронн[іи] жовнір", "moscow": r"[Рр]атні люди"}.items():
+        allied_req = {diplomacy["treaties"][f].get("ends_on_war") for t in c.get("triggers", []) for f in t.get("flags_required", []) if f in TREATIES}
+        if re.search(rx, txt) and c.get("tone") == "bad" and pw not in hostile and pw not in allied_req:
+            err(cid, f"погана картка про дії держави {pw} без hostile: [\"{pw}\"]")
+    # постаті в тексті
+    for fid, rx in name_re.items():
+        if fid not in c.get("figures", []) and rx.search(txt):
+            err(cid, f"у тексті згадано {figures[fid]['name']}, але постаті немає в figures")
+    for ph in re.findall(r"\{(\w+)\}", txt):
+        if ph in ("regiment", "regiment_loc"):
+            if c.get("target") != "regiment":
+                err(cid, f"{{{ph}}} без target: regiment")
+        elif ph not in ("capital", "capital_loc", "capital_regiment"):
+            err(cid, f"невідома підстановка {{{ph}}}")
+    # тон і знак ефектів
+    total = 0.0
+    weights_stat = {"money": 1, "population": 0.3, "army": 3, "training": 3, "mercenaries": 3}
+    for k, v in c.get("effects", {}).items():
+        val = sum(v) / 2 if isinstance(v, list) else v
+        if k in ("tension",):
+            continue
+        total += val * weights_stat.get(k, 1)
+    for k, v in c.get("regiment_effects", {}).items():
+        val = sum(v) / 2 if isinstance(v, list) else v
+        total += -val * 3 if k == "ruin" else val * 0.3
+    if c.get("tone") == "good" and total < 0:
+        err(cid, f"добра картка зі шкідливими наслідками (сума {total:+.1f})")
+    if c.get("tone") == "bad" and total > 0:
+        err(cid, f"погана картка з корисними наслідками (сума {total:+.1f})")
+
+rar = news.get("rarity", {})
+for tone, cards in by_tone_cards.items():
+    wsum = sum(c.get("weight", rar.get(c.get("rarity", "common"), 6)) for c in cards)
+    for c in cards:
+        share = tone_share.get(tone, 0) * c.get("weight", rar.get(c.get("rarity", "common"), 6)) / wsum
+        for k, v in c.get("effects", {}).items():
+            mean[k] += share * (sum(v) / 2 if isinstance(v, list) else v)
+for tone in tone_share:
+    if not by_tone_cards.get(tone):
+        err("колода", f"немає жодної картки тону {tone}")
+
 # ---------- звіт
 by5 = defaultdict(int)
 for ev in events:
@@ -258,6 +379,8 @@ for ev in events:
         if y0 <= start + 4 and y1 >= start:
             by5[start] += 1
 print(f"Подій: {len(events)}; постатей: {len(figures)}; груп: {len(groups)}")
+print(f"Звісток у колоді: {len(news.get('cards', []))} (" + ", ".join(f"{t}: {n}" for t, n in sorted(tones_cnt.items())) + ")")
+print("Середній внесок однієї звістки (без умов):", ", ".join(f"{k} {v:+.2f}" for k, v in sorted(mean.items()) if k != "tension"))
 print("Подій, можливих у п'ятиріччі:", ", ".join(f"{s}–{s + 4}: {by5[s]}" for s in sorted(by5)))
 for w in warnings:
     print("Попередження:", w)

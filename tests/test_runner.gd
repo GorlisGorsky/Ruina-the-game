@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_news_rules", "test_news_deck"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -1153,4 +1153,136 @@ func test_same_year_peace() -> bool:
 	g.flags.erase("crimea_alliance")
 	g._prune_queue()
 	check(g.event_queue.is_empty(), "прохання за розірваним договором не приходить")
+	return true
+
+
+# ---------------------------------------------------------------- колода звісток
+
+func _card(d: GameData, id: String) -> Dictionary:
+	for c: Dictionary in d.news.get("cards", []):
+		if c["id"] == id:
+			return c
+	return {}
+
+
+## Правила колоди на штучних станах.
+func test_news_rules() -> bool:
+	var d := _data()
+	var g := RuinaGame.new(d)
+	g.start("samoilovych", "poltava", 5)
+	var raid := _card(d, "raid_regiment")
+	check(not raid.is_empty(), "картка набігу є в колоді")
+	g.stats["crimea"] = 30.0
+	check(NewsDeck.card_block_reason(g, raid) == "", "набіг на полк можливий за поганих відносин із Кримом")
+	g.stats["crimea"] = 70.0
+	check(NewsDeck.card_block_reason(g, raid) != "", "за миру з Кримом орда не плюндрує полки")
+	g.stats["crimea"] = 30.0
+	g.set_timed_flag("truce_crimea", 2)
+	check(NewsDeck.card_block_reason(g, raid) != "", "перемир'я з ханом блокує звістку про набіг")
+	g.flags.erase("truce_crimea")
+	g.timed_flags.erase("truce_crimea")
+	# Ціль — лише свої полки з переліку
+	for rid: String in ["uman", "bratslav", "chyhyryn", "poltava", "myrhorod", "kropyvna"]:
+		g.regiments[rid]["owner"] = "moscow"
+	check(NewsDeck.card_block_reason(g, raid) != "", "немає свого прикордонного полку — немає й набігу")
+	# Воєводи
+	var voev := _card(d, "voevoda_abuse")
+	g.flags.erase("voevody")
+	check(NewsDeck.card_block_reason(g, voev) != "", "свавілля воєводи лише коли є воєводи")
+	# Один тег на рік і відбій
+	var g2 := RuinaGame.new(d)
+	g2.start("vyhovsky", "kyiv", 6)
+	var good := _card(d, "harvest_great")
+	var bad := _card(d, "drought")
+	g2.news_tags["harvest"] = g2.year
+	check(NewsDeck.card_block_reason(g2, good) != "" and NewsDeck.card_block_reason(g2, bad) != "", "добрий і поганий урожай не приходять в один рік")
+	g2.news_tags.clear()
+	var played := NewsDeck.play_card(g2, good)
+	check(NewsDeck.card_block_reason(g2, good) != "", "витягнута картка йде у відбій")
+	var m: float = played["effects"]["money"]
+	check(m >= 2.0 and m <= 4.0, "діапазон ефекту кидається в межах [2, 4]")
+	g2.year += 4
+	g2.news_tags.clear()
+	check(NewsDeck.card_block_reason(g2, good) == "", "після cooldown картка повертається в колоду")
+	# Постать
+	var sirko := _card(d, "sirko_victory_news")
+	g2.flags["dead_sirko"] = true
+	check(NewsDeck.card_block_reason(g2, sirko) != "", "звістка про Сірка не приходить після його смерті")
+	# Лист «Звістки» має одну кнопку й застосовує ефекти
+	var g3 := RuinaGame.new(d)
+	g3.start("doroshenko", "chyhyryn", 7)
+	var letter := NewsDeck.news_letter(g3)
+	check(not letter.is_empty() and (letter["options"] as Array).size() == 1, "звістки — лист з однією кнопкою")
+	return true
+
+
+## Сотні партій: кожна витягнута картка не суперечить стану гри, тон іде за пропорцією
+## 40 / 40 / 20, і майже вся колода хоч раз виходить.
+func test_news_deck() -> bool:
+	var d := _data()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1686
+	var powers := ["moscow", "poland", "crimea", "ottomans"]
+	var tones := {"good": 0, "bad": 0, "neutral": 0}
+	var seen: Dictionary = {}
+	var bad := 0
+	var games := 0
+	for c: Dictionary in d.characters:
+		for capital: String in ["chyhyryn", "pereiaslav", "kyiv", "poltava"]:
+			for seed_value in 4:
+				games += 1
+				var g := RuinaGame.new(d)
+				g.start(c["id"], capital, seed_value * 53 + games)
+				var safety := 0
+				var tags_year: Dictionary = {}
+				while not g.game_over and safety < 600:
+					safety += 1
+					if g.phase() == "events":
+						var ev := g.current_event()
+						if str(ev.get("id", "")) == "news":
+							for p: Dictionary in ev.get("cards", []):
+								var card: Dictionary = p["card"]
+								seen[card["id"]] = true
+								tones[str(card.get("tone", "neutral"))] += 1
+								var conflict := g.event_conflict(card)
+								if conflict != "":
+									bad += 1
+									push_error("%d: звістка %s суперечить стану: %s" % [g.year, card["id"], conflict])
+								var rid := str(p.get("regiment", ""))
+								if rid != "" and not g.is_controlled(rid):
+									bad += 1
+									push_error("%d: звістка %s про чужий полк %s" % [g.year, card["id"], rid])
+								var tag := str(card.get("tag", ""))
+								if tag != "":
+									var key := "%s:%d" % [tag, g.year]
+									if tags_year.has(key):
+										bad += 1
+										push_error("%d: дві звістки з тегом %s за рік" % [g.year, tag])
+									tags_year[key] = true
+						var avail: Array = []
+						for i in (ev.get("options", []) as Array).size():
+							if g.option_available(ev, i):
+								avail.append(i)
+						if avail.is_empty():
+							g.event_queue.pop_front()
+						else:
+							g.choose_option(avail[rng.randi_range(0, avail.size() - 1)])
+					else:
+						_simple_ai(g)
+						if rng.randf() < 0.4:
+							g.stats[powers[rng.randi_range(0, 3)]] = float(rng.randi_range(0, 100))
+						for k: String in ["unity", "starshyna", "cossacks"]:
+							g.stats[k] = maxf(g.stat(k), 35.0)
+						g.end_year()
+	check(bad == 0, "звістки не суперечать стану гри (%d партій, порушень: %d)" % [games, bad])
+	var total := float(tones["good"] + tones["bad"] + tones["neutral"])
+	var shares := "добрі %.0f %%, погані %.0f %%, нейтральні %.0f %%" % [tones["good"] / total * 100.0, tones["bad"] / total * 100.0, tones["neutral"] / total * 100.0]
+	print("Звісток витягнуто: %d (%s)" % [int(total), shares])
+	check(absf(tones["good"] / total - 0.4) < 0.05 and absf(tones["bad"] / total - 0.4) < 0.05 and absf(tones["neutral"] / total - 0.2) < 0.05, "пропорція тонів близька до 40/40/20: " + shares)
+	var never: PackedStringArray = []
+	for card: Dictionary in d.news.get("cards", []):
+		if not seen.has(card["id"]):
+			never.append(card["id"])
+	print("Жодного разу не витягнуто: %s" % ", ".join(never))
+	check(never.size() <= d.news.get("cards", []).size() / 20, "майже вся колода виходить у грі (не вийшло: %d)" % never.size())
 	return true
