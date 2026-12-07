@@ -51,3 +51,6 @@ tests/           тести: godot --headless --path . --script res://tests/test
 
 Карта полків, бої з наказами, автозбереження, енциклопедія, гравюри,
 персональні ланцюжки подій, стратегії унії з аркуша «Стратегії».
+
+## Браузерна версія
+Після злиття в `main` GitHub Actions (`.github/workflows/web.yml`) збирає гру для браузера й публікує на GitHub Pages: https://gorlisgorsky.github.io/Ruina-the-game/. Одноразово треба ввімкнути: Settings → Pages → Source: GitHub Actions.
