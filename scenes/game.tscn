@@ -87,7 +87,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(104, 44)
 layout_mode = 2
 theme_type_variation = &"TopBarButton"
-text = "Нова гра"
+text = "Меню"
 
 [node name="Margin" type="MarginContainer" parent="VBox"]
 layout_mode = 2
@@ -319,7 +319,7 @@ autowrap_mode = 3
 unique_name_in_owner = true
 custom_minimum_size = Vector2(240, 52)
 layout_mode = 2
-text = "Завершити рік"
+text = "Завершити сезон"
 
 [node name="LetterLayer" type="Control" parent="."]
 unique_name_in_owner = true

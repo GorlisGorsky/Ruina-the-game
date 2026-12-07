@@ -60,6 +60,8 @@ var _record_saved: bool = false
 var _dip_map: DiplomacyMap
 var _dip_selected: String = "hetmanate"
 var _dip_strip: HFlowContainer
+## Відкрите меню партії.
+var _menu: Control
 
 
 func _ready() -> void:
@@ -99,7 +101,8 @@ func _ready() -> void:
 	game.logged.connect(_on_logged)
 	game.changed.connect(_refresh)
 	end_year_button.pressed.connect(_on_end_year)
-	new_game_button.pressed.connect(_on_new_game)
+	new_game_button.pressed.connect(_on_menu)
+	new_game_button.text = "Меню"
 	_refresh()
 
 
@@ -108,10 +111,11 @@ func _on_end_year() -> void:
 	if not _confirm_end and game.power_points > 0 and left > 0:
 		_confirm_end = true
 		end_year_button.text = "Ще %d ОВ. Завершити?" % game.power_points
-		hint_label.text = "Лишилось очок влади: %d, доступних розпоряджень: %d. Натисніть ще раз, щоб завершити рік." % [game.power_points, left]
+		hint_label.text = "Лишилось очок влади: %d, доступних розпоряджень: %d (до %d перейде на наступний сезон). Натисніть ще раз, щоб завершити сезон." % [game.power_points, left, int(data.rules.get("seasons", {}).get("carry_max", 2))]
 		return
 	_confirm_end = false
 	game.end_year()
+	Session.autosave()
 
 
 func _available_total() -> int:
@@ -130,14 +134,67 @@ func _on_new_game() -> void:
 	Session.go_to(Session.CHARACTER_SELECT)
 
 
+## Меню партії: зберегти в слот, завантажити, нова гра.
+func _on_menu() -> void:
+	if _menu != null:
+		_menu.queue_free()
+		_menu = null
+		return
+	_menu = Control.new()
+	_menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_menu)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.45)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_menu.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_menu.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(640, 0)
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	panel.add_child(box)
+	var head := Label.new()
+	head.text = "Партія: %s" % Session.describe(game)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(head)
+	var note := Label.new()
+	note.text = "Гра сама зберігається після кожного сезону."
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(note)
+	for slot: String in ["1", "2", "3"]:
+		var info := Session.slot_info(slot)
+		var row := HBoxContainer.new()
+		var save_b := UiUtil.make_button("Зберегти в слот %s" % slot, 52)
+		save_b.disabled = game.game_over
+		save_b.pressed.connect(func() -> void:
+			Session.save_to(slot)
+			_on_menu()
+			_on_menu())
+		row.add_child(save_b)
+		var load_b := UiUtil.make_button(("Завантажити: %s" % info.get("label", "")) if not info.is_empty() else "Слот %s порожній" % slot, 52)
+		load_b.disabled = info.is_empty()
+		load_b.pressed.connect(func() -> void: Session.continue_from(slot))
+		row.add_child(load_b)
+		box.add_child(row)
+	var new_b := UiUtil.make_button("Нова гра", 52)
+	new_b.pressed.connect(_on_new_game)
+	box.add_child(new_b)
+	var close_b := UiUtil.make_button("Повернутися до гри", 52)
+	close_b.pressed.connect(_on_menu)
+	box.add_child(close_b)
+
+
 func _refresh() -> void:
-	year_label.text = "Року %d" % game.year
+	year_label.text = game.date_label()
 	var fc := game.forecast()
 	resources_label.text = "Скарбниця [b][color=#e8c56a]%.0f[/color][/b]%s  Єдність [b][color=#e8c56a]%d[/color][/b]%s  Люд [b][color=#e8c56a]%d[/color][/b]  Авторитет [b][color=#e8c56a]%d[/color][/b]  Полків [b][color=#e8c56a]%d/%d[/color][/b]" % [
 		game.stat("money"), _delta_mark("money", fc), roundi(game.stat("unity")), _delta_mark("unity", fc),
 		roundi(game.stat("population")), roundi(game.stat("authority")),
 		game.controlled_count(), game.regiments.size()]
-	resources_label.tooltip_text = "Стрілки — зміна до кінця року, якщо нічого не робити.\n\n%s\n\nАвторитет — міжнародний авторитет. %s" % [
+	resources_label.tooltip_text = "Стрілки — зміна до кінця сезону, якщо нічого не робити.\n\n%s\n\nАвторитет — міжнародний авторитет. %s" % [
 		_forecast_plain(fc), str(data.windows.get("authority_help", ""))]
 	ruler_portrait.texture = UiUtil.portrait(str(game.character.get("id", "")))
 	ruler_label.text = str(game.character.get("name", ""))
@@ -165,12 +222,12 @@ func _refresh() -> void:
 	_refresh_letter(phase)
 	end_year_button.disabled = phase != "orders"
 	_confirm_end = false
-	end_year_button.text = "Завершити рік"
+	end_year_button.text = "Завершити сезон"
 	match phase:
 		"events":
-			hint_label.text = "Листів цього року: %d. Дайте відповідь на кожен." % game.event_queue.size()
+			hint_label.text = "Листів цього сезону: %d. Дайте відповідь на кожен." % game.event_queue.size()
 		"orders":
-			hint_label.text = "Розпорядження — у вкладках вікон. Коли закінчите, завершіть рік."
+			hint_label.text = "Розпорядження — у вкладках вікон. Коли закінчите, завершіть сезон."
 		"over":
 			hint_label.text = "Партію завершено."
 
@@ -363,9 +420,12 @@ func _regiment_card(id: String) -> String:
 
 
 func _show_overview() -> void:
-	_add_header(year_box, "Звіт канцелярії, %d рік (хід %d з %d)" % [game.year, mini(game.turn, game.max_turns), game.max_turns])
+	_add_header(year_box, "Звіт канцелярії: %s (рік %d з %d)" % [game.date_label().to_lower(), mini(game.turn, game.max_turns), game.max_turns])
 	var lines: PackedStringArray = []
-	lines.append("Ясновельможний гетьмане! Події року вирішено. Час розпорядитися державою.")
+	lines.append("Ясновельможний гетьмане! Листи цього сезону вирішено. Час розпорядитися державою.")
+	var sdesc: Array = data.rules.get("seasons", {}).get("desc", [])
+	if sdesc.size() == 4:
+		lines.append("[i]%s[/i]" % sdesc[game.season])
 	lines.append("")
 	lines.append("[b]Очок влади:[/b] %d. Розпорядження розкладено по вікнах:" % game.power_points)
 	var tab_list: Array = data.windows.get("tabs", [])
@@ -373,7 +433,7 @@ func _show_overview() -> void:
 		var id: String = tab_list[i]["id"]
 		lines.append("• %s — доступно %d" % [tab_list[i]["title"], _available_count(id)])
 	lines.append("")
-	lines.append("[b]Прогноз на кінець року[/b] [i](якщо нічого не робити)[/i]:")
+	lines.append("[b]Прогноз на кінець сезону[/b] [i](якщо нічого не робити)[/i]:")
 	var fc := game.forecast()
 	for key: String in FORECAST_KEYS:
 		if not fc.has(key):
@@ -429,7 +489,7 @@ func _available_count(window: String) -> int:
 func _show_result() -> void:
 	_add_header(year_box, game.result_title)
 	_add_text(year_box, game.result_text)
-	_add_text(year_box, "Рік: %d. Єдність: %d. Полків під булавою: %d." % [game.year, roundi(game.stat("unity")), game.controlled_count()])
+	_add_text(year_box, "%s. Єдність: %d. Полків під булавою: %d." % [game.date_label(), roundi(game.stat("unity")), game.controlled_count()])
 	var sc := game.score()
 	var cid := str(game.character.get("id", ""))
 	var best := _best_score(cid)
@@ -577,7 +637,9 @@ func _fill_economy() -> void:
 	t.append("[b]Скарбниця:[/b] %.1f тис. злотих" % game.stat("money"))
 	t.append("[b]Ставка податку:[/b] %s (×%s)" % [tax.get("name", ""), str(tax.get("mult", 1))])
 	t.append("")
-	t.append("[b]Прогноз на кінець року[/b]")
+	t.append("[b]Цього сезону:[/b] скарбниця %s" % _money(game.forecast_change("money")))
+	t.append("")
+	t.append("[b]Річний розклад[/b] [i](податки збирають здебільшого восени)[/i]")
 	t.append("Податки з полків: %s" % _money(b["taxes"]))
 	t.append("Оренди й мито: %s" % _money(b["base"]))
 	t.append("Утримання полків і старшини: %s" % _money(b["upkeep"]))

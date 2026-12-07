@@ -1,26 +1,108 @@
 extends Node
 ## Автозавантаження «Session»: живе весь час, поки працює гра,
-## і передає вибір гравця між екранами.
+## передає вибір гравця між екранами і зберігає партії.
 
 const CHARACTER_SELECT := "res://scenes/character_select.tscn"
 const CAPITAL_SELECT := "res://scenes/capital_select.tscn"
 const GAME := "res://scenes/game.tscn"
+## Слоти збереження: auto — автозбереження після кожного ходу, 1–3 — ручні.
+const SLOTS := ["auto", "1", "2", "3"]
+const SAVE_VERSION := 1
 
 var data := GameData.new()
 var game: RuinaGame
 var character_id: String = ""
 var capital_id: String = ""
+## Тека збережень (тести підміняють її).
+var save_dir: String = "user://"
 
 
 func _ready() -> void:
 	data.load_all()
 
 
+func _notification(what: int) -> void:
+	# Телефон згортає гру або вікно закривають: зберегти партію.
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		autosave()
+
+
 func new_game() -> void:
 	game = RuinaGame.new(data)
 	game.start(character_id, capital_id)
+	autosave()
 	get_tree().change_scene_to_file(GAME)
 
 
 func go_to(scene_path: String) -> void:
 	get_tree().change_scene_to_file(scene_path)
+
+
+func slot_path(slot: String) -> String:
+	return save_dir.path_join("save_%s.sav" % slot)
+
+
+## Короткий підпис партії для списку слотів.
+static func describe(g: RuinaGame) -> String:
+	return "%s, %s" % [g.character.get("name", "?"), g.date_label()]
+
+
+func save_to(slot: String, g: RuinaGame = null) -> bool:
+	if g == null:
+		g = game
+	if g == null:
+		return false
+	var f := FileAccess.open(slot_path(slot), FileAccess.WRITE)
+	if f == null:
+		return false
+	var meta := {"label": describe(g), "saved": Time.get_datetime_string_from_system(false, true), "over": g.game_over}
+	f.store_string(var_to_str({"version": SAVE_VERSION, "meta": meta, "state": g.to_save()}))
+	f.close()
+	return true
+
+
+func autosave() -> void:
+	if game != null and not game.game_over:
+		save_to("auto")
+	elif game != null and game.game_over and FileAccess.file_exists(slot_path("auto")):
+		DirAccess.remove_absolute(slot_path("auto"))
+
+
+func _read(slot: String) -> Dictionary:
+	if not FileAccess.file_exists(slot_path(slot)):
+		return {}
+	var f := FileAccess.open(slot_path(slot), FileAccess.READ)
+	if f == null:
+		return {}
+	var v: Variant = str_to_var(f.get_as_text())
+	f.close()
+	if typeof(v) != TYPE_DICTIONARY or int((v as Dictionary).get("version", 0)) != SAVE_VERSION:
+		return {}
+	return v
+
+
+## {label, saved} збереження в слоті, або порожньо, якщо слот вільний.
+func slot_info(slot: String) -> Dictionary:
+	var d := _read(slot)
+	return d.get("meta", {}) if not d.is_empty() else {}
+
+
+## Завантажити партію зі слота (без переходу на екран гри).
+func load_from(slot: String) -> RuinaGame:
+	var d := _read(slot)
+	if d.is_empty():
+		return null
+	var g := RuinaGame.new(data)
+	g.load_save(d["state"])
+	character_id = str(g.character.get("id", ""))
+	capital_id = g.capital_id
+	return g
+
+
+func continue_from(slot: String) -> bool:
+	var g := load_from(slot)
+	if g == null:
+		return false
+	game = g
+	get_tree().change_scene_to_file(GAME)
+	return true
