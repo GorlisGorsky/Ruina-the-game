@@ -42,6 +42,9 @@ func _run() -> void:
 	await _shot("06-karta-zvit")
 	screen.year_scroll.scroll_vertical = 400
 	await _shot("06b-prognoz")
+	screen._on_menu()
+	await _shot("06c-menu")
+	screen._on_menu()
 	screen.year_scroll.scroll_vertical = 0
 	screen.tabs.current_tab = 1
 	await _shot("07a-vnutrishnia")

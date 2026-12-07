@@ -35,7 +35,7 @@ SPECIAL_EFFECTS = {"ruin", "loyalty", "lose_regiment", "gain_regiment", "defect_
 SEALS = {"starshyna", "poland", "moscow", "crimea", "porte", "church", "commoners", "secret", "chancery", "cossacks"}
 TRIGGER_KEYS = {"year_from", "year_to", "regiments_owned", "characters", "characters_forbidden", "rival_characters",
                 "player_bank", "flags_required", "flags_forbidden", "flags_any", "conditions", "conditions_any", "chance"}
-EVENT_KEYS = {"id", "title", "kind", "letter", "once", "mandatory", "cooldown", "text", "history", "triggers",
+EVENT_KEYS = {"id", "title", "kind", "season", "letter", "once", "mandatory", "cooldown", "text", "history", "triggers",
               "options", "figures", "hostile", "friendly", "group"}
 OPTION_KEYS = {"text", "effects", "requires", "requires_flags_absent", "requires_union", "set_flags", "clear_flags",
                "chance_flags", "set_timed_flags", "battle", "special", "other_bank", "power", "return_land",

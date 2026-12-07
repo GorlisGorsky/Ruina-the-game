@@ -44,6 +44,7 @@ func _run() -> void:
 	var game := RuinaGame.new(session.data)
 	game.start("vyhovsky", "chyhyryn", 7)
 	session.game = game
+	game.power_points = 4  # з сезонами на перший хід лише 1 ОВ, а тесту треба кілька доступних кнопок
 	while game.phase() == "events":
 		var ev := game.current_event()
 		var idx := 0
