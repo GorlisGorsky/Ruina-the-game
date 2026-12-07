@@ -1,0 +1,19 @@
+{
+  "_note": "Історичні постаті, які з'являються в подіях. Гра стежить за ними сама: подія з полем figures не з'являється, якщо будь-хто з її постатей — це гравець, гетьман з-за Дніпра або вже мертвий чи вибулий (прапорці dead_<id>, gone_<id>). death: natural — гра сама ставить dead_<id> з наступного року після died; violent — лише подія (страта, загибель) ставить dead_<id>, тож у грі постать може й вижити. names — основи імені для автоматичної перевірки текстів (tools/check_events.py): хто згаданий у тексті події, мусить бути в її figures. Дати й джерела: docs/EVENTS_UK.md.",
+  "figures": [
+    {"id": "vyhovsky", "name": "Іван Виговський", "playable": true, "died": 1664, "death": "violent", "names": ["Виговськ"]},
+    {"id": "yurii_khmelnytsky", "name": "Юрій Хмельницький", "playable": true, "died": 1685, "death": "violent", "names": ["Юрі[йяює] Хмельницьк", "Юрас"]},
+    {"id": "somko", "name": "Яким Сомко", "playable": true, "died": 1663, "death": "violent", "names": ["Сомк"]},
+    {"id": "teteria", "name": "Павло Тетеря", "playable": true, "died": 1670, "death": "natural", "names": ["Тетер"]},
+    {"id": "briukhovetsky", "name": "Іван Брюховецький", "playable": true, "died": 1668, "death": "violent", "names": ["Брюховецьк"]},
+    {"id": "doroshenko", "name": "Петро Дорошенко", "playable": true, "died": 1698, "death": "natural", "names": ["Дорошенк"]},
+    {"id": "mnohohrishny", "name": "Дем'ян Многогрішний", "playable": true, "died": 1703, "death": "natural", "names": ["Многогрішн"]},
+    {"id": "samoilovych", "name": "Іван Самойлович", "playable": true, "died": 1690, "death": "natural", "names": ["Самойлович"]},
+    {"id": "bohun", "name": "Іван Богун", "playable": true, "died": 1664, "death": "violent", "names": ["Богун"]},
+    {"id": "sirko", "name": "Іван Сірко", "playable": true, "died": 1680, "death": "natural", "names": ["Сірк"]},
+    {"id": "khanenko", "name": "Михайло Ханенко", "playable": false, "died": 1680, "death": "natural", "names": ["Ханенк"]},
+    {"id": "sukhovii", "name": "Петро Суховій", "playable": false, "names": ["Сухові"]},
+    {"id": "mazepa", "name": "Іван Мазепа", "playable": false, "died": 1709, "death": "natural", "names": ["Мазеп"]},
+    {"id": "palii", "name": "Семен Палій", "playable": false, "died": 1710, "death": "natural", "names": ["Палі[йяює]"]}
+  ]
+}

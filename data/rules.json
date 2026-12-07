@@ -154,5 +154,11 @@
     "occupied_unity": -1,
     "rebel_army": 7,
     "rebel_loyalty": 15
+  },
+  "consistency": {
+    "_note": "Узгодженість подій зі станом гри (RuinaGame.event_conflict). Подія з hostile: [держава] не стається, якщо з державою союз чи протекторат або відносини ≥ hostile_blocked_at (хіба що вже війна). Подія з friendly: [держава] не стається під час війни з нею або за відносин < friendly_blocked_below. Пам'ять про рішення: варіант із set_timed_flags {\"truce_<держава>\": N} дає N років без її ворожих подій, {\"grudge_<держава>\": N} — N років без її пропозицій. Після миру — truce_after_peace років перемир'я.",
+    "hostile_blocked_at": 65,
+    "friendly_blocked_below": 20,
+    "truce_after_peace": 3
   }
 }

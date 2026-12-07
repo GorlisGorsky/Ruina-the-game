@@ -1,5 +1,5 @@
 {
-  "_note": "Війни й договори. wars: прапорець війни, сила ворожого війська (тис., зростає з роками війни), полки на фронті, шанс щорічного наступу, рахунок війни для миру. treaties: чинні договори (прапорець), щорічні ефекти і союзні війська проти певних ворогів у бою. Числа — припущення для балансу.",
+  "_note": "Війни й договори. wars: прапорець війни, сила ворожого війська (тис., зростає з роками війни), полки на фронті, шанс щорічного наступу, рахунок війни для миру. treaties: чинні договори (прапорець), щорічні ефекти і союзні війська проти певних ворогів у бою. Числа — припущення для балансу. Протекторати (pereiaslav, voevody, hadiach, porte_protectorate) взаємовиключні: новий скасовує попередній (replaces).",
   "wars": {
     "moscow": {
       "flag": "war_moscow",
@@ -112,7 +112,12 @@
         "crimea": 8,
         "ottomans": 10
       },
-      "ends_on_war": "moscow"
+      "ends_on_war": "moscow",
+      "replaces": [
+        "voevody",
+        "hadiach",
+        "porte_protectorate"
+      ]
     },
     "voevody": {
       "title": "Переяславські статті (воєводи в містах)",
@@ -129,7 +134,9 @@
       },
       "ends_on_war": "moscow",
       "replaces": [
-        "pereiaslav"
+        "pereiaslav",
+        "hadiach",
+        "porte_protectorate"
       ]
     },
     "hadiach": {
@@ -150,7 +157,8 @@
       "ends_on_war": "poland",
       "replaces": [
         "pereiaslav",
-        "voevody"
+        "voevody",
+        "porte_protectorate"
       ]
     },
     "crimea_alliance": {
