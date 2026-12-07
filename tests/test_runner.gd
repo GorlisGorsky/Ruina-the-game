@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -448,4 +448,22 @@ func test_reasons() -> bool:
 	var why := g.option_block_reason(ev, 1)
 	check(why.contains("зараз"), "лист пояснює, чому варіант сірий: " + why)
 	check(g.option_block_reason(ev, 0) == "", "доступний варіант без причини")
+	return true
+
+
+func test_descriptions() -> bool:
+	var d := _data()
+	var g := RuinaGame.new(d)
+	g.start("vyhovsky", "chyhyryn", 61)
+	_resolve_events(g)
+	var hadiach: Dictionary = (d.event("hadiach")["options"] as Array)[0]
+	var text := g.describe_option(hadiach)
+	check(text.contains("Гадяцький"), "Гадяч: видно новий договір")
+	check(text.contains("ВІЙНА"), "Гадяч: видно війну з Москвою")
+	check(text.contains("Переяславська"), "Гадяч: видно, що скасує Переяслав")
+	check(text.contains("→"), "видно, яким стане показник")
+	var pushkar: Dictionary = (d.event("pushkar_revolt")["options"] as Array)[0]
+	check(g.describe_option(pushkar).contains("Перемога"), "бій: видно наслідки перемоги й поразки")
+	var rival_opt := {"effects": {"loyalty": {"poltava": -12}, "defect_check": "poltava"}}
+	check(g.describe_option(rival_opt).contains("Полтавський"), "вірність полку описано")
 	return true

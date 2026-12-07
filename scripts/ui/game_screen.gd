@@ -43,7 +43,7 @@ var _letter: LetterView
 var _letter_event_id: String = ""
 var _letter_hidden: bool = false
 ## Кнопки розпоряджень під карткою обраного полку.
-var _regiment_actions: HFlowContainer
+var _regiment_actions: VBoxContainer
 
 
 func _ready() -> void:
@@ -65,9 +65,8 @@ func _ready() -> void:
 	panel.remove_child(regiment_info)
 	vb.add_child(regiment_info)
 	panel.add_child(vb)
-	_regiment_actions = HFlowContainer.new()
-	_regiment_actions.add_theme_constant_override("h_separation", 6)
-	_regiment_actions.add_theme_constant_override("v_separation", 6)
+	_regiment_actions = VBoxContainer.new()
+	_regiment_actions.add_theme_constant_override("separation", 4)
 	vb.add_child(_regiment_actions)
 	map_view.regiment_pressed.connect(_on_regiment_pressed)
 	for line in game.chronicle:
@@ -241,15 +240,24 @@ func _fill_regiment_actions() -> void:
 			cost += ", %d зл." % int(a["money"])
 		var b := Button.new()
 		b.text = "%s · %s" % [a["name"], cost]
-		if reason != "":
-			b.text += "\n" + reason
+		var effects_line := ", ".join(game.describe_effects(a.get("effects", {})))
+		if effects_line != "":
+			b.text += "\n" + effects_line
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size = Vector2(0, 48)
 		b.add_theme_font_size_override("font_size", 18)
 		b.disabled = reason != ""
 		b.tooltip_text = reason if reason != "" else str(a.get("note", ""))
 		b.pressed.connect(_on_regiment_action.bind(str(a["id"]), id))
 		_regiment_actions.add_child(b)
+		if reason != "":
+			var why := Label.new()
+			why.text = "Недоступно. " + reason
+			why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			why.add_theme_font_size_override("font_size", 18)
+			why.add_theme_color_override("font_color", Color(0.55, 0.1, 0.06))
+			_regiment_actions.add_child(why)
 
 
 func _on_regiment_action(action_id: String, regiment_id: String) -> void:
@@ -536,7 +544,7 @@ func _add_action_row(box: VBoxContainer, a: Dictionary) -> void:
 	var effects: Dictionary = a.get("effects", {})
 	if game.flags.has("split") and a.has("effects_after_split"):
 		effects = a["effects_after_split"]
-	var effects_line := UiUtil.effects_text(data, effects)
+	var effects_line := ", ".join(game.describe_effects(effects))
 	if effects_line != "":
 		details = effects_line + (". " + details if details != "" else "")
 	var button := UiUtil.make_button("%s (%s)\n%s" % [a["name"], cost, details])

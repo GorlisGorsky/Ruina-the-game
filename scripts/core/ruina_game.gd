@@ -355,7 +355,16 @@ func battle_event(b: Dictionary, title: String) -> Dictionary:
 	if sich_note != "":
 		lines.append(sich_note)
 	lines.append("Проти нас %s: близько %d тис." % [enemy_name, roundi(enemy)])
-	lines.append("Сили стоять приблизно %.1f : 1 %s. Який буде наказ?" % [ours / maxf(enemy, 0.1), "на нашу користь" if ours >= enemy else "на користь ворога"])
+	lines.append("Сили стоять приблизно %.1f : 1 %s." % [ours / maxf(enemy, 0.1), "на нашу користь" if ours >= enemy else "на користь ворога"])
+	var win := describe_effects(b.get("win", {}), false)
+	if b.has("gain_regiment"):
+		win.append("полк наш")
+	var loss := describe_effects(b.get("loss", {}), false)
+	if not win.is_empty():
+		lines.append("Перемога дасть: %s." % ", ".join(win))
+	if not loss.is_empty():
+		lines.append("Поразка коштуватиме: %s." % ", ".join(loss))
+	lines.append("Який буде наказ?")
 	var options: Array = []
 	for o: Dictionary in bt.get("orders", []):
 		var opt := {"text": o.get("text", ""), "hint": o.get("hint", ""), "order": o.get("id", "")}
@@ -1253,3 +1262,154 @@ func threatened_regiments() -> Array:
 		if b.has("target"):
 			result.append(str(b["target"]))
 	return result
+
+
+# ---------------------------------------------------------------- опис наслідків
+
+## «+5», «−10».
+static func _signed(value: float) -> String:
+	var n := roundi(value)
+	if n > 0:
+		return "+%d" % n
+	if n < 0:
+		return "−%d" % absi(n)
+	return "0"
+
+
+## Зміни показників людською мовою: «Старшина +10 (55 → 65)», «розорення: Полтавський полк +1».
+## with_values — показувати, яким стане показник.
+func describe_effects(effects: Dictionary, with_values: bool = true) -> PackedStringArray:
+	var parts: PackedStringArray = []
+	for key: String in effects:
+		var v: Variant = effects[key]
+		match key:
+			"tension":
+				continue  # прихована шкала
+			"ruin":
+				for id: String in (v as Dictionary):
+					parts.append("розорення: %s полк %s" % [data.regiment(id).get("name", id), _signed(float(v[id]))])
+			"loyalty":
+				for id: String in (v as Dictionary):
+					parts.append("вірність полковника: %s полк %s" % [data.regiment(id).get("name", id), _signed(float(v[id]))])
+			"defect_check":
+				parts.append("%s полк може перейти до суперника, якщо вірність упаде нижче 25" % data.regiment(str(v)).get("name", v))
+			"lose_regiment":
+				parts.append("один полк перейде до суперника")
+			"gain_regiment":
+				parts.append("%s полк перейде під вашу булаву" % data.regiment(str(v)).get("name", v))
+			_:
+				var name := data.stat_name(key).get_slice(",", 0)
+				var d := float(v)
+				if with_values:
+					var now := stat(key)
+					var after := now + d
+					var scales: Array = data.rules.get("scales_0_100", [])
+					if scales.has(key):
+						after = clampf(after, 0.0, 100.0)
+					elif after < 0:
+						after = 0.0
+					parts.append("%s %s (%d → %d)" % [name, _signed(d), roundi(now), roundi(after)])
+				else:
+					parts.append("%s %s" % [name, _signed(d)])
+	return parts
+
+
+## Що змінять прапорці: договори, війни, мир.
+func describe_flags(set_list: Array, clear_list: Array) -> PackedStringArray:
+	var parts: PackedStringArray = []
+	var treaties: Dictionary = data.diplomacy.get("treaties", {})
+	var wars: Dictionary = data.diplomacy.get("wars", {})
+	for f: String in set_list:
+		if treaties.has(f):
+			var tr: Dictionary = treaties[f]
+			var allies: PackedStringArray = []
+			for enemy: String in (tr.get("allies", {}) as Dictionary):
+				allies.append("%d тис. проти %s" % [int(tr["allies"][enemy]), _enemy_gen(enemy)])
+			var line := "діятиме договір «%s»" % tr.get("title", f)
+			if not allies.is_empty():
+				line += ": союзне військо %s" % ", ".join(allies)
+			var yearly := describe_effects(tr.get("per_year", {}), false)
+			if float(tr.get("income", 0)) > 0:
+				yearly.append("Скарбниця +%d" % int(tr["income"]))
+			if not yearly.is_empty():
+				line += "; щороку " + ", ".join(yearly)
+			parts.append(line)
+			for old: String in tr.get("replaces", []):
+				if flags.has(old):
+					parts.append("скасує договір «%s»" % treaties[old].get("title", old))
+		elif f.begins_with("war_") and wars.has(f.trim_prefix("war_")):
+			var p := f.trim_prefix("war_")
+			if not at_war(p):
+				var line := "ВІЙНА з державою «%s»: щороку наступ на прикордонні полки" % wars[p].get("name", p)
+				for t: String in active_treaties():
+					if str(treaties[t].get("ends_on_war", "")) == p:
+						line += "; розірве договір «%s»" % treaties[t].get("title", t)
+				parts.append(line)
+		elif f == "andrusovo":
+			parts.append("Андрусівський поділ: інший берег опиратиметься унії вдвічі сильніше")
+		elif f == "split_delayed":
+			parts.append("розкол відкладено (лише раз за гру)")
+	for f: String in clear_list:
+		if f.begins_with("war_") and at_war(f.trim_prefix("war_")):
+			parts.append("мир із державою «%s»" % wars[f.trim_prefix("war_")].get("name", f))
+		elif treaties.has(f) and flags.has(f):
+			parts.append("скасує договір «%s»" % treaties[f].get("title", f))
+	return parts
+
+
+func _enemy_gen(side: String) -> String:
+	var names := {"moscow": "Москви", "poland": "Корони", "crimea": "орди", "ottomans": "турків", "rival": "суперника з-за Дніпра"}
+	return str(names.get(side, side))
+
+
+## Повний опис наслідків варіанта в листі.
+func describe_option(opt: Dictionary) -> String:
+	var eff := describe_effects(opt.get("effects", {}))
+	var parts: PackedStringArray = []
+	if not eff.is_empty():
+		parts.append(", ".join(eff))
+	parts.append_array(describe_flags(opt.get("set_flags", []), opt.get("clear_flags", [])))
+	if opt.has("chance_flags"):
+		var cf: Dictionary = opt["chance_flags"]
+		var risk := describe_flags(cf.get("flags", []), [])
+		if not risk.is_empty():
+			parts.append("з імовірністю %d %%: %s" % [roundi(float(cf.get("chance", 0.5)) * 100.0), "; ".join(risk)])
+	if opt.has("repeat_next_year_chance"):
+		parts.append("з імовірністю %d %% подія повториться наступного року" % roundi(float(opt["repeat_next_year_chance"]) * 100.0))
+	match str(opt.get("special", "")):
+		"split":
+			parts.append("полки іншого берега відійдуть до суперника; відносини з іншим берегом стануть %d" % int(opt.get("other_bank", 30)))
+		"union_council":
+			parts.append("рада про унію: за вдачі Гетьманщина знову єдина")
+		"deposition_risk":
+			parts.append("ризик 1 з 6 втратити булаву")
+		"peace":
+			parts.append("мир із державою «%s»" % _war_info(str(opt.get("power", ""))).get("name", ""))
+		"continue_war":
+			parts.append("війна триває, рахунок війни скидається до 0")
+		"peace_try":
+			parts.append("спроба миру: 2d6 + рахунок війни × 2 + авторитет/10 ≥ 10")
+	if opt.has("battle"):
+		parts.append(describe_battle(opt["battle"]))
+	for i in parts.size():
+		parts[i] = parts[i].left(1).to_upper() + parts[i].substr(1)
+	return ".\n".join(parts)
+
+
+## Коротко про бій: сили й наслідки перемоги та поразки.
+func describe_battle(b: Dictionary) -> String:
+	var enemy := rival_army if str(b.get("enemy", "")) == "rival" else float(b.get("enemy", 10))
+	enemy *= float(b.get("fortress_mult", 1.0))
+	var ally := float(b.get("ally", 0)) + float(treaty_allies_for(str(b.get("enemy_side", ""))).get("total", 0))
+	var probe := b.duplicate()
+	probe["ally"] = ally
+	var ours := our_strength(probe)
+	var text := "бій: ворог ~%d тис., наша сила ~%d" % [roundi(enemy), roundi(ours)]
+	if ally > 0:
+		text += " (із союзниками %d тис.)" % roundi(ally)
+	var win := describe_effects(b.get("win", {}), false)
+	var loss := describe_effects(b.get("loss", {}), false)
+	if b.has("gain_regiment"):
+		win.append("полк наш")
+	text += ". Перемога: %s. Поразка: %s" % [", ".join(win) if not win.is_empty() else "без наслідків", ", ".join(loss) if not loss.is_empty() else "без наслідків"]
+	return text
