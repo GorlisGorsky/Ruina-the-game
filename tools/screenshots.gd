@@ -56,6 +56,31 @@ func _run() -> void:
 		if game.phase() == "events":
 			break
 	await _shot("09-lyst-%d" % game.year)
+	# Ще кілька років — до графіка в «Літописі» і, якщо партія скінчиться, підсумку.
+	for i in 40:
+		if game.game_over:
+			break
+		var guard := 0
+		while game.phase() == "events" and guard < 30:
+			guard += 1
+			var ev := game.current_event()
+			var picked := false
+			for k in (ev.get("options", []) as Array).size():
+				if game.option_available(ev, k):
+					game.choose_option(k)
+					picked = true
+					break
+			if not picked:
+				game.event_queue.pop_front()
+		if game.game_over:
+			break
+		game.end_year()
+	screen.tabs.current_tab = 5
+	await _shot("10-litopys-grafik")
+	screen.tabs.current_tab = 0
+	screen._letter_hidden = true
+	screen._refresh_letter(game.phase())
+	await _shot("11-pidsumok")
 	quit()
 
 

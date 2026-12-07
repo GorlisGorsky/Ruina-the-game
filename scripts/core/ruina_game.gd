@@ -66,6 +66,8 @@ var goal_state: String = ""
 var goal_news: Dictionary = {}
 ## Додаткові очки влади (нагорода за мету).
 var bonus_power_points: int = 0
+## Показники наприкінці кожного року (графік у «Літописі»).
+var history: Array = []
 var game_over: bool = false
 var victory: bool = false
 var result_title: String = ""
@@ -232,6 +234,8 @@ func end_year() -> void:
 	log_line("[b]Кінець %d року:[/b] %s." % [year, ", ".join(report)])
 
 	_check_goal()
+	history.append({"year": year, "unity": stat("unity"), "money": stat("money"), "tension": -1.0 if flags.has("split") else stat("tension"),
+		"other_bank": stat("other_bank") if flags.has("split") else -1.0, "regiments": controlled_count()})
 	if _check_defeat():
 		changed.emit()
 		return
@@ -1052,6 +1056,22 @@ func _finish() -> void:
 	log_line("[b]%s[/b] %s" % [result_title, result_text])
 
 
+## Підсумковий бал партії: роки при булаві, єдність, полки, унія, мета, перемога.
+func score() -> Dictionary:
+	var parts := {
+		"роки при булаві": (year - int(data.rules.get("start_year", 1657)) + (1 if game_over and victory else 0)) * 3,
+		"єдність": roundi(stat("unity") / 2.0),
+		"полки під булавою": controlled_count() * 2,
+		"унія": 30 if flags.has("united") else 0,
+		"особиста мета": 20 if goal_state == "done" else 0,
+		"державність збережено": 20 if game_over and result_title != "" and (victory or result_title.begins_with("Державність збережено")) else 0,
+	}
+	var total := 0
+	for k: String in parts:
+		total += int(parts[k])
+	return {"total": total, "parts": parts}
+
+
 func _lose(title: String, text: String) -> void:
 	game_over = true
 	victory = false
@@ -1716,6 +1736,9 @@ func _rival_turn() -> void:
 			chosen = a
 			break
 	var id := str(chosen.get("id", "muster"))
+	# Тихі роки: суперник лише збирає військо, без листа (менше однакових листів).
+	if rng.randf() < float(ai.get("quiet_chance", 0.35)):
+		id = "muster"
 	if id == "envoy" and stat("other_bank") < 30:
 		id = "agitate"
 	var own: Array = []
@@ -1749,8 +1772,11 @@ func _rival_turn() -> void:
 			]
 		"muster":
 			rival_army += 2.0
-			opts = [{"text": "Взяти до відома", "effects": {}}]
-			text += " Тепер у нього близько %d тис." % roundi(rival_army)
+			for a: Dictionary in acts:
+				if a.get("id", "") == "muster":
+					text = str(a.get("text", "")).format({"rival": str(rival_character.get("name", "Суперник"))})
+			log_line("%s Тепер у нього близько %d тис." % [text, roundi(rival_army)])
+			return
 		"raid":
 			opts = [
 				{"text": "Вислати погоню (мораль −3)", "requires": [["army", ">=", 5]], "effects": {"morale": -3, "population": -3, "other_bank": -3}},

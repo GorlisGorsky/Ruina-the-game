@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -405,14 +405,27 @@ func test_rival_turn() -> bool:
 	g.begin_year()
 	g.choose_option(0)
 	_resolve_events(g)
-	g._rival_turn()
-	check(not g.rival_news.is_empty(), "суперник щороку щось робить")
+	var tries := 0
+	while g.rival_news.is_empty() and tries < 20:
+		tries += 1
+		g._rival_turn()
+	check(not g.rival_news.is_empty(), "суперник діє листом (не кожного року)")
 	g.begin_year()
 	var found := false
 	for ev: Dictionary in g.event_queue:
 		if ev.get("id", "") == "rival_news":
 			found = true
 	check(found, "звістки з-за Дніпра приходять листом")
+	# 0.3.9: «збирає військо» — лише рядок у літописі, без листа.
+	var quiet := 0
+	for i in 40:
+		g.rival_news = {}
+		var before := g.rival_army
+		g._rival_turn()
+		if g.rival_news.is_empty():
+			quiet += 1
+			check(g.rival_army > before, "тихий рік: військо суперника росте")
+	check(quiet > 5 and quiet < 40, "частина років без листа з-за Дніпра (%d з 40)" % quiet)
 	_resolve_events(g)
 	# Зрада полку з низькою вірністю
 	var own := ""
@@ -865,4 +878,23 @@ func test_hetmans() -> bool:
 		if k.do_action("crimea_raid"):
 			raids_ok += 1
 	check(raids_ok == 5 and k.stat("crimea_raids") >= 1, "Сірко ходить на Крим (вдалих: %d)" % int(k.stat("crimea_raids")))
+	return true
+
+
+## 0.3.9: графік літопису й підсумковий бал.
+func test_history_and_score() -> bool:
+	var g := RuinaGame.new(_data())
+	g.start("somko", "pereiaslav", 4)
+	var years := 0
+	while not g.game_over and years < 5:
+		_resolve_events(g)
+		if g.game_over:
+			break
+		_simple_ai(g)
+		g.end_year()
+		years += 1
+	check(g.history.size() == years, "щороку один запис у графіку (%d / %d)" % [g.history.size(), years])
+	check((g.history[0] as Dictionary).has("unity"), "запис має єдність")
+	var sc := g.score()
+	check(int(sc["total"]) > 0 and (sc["parts"] as Dictionary).has("унія"), "бал рахується з частин")
 	return true

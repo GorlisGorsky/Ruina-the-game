@@ -50,6 +50,10 @@ var _letter_hidden: bool = false
 var _regiment_actions: VBoxContainer
 ## Перше натискання «Завершити рік» з невитраченою владою лише попереджає.
 var _confirm_end: bool = false
+## Графік партії над літописом.
+var _chart: HistoryChart
+## Рекорд уже записано (щоб не писати двічі).
+var _record_saved: bool = false
 
 
 func _ready() -> void:
@@ -75,6 +79,14 @@ func _ready() -> void:
 	_regiment_actions.add_theme_constant_override("separation", 4)
 	vb.add_child(_regiment_actions)
 	map_view.regiment_pressed.connect(_on_regiment_pressed)
+	var chron_panel := chronicle.get_parent()
+	var chron_box := VBoxContainer.new()
+	chron_panel.remove_child(chronicle)
+	_chart = HistoryChart.new()
+	chron_box.add_child(_chart)
+	chronicle.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	chron_box.add_child(chronicle)
+	chron_panel.add_child(chron_box)
 	for line in game.chronicle:
 		chronicle.append_text(line + "\n")
 	game.logged.connect(_on_logged)
@@ -125,6 +137,8 @@ func _refresh() -> void:
 	ruler_label.tooltip_text = "Столиця — %s" % data.regiment(game.capital_id).get("city", "")
 	ruler_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	power_label.text = "Влада %d" % game.power_points
+	var y0 := int(data.rules.get("start_year", 1657))
+	_chart.set_history(game.history, y0, y0 + game.max_turns - 1)
 	_refresh_map()
 
 	var phase := game.phase()
@@ -408,6 +422,23 @@ func _show_result() -> void:
 	_add_header(year_box, game.result_title)
 	_add_text(year_box, game.result_text)
 	_add_text(year_box, "Рік: %d. Єдність: %d. Полків під булавою: %d." % [game.year, roundi(game.stat("unity")), game.controlled_count()])
+	var sc := game.score()
+	var cid := str(game.character.get("id", ""))
+	var best := _best_score(cid)
+	if not _record_saved:
+		_record_saved = true
+		if int(sc["total"]) > best:
+			_save_best(cid, int(sc["total"]))
+	var lines: PackedStringArray = []
+	lines.append("[b]Підсумковий бал: %d[/b]%s" % [int(sc["total"]), "  [color=#2f6b1f][b]Новий рекорд за цього гетьмана![/b][/color]" if int(sc["total"]) > best else "  (рекорд — %d)" % best])
+	var parts: PackedStringArray = []
+	for k: String in sc["parts"]:
+		if int(sc["parts"][k]) != 0:
+			parts.append("%s %d" % [k, int(sc["parts"][k])])
+	lines.append("[i]%s[/i]" % ", ".join(parts))
+	lines.append("")
+	lines.append("[b]А в історії:[/b] %s гетьманував %s. %s" % [game.character.get("name", ""), game.character.get("years", ""), _history_note()])
+	_add_text(year_box, "\n".join(lines))
 	var again := UiUtil.make_button("Почати нову партію")
 	again.pressed.connect(_on_new_game)
 	year_box.add_child(again)
@@ -778,6 +809,8 @@ func _enemy_short(side: String) -> String:
 
 ## Стрілка зміни показника до кінця року для верхньої панелі.
 func _delta_mark(key: String, fc: Dictionary) -> String:
+	if game.game_over:
+		return ""
 	var d := game.forecast_change(key, fc)
 	if absf(d) < 0.5:
 		return ""
@@ -845,3 +878,36 @@ static func _num(v: float) -> String:
 	if is_equal_approx(v, roundf(v)):
 		return str(roundi(v))
 	return ("%.1f" % v).replace(".", ",")
+
+
+# ---------------------------------------------------------------- рекорди
+
+const RECORDS_PATH := "user://records.cfg"
+
+
+func _best_score(cid: String) -> int:
+	var cfg := ConfigFile.new()
+	if cfg.load(RECORDS_PATH) != OK:
+		return 0
+	return int(cfg.get_value("best", cid, 0))
+
+
+func _save_best(cid: String, value: int) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(RECORDS_PATH)
+	cfg.set_value("best", cid, value)
+	cfg.save(RECORDS_PATH)
+
+
+## Коротке порівняння з історією: скільки ви протрималися проти історичного гетьмана.
+func _history_note() -> String:
+	var years := str(game.character.get("years", ""))
+	var last := 0
+	for part in years.replace("–", " ").replace(",", " ").replace("(", " ").split(" ", false):
+		if part.is_valid_int() and int(part) > 1600:
+			last = maxi(last, int(part))
+	if last == 0:
+		return ""
+	if game.year > last:
+		return "Ви втримали булаву на %d р. довше, ніж він в історії." % (game.year - last)
+	return "Історія була до нього не ласкавіша."
