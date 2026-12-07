@@ -56,9 +56,19 @@ func save_to(slot: String, g: RuinaGame = null) -> bool:
 	if f == null:
 		return false
 	var meta := {"label": describe(g), "saved": Time.get_datetime_string_from_system(false, true), "over": g.game_over}
-	f.store_string(var_to_str({"version": SAVE_VERSION, "meta": meta, "state": g.to_save()}))
+	f.store_string(encode({"version": SAVE_VERSION, "meta": meta, "state": g.to_save()}))
 	f.close()
 	return true
+
+
+## Збереження як текст: двійковий Variant у base64 (числа без утрати точності).
+static func encode(v: Variant) -> String:
+	return Marshalls.raw_to_base64(var_to_bytes(v))
+
+
+static func decode(text: String) -> Variant:
+	var raw := Marshalls.base64_to_raw(text.strip_edges())
+	return bytes_to_var(raw) if raw.size() > 0 else null
 
 
 func autosave() -> void:
@@ -74,7 +84,7 @@ func _read(slot: String) -> Dictionary:
 	var f := FileAccess.open(slot_path(slot), FileAccess.READ)
 	if f == null:
 		return {}
-	var v: Variant = str_to_var(f.get_as_text())
+	var v: Variant = decode(f.get_as_text())
 	f.close()
 	if typeof(v) != TYPE_DICTIONARY or int((v as Dictionary).get("version", 0)) != SAVE_VERSION:
 		return {}

@@ -1114,8 +1114,8 @@ func test_saves() -> bool:
 	for i in 6:
 		_resolve_events(g)
 		g.end_year()
-	var text := var_to_str(g.to_save())
-	var back: Variant = str_to_var(text)
+	var text := Marshalls.raw_to_base64(var_to_bytes(g.to_save()))
+	var back: Variant = bytes_to_var(Marshalls.base64_to_raw(text))
 	check(typeof(back) == TYPE_DICTIONARY, "збереження читається")
 	var g2 := RuinaGame.new(d)
 	g2.load_save(back)

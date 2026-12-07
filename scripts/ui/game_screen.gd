@@ -735,6 +735,9 @@ func _add_action_row(box: VBoxContainer, a: Dictionary, fixed_target: String = "
 	var effects_line := ", ".join(game.describe_effects(effects))
 	if effects_line != "":
 		details = effects_line + (". " + details if details != "" else "")
+	var snote := game.season_action_note(a)
+	if snote != "":
+		details += ("\n" if details != "" else "") + "❄ " + snote if game.season == 0 else ("\n" if details != "" else "") + "☀ " + snote
 	var title := str(a["name"])
 	if not (a.get("characters", []) as Array).is_empty():
 		title = "★ " + title + " — лише ваш гетьман"

@@ -446,8 +446,21 @@ func action_pp(a: Dictionary) -> int:
 	return pp
 
 
+## Сезонна поправка розпорядження (rules.seasons.actions.<id>.<сезон>):
+## money_mult, effects (додаткові наслідки), note (пояснення для гравця).
+func season_action_mod(a: Dictionary) -> Dictionary:
+	var by_id: Dictionary = (_season_rules().get("actions", {}) as Dictionary).get(str(a.get("id", "")), {})
+	return by_id.get(season_id(), {})
+
+
+## Рядок про сезон для кнопки розпорядження (порожньо — сезон не впливає).
+func season_action_note(a: Dictionary) -> String:
+	var m := season_action_mod(a)
+	return ("%s: %s" % [season_name(), m["note"]]) if m.has("note") else ""
+
+
 func action_money(a: Dictionary) -> float:
-	var money := float(a.get("money", 0))
+	var money := float(a.get("money", 0)) * float(season_action_mod(a).get("money_mult", 1.0))
 	if str(a.get("special", "")) == "rebuild":
 		money *= float(char_rule("rebuild_cost_mult", 1.0))
 	return money
@@ -982,6 +995,8 @@ func _battle_round_event(battle: Dictionary) -> Dictionary:
 		lines.append("Проти нас %s: близько %d тис. %s" % [enemy_name, roundi(float(battle.get("enemy_value", 10))), str(_enemy_custom(enemy_side).get("custom", ""))])
 		lines.append("Місце бою: %s. Сили стоять приблизно %.1f : 1 %s." % [terrain_name, our_strength(battle) / maxf(float(battle.get("enemy_value", 10)), 0.1),
 			"на нашу користь" if our_strength(battle) >= float(battle.get("enemy_value", 10)) else "на користь ворога"])
+		if str(battle_season().get("text", "")) != "":
+			lines.append("%s: %s" % [season_name(), battle_season()["text"]])
 		var win := describe_effects(battle.get("win", {}), false)
 		if battle.has("gain_regiment"):
 			win.append("полк наш")
@@ -1059,9 +1074,17 @@ func loses_to(ours: String, theirs: String) -> bool:
 	return (_tactic(theirs).get("beats", []) as Array).has(ours)
 
 
+## Пора року в бою (data/battles.json seasons): зимою річки замерзають, навесні грузнуть гармати.
+func battle_season() -> Dictionary:
+	return (data.battles.get("seasons", {}) as Dictionary).get(season_id(), {})
+
+
 func _terrain_mult(t: Dictionary, battle: Dictionary) -> float:
 	var terrain := str(battle.get("terrain", "field"))
+	var bs := battle_season()
+	terrain = str((bs.get("terrain_as", {}) as Dictionary).get(terrain, terrain))
 	var m := float((t.get("terrain", {}) as Dictionary).get(terrain, 1.0))
+	m *= float((bs.get("tactics", {}) as Dictionary).get(str(t.get("id", "")), 1.0))
 	# Захист фортечного полку: фортеця підсилює табір і гармати.
 	var rid := str(battle.get("target", ""))
 	if rid != "" and regiments.has(rid) and bool(data.regiment(rid).get("fortress", false)):
@@ -1264,7 +1287,7 @@ func action_block_reason(action_id: String, target: String = "") -> String:
 	if a.is_empty() or not action_visible(a):
 		return "Невідоме розпорядження."
 	if power_points < action_pp(a):
-		return "Бракує очок влади: треба %d, лишилось %d. Нові очки — наступного року." % [action_pp(a), power_points]
+		return "Бракує очок влади: треба %d, лишилось %d. Нові очки — наступного сезону." % [action_pp(a), power_points]
 	if stat("money") < action_money(a):
 		return "Бракує грошей: треба %d тис. зл., у скарбниці %d." % [ceili(action_money(a)), floori(stat("money"))]
 	for c: Array in a.get("requires", []):
@@ -1386,6 +1409,10 @@ func do_action(action_id: String, target: String = "") -> bool:
 		effects = effects.duplicate()
 		effects.erase("unity")
 	_apply_action_effects(effects)
+	var smod := season_action_mod(a)
+	if smod.has("effects"):
+		_apply_action_effects(smod["effects"])
+		log_line("%s: %s" % [season_name(), smod.get("note", "")])
 	for f: String in (a.get("set_timed_flags", {}) as Dictionary):
 		set_timed_flag(f, int(a["set_timed_flags"][f]))
 	var label := str(a.get("name", action_id))
