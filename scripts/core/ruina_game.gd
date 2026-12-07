@@ -178,37 +178,16 @@ func end_year() -> void:
 	var report: PackedStringArray = []
 	var split := flags.has("split")
 
-	# (а) зсув єдності від станів
-	var w := 0.0
-	var weights: Dictionary = rules.get("estate_weights", {})
-	for estate: String in weights:
-		w += float(weights[estate]) * stat(estate)
-	var shift := roundi((w - 50.0) / 5.0)
-	# (б) спад «Руїна»
-	var decline := int(rules.get("unity_decline_after_split", 5)) if split else int(rules.get("unity_decline", 3))
-	add_stat("unity", shift - decline)
-	report.append("єдність %+d" % (shift - decline))
-
-	# (в) гроші
-	var income := float(income_breakdown()["core"])
-	var at_war := not active_wars().is_empty()
-	add_stat("money", income)
-	report.append("скарбниця %+.1f" % income)
-
-	# (г) населення
-	var pop_change := -float(rules.get("population_loss_war", 0.03)) if at_war else float(rules.get("population_growth_peace", 0.01))
-	add_stat("population", stat("population") * pop_change)
-	if at_war:
+	# (а)–(д) єдність, гроші, населення, Січ, податок, особисті й договірні щорічні зміни.
+	# Ті самі числа показує прогноз (year_parts), тож гравець бачить їх заздалегідь.
+	var parts := year_parts()
+	for key: String in parts:
+		for p: Array in parts[key]:
+			add_stat(key, float(p[1]))
+	report.append("єдність %+d" % roundi(_sum_parts(parts.get("unity", []))))
+	report.append("скарбниця %+.1f" % _sum_parts(parts.get("money", [])))
+	if not active_wars().is_empty():
 		add_stat("war_years", 1)
-
-	var tax_info: Dictionary = (rules.get("tax_rates", {}) as Dictionary).get(tax_rate, {})
-	# (ґ) Січ, (д) ставка податку, особисті й щорічні ефекти
-	add_stat("sich", float(rules.get("sich_drift", -4)))
-	add_stat("commoners", float(tax_info.get("commoners", 0)))
-	if flags.has("voevody"):
-		add_stat("commoners", -2)
-	for key: String in per_year_bonus:
-		add_stat(key, float(per_year_bonus[key]))
 
 	# (е) напруга до розколу або опір суперника після
 	var tension_rules: Dictionary = rules.get("tension", {})
@@ -237,7 +216,6 @@ func end_year() -> void:
 	if flags.has("crimea_alliance") and stat("crimea") < 40:
 		flags.erase("crimea_alliance")
 		log_line("Хан розірвав союз: орда знову дивиться на наші полки як на здобич.")
-	_treaties_year()
 	_regiments_year()
 	_ai_declare_wars()
 	if split and not flags.has("united"):
@@ -254,6 +232,117 @@ func end_year() -> void:
 		changed.emit()
 		return
 	begin_year()
+
+
+## Щорічні зміни, які end_year застосує напевно, без кубиків:
+## показник -> [[причина, зміна], ...]. Нульові зміни пропущено.
+func year_parts() -> Dictionary:
+	var rules := data.rules
+	var parts := {}
+	var split := flags.has("split")
+	var w := 0.0
+	var weights: Dictionary = rules.get("estate_weights", {})
+	for estate: String in weights:
+		w += float(weights[estate]) * stat(estate)
+	_part(parts, "unity", "настрій станів", roundi((w - 50.0) / 5.0))
+	var decline := int(rules.get("unity_decline_after_split", 5)) if split else int(rules.get("unity_decline", 3))
+	_part(parts, "unity", "Руїна" + (" після розколу" if split else ""), -decline)
+	var inc := income_breakdown()
+	var money_names := {"taxes": "податки з полків", "base": "митá й оренди", "upkeep": "утримання полків",
+		"mercenaries": "найманці", "war": "війни", "treaties": "договори"}
+	for k: String in money_names:
+		_part(parts, "money", str(money_names[k]), float(inc.get(k, 0)))
+	var at_war := not active_wars().is_empty()
+	var pop_change := -float(rules.get("population_loss_war", 0.03)) if at_war else float(rules.get("population_growth_peace", 0.01))
+	_part(parts, "population", "війна" if at_war else "мирний приріст", stat("population") * pop_change)
+	_part(parts, "sich", "Січ віддаляється від гетьмана", float(rules.get("sich_drift", -4)))
+	var tax_info: Dictionary = (rules.get("tax_rates", {}) as Dictionary).get(tax_rate, {})
+	_part(parts, "commoners", "податок «%s»" % str(tax_info.get("name", tax_rate)), float(tax_info.get("commoners", 0)))
+	if flags.has("voevody"):
+		_part(parts, "commoners", "московські воєводи", -2.0)
+	for key: String in per_year_bonus:
+		_part(parts, key, "гетьман і столиця", float(per_year_bonus[key]))
+	var treaties: Dictionary = data.diplomacy.get("treaties", {})
+	for t: String in active_treaties():
+		var per_year: Dictionary = treaties[t].get("per_year", {})
+		for key: String in per_year:
+			_part(parts, key, str(treaties[t].get("title", t)).get_slice(" (", 0), float(per_year[key]))
+	return parts
+
+
+## Прогноз кінця року: year_parts і ще те, що залежить від кубиків чи полків
+## (напруга в середньому, опір суперника, окуповані й бунтівні полки).
+func forecast() -> Dictionary:
+	var parts := year_parts()
+	var rules := data.rules
+	var tension_rules: Dictionary = rules.get("tension", {})
+	if not flags.has("split"):
+		if year <= int(tension_rules.get("check_to", 1663)):
+			_part(parts, "tension", "ворожнеча берегів (у середньому)", float(tension_rules.get("per_year", 10)) + 7.0)
+			_part(parts, "tension", "гетьман", float(character.get("tension_per_year", 0)))
+			var low_unity: Dictionary = tension_rules.get("accel_low_unity", {})
+			var unity_after := stat("unity") + _sum_parts(parts.get("unity", []))
+			if unity_after < float(low_unity.get("below", 40)):
+				_part(parts, "tension", "низька єдність", float(low_unity.get("add", 4)))
+			var low_st: Dictionary = tension_rules.get("accel_low_starshyna", {})
+			if stat("starshyna") < float(low_st.get("below", 30)):
+				_part(parts, "tension", "невдоволена старшина", float(low_st.get("add", 3)))
+	elif not flags.has("united"):
+		var resistance := float(rules.get("rival", {}).get("resistance", -3))
+		if flags.has("andrusovo"):
+			resistance *= 2.0
+		_part(parts, "other_bank", "опір гетьмана з-за Дніпра", resistance)
+	var rr: Dictionary = rules.get("regiment_status", {})
+	_part(parts, "unity", "окуповані полки", float(rr.get("occupied_unity", -1)) * _count_where("occupied"))
+	_part(parts, "unity", "бунтівні полки", float(rr.get("rebel_unity", -2)) * _count_where("rebel"))
+	return parts
+
+
+## Підсумок прогнозу для показника з урахуванням меж 0–100.
+func forecast_change(key: String, parts: Dictionary = {}) -> float:
+	var p := parts if not parts.is_empty() else forecast()
+	var raw := _sum_parts(p.get(key, []))
+	var scales: Array = data.rules.get("scales_0_100", [])
+	if scales.has(key):
+		return clampf(stat(key) + raw, 0.0, 100.0) - stat(key)
+	if key == "population":
+		return maxf(stat(key) + raw, 0.0) - stat(key)
+	return raw
+
+
+## Попередження про втрату булави: порожньо, якщо загрози немає.
+func deposition_warning() -> String:
+	var floor_value := float(data.rules.get("defeat", {}).get("estate_floor", 10))
+	var low: PackedStringArray = []
+	for key in ["starshyna", "cossacks"]:
+		if stat(key) < floor_value:
+			low.append("%s %d" % [data.stat_name(key), roundi(stat(key))])
+	if not low.is_empty():
+		if low_estate_years >= 1:
+			return "Останнє попередження: %s нижче %d уже другий рік. Якщо не підняти до кінця року, вас скинуть." % [", ".join(low), int(floor_value)]
+		return "%s нижче %d. Якщо так буде два роки поспіль, старшина й козацтво скинуть гетьмана." % [", ".join(low), int(floor_value)]
+	var near: PackedStringArray = []
+	for key in ["starshyna", "cossacks"]:
+		if stat(key) < floor_value + 10.0:
+			near.append("%s %d" % [data.stat_name(key), roundi(stat(key))])
+	if not near.is_empty():
+		return "%s ремствує. Нижче %d два роки поспіль — втрата булави." % [", ".join(near), int(floor_value)]
+	return ""
+
+
+func _part(parts: Dictionary, key: String, label: String, value: float) -> void:
+	if absf(value) < 0.05:
+		return
+	if not parts.has(key):
+		parts[key] = []
+	(parts[key] as Array).append([label, value])
+
+
+static func _sum_parts(list: Array) -> float:
+	var total := 0.0
+	for p: Array in list:
+		total += float(p[1])
+	return total
 
 
 # ---------------------------------------------------------------- події

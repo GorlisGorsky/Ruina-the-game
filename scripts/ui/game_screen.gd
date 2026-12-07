@@ -6,6 +6,9 @@ extends Control
 ## У кожному вікні ліворуч показники, праворуч його розпорядження.
 
 const WINDOW_TABS := ["internal", "foreign", "military", "economy"]
+## Порядок показників у прогнозі кінця року.
+const FORECAST_KEYS := ["unity", "money", "population", "starshyna", "gentry", "cossacks", "commoners", "sich",
+	"authority", "moscow", "poland", "crimea", "ottomans", "other_bank", "tension"]
 
 @onready var year_label: Label = %YearLabel
 @onready var resources_label: RichTextLabel = %Resources
@@ -45,6 +48,8 @@ var _letter_event_id: String = ""
 var _letter_hidden: bool = false
 ## Кнопки розпоряджень під карткою обраного полку.
 var _regiment_actions: VBoxContainer
+## Перше натискання «Завершити рік» з невитраченою владою лише попереджає.
+var _confirm_end: bool = false
 
 
 func _ready() -> void:
@@ -74,9 +79,27 @@ func _ready() -> void:
 		chronicle.append_text(line + "\n")
 	game.logged.connect(_on_logged)
 	game.changed.connect(_refresh)
-	end_year_button.pressed.connect(game.end_year)
+	end_year_button.pressed.connect(_on_end_year)
 	new_game_button.pressed.connect(_on_new_game)
 	_refresh()
+
+
+func _on_end_year() -> void:
+	var left := _available_total()
+	if not _confirm_end and game.power_points > 0 and left > 0:
+		_confirm_end = true
+		end_year_button.text = "Ще %d ОВ. Завершити?" % game.power_points
+		hint_label.text = "Лишилось очок влади: %d, доступних розпоряджень: %d. Натисніть ще раз, щоб завершити рік." % [game.power_points, left]
+		return
+	_confirm_end = false
+	game.end_year()
+
+
+func _available_total() -> int:
+	var n := 0
+	for w: String in WINDOW_TABS:
+		n += _available_count(w)
+	return n
 
 
 func _on_logged(text: String) -> void:
@@ -90,10 +113,13 @@ func _on_new_game() -> void:
 
 func _refresh() -> void:
 	year_label.text = "Року %d" % game.year
-	resources_label.text = "Скарбниця [b][color=#e8c56a]%.0f[/color][/b]  Єдність [b][color=#e8c56a]%d[/color][/b]  Люд [b][color=#e8c56a]%d[/color][/b]  Авторитет [b][color=#e8c56a]%d[/color][/b]  Полків [b][color=#e8c56a]%d/%d[/color][/b]" % [
-		game.stat("money"), roundi(game.stat("unity")), roundi(game.stat("population")), roundi(game.stat("authority")),
+	var fc := game.forecast()
+	resources_label.text = "Скарбниця [b][color=#e8c56a]%.0f[/color][/b]%s  Єдність [b][color=#e8c56a]%d[/color][/b]%s  Люд [b][color=#e8c56a]%d[/color][/b]  Авторитет [b][color=#e8c56a]%d[/color][/b]  Полків [b][color=#e8c56a]%d/%d[/color][/b]" % [
+		game.stat("money"), _delta_mark("money", fc), roundi(game.stat("unity")), _delta_mark("unity", fc),
+		roundi(game.stat("population")), roundi(game.stat("authority")),
 		game.controlled_count(), game.regiments.size()]
-	resources_label.tooltip_text = "Авторитет — міжнародний авторитет. " + str(data.windows.get("authority_help", ""))
+	resources_label.tooltip_text = "Стрілки — зміна до кінця року, якщо нічого не робити.\n\n%s\n\nАвторитет — міжнародний авторитет. %s" % [
+		_forecast_plain(fc), str(data.windows.get("authority_help", ""))]
 	ruler_portrait.texture = UiUtil.portrait(str(game.character.get("id", "")))
 	ruler_label.text = str(game.character.get("name", ""))
 	ruler_label.tooltip_text = "Столиця — %s" % data.regiment(game.capital_id).get("city", "")
@@ -116,6 +142,8 @@ func _refresh() -> void:
 	_last_phase = phase
 	_refresh_letter(phase)
 	end_year_button.disabled = phase != "orders"
+	_confirm_end = false
+	end_year_button.text = "Завершити рік"
 	match phase:
 		"events":
 			hint_label.text = "Листів цього року: %d. Дайте відповідь на кожен." % game.event_queue.size()
@@ -323,7 +351,12 @@ func _show_overview() -> void:
 		var id: String = tab_list[i]["id"]
 		lines.append("• %s — доступно %d" % [tab_list[i]["title"], _available_count(id)])
 	lines.append("")
-	lines.append("[b]Прогноз скарбниці:[/b] %s за рік" % _money(float(game.income_breakdown()["total"])))
+	lines.append("[b]Прогноз на кінець року[/b] [i](якщо нічого не робити)[/i]:")
+	var fc := game.forecast()
+	for key: String in FORECAST_KEYS:
+		if not fc.has(key):
+			continue
+		lines.append(_forecast_line(key, fc))
 	var warnings := _warnings()
 	if not warnings.is_empty():
 		lines.append("")
@@ -335,6 +368,9 @@ func _show_overview() -> void:
 
 func _warnings() -> PackedStringArray:
 	var w: PackedStringArray = []
+	var dep := game.deposition_warning()
+	if dep != "":
+		w.append("[b]%s[/b]" % dep)
 	for key in ["unity", "starshyna", "gentry", "cossacks", "commoners", "sich"]:
 		if game.stat(key) < 30:
 			w.append("%s: лише %d" % [data.stat_name(key), roundi(game.stat(key))])
@@ -729,3 +765,47 @@ func _add_text(box: VBoxContainer, bbcode: String, font_size: int = 22) -> void:
 func _enemy_short(side: String) -> String:
 	var names := {"moscow": "Москви", "poland": "Корони", "crimea": "орди", "ottomans": "турків", "rival": "суперника з-за Дніпра"}
 	return str(names.get(side, side))
+
+
+# ---------------------------------------------------------------- прогноз
+
+## Стрілка зміни показника до кінця року для верхньої панелі.
+func _delta_mark(key: String, fc: Dictionary) -> String:
+	var d := game.forecast_change(key, fc)
+	if absf(d) < 0.5:
+		return ""
+	var up := d > 0
+	return " [font_size=16][color=%s]%s%d[/color][/font_size]" % ["#9fd08a" if up else "#f08a72", "▲" if up else "▼", absi(roundi(d))]
+
+
+## Рядок прогнозу: «Єдність 65 → 61 (−4): настрій станів +1, Руїна −3, ...».
+func _forecast_line(key: String, fc: Dictionary) -> String:
+	var d := game.forecast_change(key, fc)
+	var now := game.stat(key)
+	var good := d >= 0.0
+	if key == "tension":
+		good = d <= 0.0
+	var reasons: PackedStringArray = []
+	for p: Array in fc[key]:
+		reasons.append("%s %s" % [str(p[0]), _signed_num(float(p[1]))])
+	return "• %s %d → %d ([color=%s]%s[/color]): %s" % [data.stat_name(key).get_slice(",", 0), roundi(now), roundi(now + d),
+		"#2f6b1f" if good else "#a01010", _signed_num(d), ", ".join(reasons)]
+
+
+func _forecast_plain(fc: Dictionary) -> String:
+	var out: PackedStringArray = []
+	for key: String in FORECAST_KEYS:
+		if not fc.has(key):
+			continue
+		var reasons: PackedStringArray = []
+		for p: Array in fc[key]:
+			reasons.append("%s %s" % [str(p[0]), _signed_num(float(p[1]))])
+		out.append("%s %s: %s" % [data.stat_name(key).get_slice(",", 0), _signed_num(game.forecast_change(key, fc)), ", ".join(reasons)])
+	return "\n".join(out)
+
+
+static func _signed_num(v: float) -> String:
+	var r := roundi(v)
+	if absf(v - r) > 0.05 and absf(v) < 10.0:
+		return ("+%.1f" % v if v > 0 else "−%.1f" % absf(v)).replace(".", ",")
+	return "+%d" % r if r > 0 else ("−%d" % absi(r) if r < 0 else "0")

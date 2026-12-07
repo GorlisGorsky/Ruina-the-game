@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -709,7 +709,8 @@ func test_event_consistency() -> bool:
 	var never: PackedStringArray = []
 	for ev: Dictionary in d.events:
 		var id := str(ev["id"])
-		if id in ["split", "union_chance", "rival_attack"]:
+		# Ремство станів тут не настає: тест тримає старшину й козацтво ≥ 35 (перевірено в test_forecast).
+		if id in ["split", "union_chance", "rival_attack", "starshyna_grumble", "cossacks_grumble"]:
 			continue
 		if not seen.has(id):
 			never.append(id)
@@ -745,3 +746,53 @@ func _event_problem(g: RuinaGame, ev: Dictionary, groups: Dictionary, once_seen:
 	if not in_window:
 		return "поза роками подій"
 	return ""
+
+
+## 0.3.6: прогноз кінця року збігається з тим, що end_year справді робить.
+func test_forecast() -> bool:
+	var d := _data()
+	var checked := 0
+	for c: Dictionary in d.characters:
+		for seed_value in [3, 9]:
+			var g := RuinaGame.new(d)
+			g.start(c["id"], "chyhyryn", seed_value)
+			for y in 6:
+				if g.game_over:
+					break
+				_resolve_events(g)
+				if g.game_over or g.phase() != "orders":
+					break
+				var fc := g.forecast()
+				var money_before := g.stat("money")
+				var unity_before := g.stat("unity")
+				var rebels_before := g._count_where("rebel")
+				var exp_money := g.forecast_change("money", fc)
+				var exp_unity := g.forecast_change("unity", fc)
+				g.end_year()
+				if g.game_over:
+					break
+				check(absf(g.stat("money") - (money_before + exp_money)) < 0.01, "%s %d: скарбниця як у прогнозі (%.1f → %.1f, прогноз %+.1f)" % [c["id"], g.year, money_before, g.stat("money"), exp_money])
+				# Єдність: прогноз точний, якщо за рік не змінився склад бунтівних полків.
+				if g._count_where("rebel") == rebels_before:
+					check(absf(g.stat("unity") - (unity_before + exp_unity)) < 1.01, "%s %d: єдність як у прогнозі (%.0f → %.0f, прогноз %+.0f)" % [c["id"], g.year, unity_before, g.stat("unity"), exp_unity])
+				checked += 1
+	check(checked > 50, "прогноз перевірено на %d роках" % checked)
+	var g2 := RuinaGame.new(d)
+	g2.start("vyhovsky", "chyhyryn", 1)
+	g2.stats["starshyna"] = 8.0
+	check(g2.deposition_warning().contains("два роки"), "попередження про скинення при старшині < 10")
+	g2.low_estate_years = 1
+	check(g2.deposition_warning().begins_with("Останнє попередження"), "останнє попередження на другий рік")
+	g2.stats["starshyna"] = 15.0
+	g2.low_estate_years = 0
+	check(g2.deposition_warning().contains("ремствує"), "старшина ремствує при < 20")
+	g2.event_queue.clear()
+	g2.begin_year()
+	var ids: Array = []
+	for ev: Dictionary in g2.event_queue:
+		ids.append(ev.get("id", ""))
+	check(ids.has("starshyna_grumble"), "лист «Старшина ремствує» при старшині < 20")
+	g2.stats["starshyna"] = 50.0
+	g2.stats["cossacks"] = 50.0
+	check(g2.deposition_warning() == "", "немає попередження, коли стани спокійні")
+	return true

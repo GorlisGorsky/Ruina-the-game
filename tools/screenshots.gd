@@ -40,6 +40,9 @@ func _run() -> void:
 	while game.phase() == "events":
 		game.choose_option(0)
 	await _shot("06-karta-zvit")
+	screen.year_scroll.scroll_vertical = 400
+	await _shot("06b-prognoz")
+	screen.year_scroll.scroll_vertical = 0
 	screen.tabs.current_tab = 2
 	await _shot("07-zovnishnia")
 	screen.tabs.current_tab = 5
