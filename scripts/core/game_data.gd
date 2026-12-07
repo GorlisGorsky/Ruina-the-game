@@ -21,6 +21,8 @@ var battles: Dictionary = {}
 var diplomacy: Dictionary = {}
 ## Історичні постаті з подій: смерть, імена (data/figures.json).
 var figures: Array = []
+## Колода звісток — випадкових подій без вибору (data/news.json).
+var news: Dictionary = {}
 var errors: PackedStringArray = []
 
 
@@ -38,6 +40,7 @@ func load_all() -> bool:
 	battles = _read("battles.json")
 	diplomacy = _read("diplomacy.json")
 	figures = _read("figures.json").get("figures", [])
+	news = _read("news.json")
 	for e in errors:
 		push_error(e)
 	return errors.is_empty()

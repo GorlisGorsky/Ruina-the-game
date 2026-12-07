@@ -46,6 +46,10 @@ var fired_groups: Dictionary = {}
 ## truce_<держава> — перемир'я: її ворожі події не стаються; grudge_<держава> — образа:
 ## її пропозиції не приходять (див. event_conflict).
 var timed_flags: Dictionary = {}
+## Колода звісток (data/news.json, NewsDeck): id картки -> рік, коли її витягли;
+## тег -> рік останньої картки з цим тегом.
+var news_discard: Dictionary = {}
+var news_tags: Dictionary = {}
 var repeat_next_year: Array = []
 var pending_split: bool = false
 var rival_character: Dictionary = {}
@@ -280,7 +284,16 @@ func begin_season() -> void:
 		situational.remove_at(pick)
 		picks += 1
 	_prune_queue()
+	_queue_news()
 	changed.emit()
+
+
+## Звістки ходу з колоди (data/news.json): один лист без вибору в кінці черги,
+## після листів, що вимагають рішення.
+func _queue_news() -> void:
+	var letter := NewsDeck.news_letter(self)
+	if not letter.is_empty():
+		event_queue.append(letter)
 
 
 ## Чи може подія статися в цьому сезоні: поле season (рядок або список) у data/events.json.
@@ -811,6 +824,12 @@ func choose_option(index: int) -> void:
 			changed.emit()
 			return
 		"battle_report":
+			changed.emit()
+			return
+		"news":
+			NewsDeck.log_letter(self, ev)
+			apply_effects(opt.get("effects", {}))
+			_prune_queue()  # звістка могла змінити полки чи показники
 			changed.emit()
 			return
 	fired_once[ev["id"]] = true
@@ -1931,6 +1950,11 @@ func _condition(c: Array) -> bool:
 func _prune_queue() -> void:
 	var kept: Array = []
 	for ev: Dictionary in event_queue:
+		if str(ev.get("id", "")) == "news":
+			var letter := NewsDeck.revalidate(self, ev)
+			if not letter.is_empty():
+				kept.append(letter)
+			continue
 		var from_data := not data.event(str(ev.get("id", ""))).is_empty()
 		if from_data and ev.get("id", "") != "split" and (event_conflict(ev) != "" or not _has_available_option(ev) or not event_still_valid(ev)):
 			continue
