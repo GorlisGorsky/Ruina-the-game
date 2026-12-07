@@ -38,3 +38,9 @@ static func effects_text(data: GameData, effects: Dictionary) -> String:
 		var name := data.stat_name(key).get_slice(",", 0)
 		parts.append("%s %s" % [name, signed(float(effects[key]))])
 	return ", ".join(parts)
+
+
+## Гравірований портрет персонажа (ui/art/portraits/<id>.jpg) або null, якщо його ще немає.
+static func portrait(character_id: String) -> Texture2D:
+	var path := "res://ui/art/portraits/%s.jpg" % character_id
+	return load(path) if ResourceLoader.exists(path) else null

@@ -3,6 +3,7 @@ extends Control
 
 @onready var character_list: VBoxContainer = %CharacterList
 @onready var info: RichTextLabel = %Info
+@onready var portrait: TextureRect = %Portrait
 @onready var next_button: Button = %NextButton
 
 var _buttons: Array = []
@@ -12,6 +13,9 @@ func _ready() -> void:
 	var data := Session.data
 	for c: Dictionary in data.characters:
 		var b := UiUtil.make_button("%s\n%s, %s" % [c["name"], c["title"], c["years"]], 72)
+		b.icon = UiUtil.portrait(str(c["id"]))
+		b.add_theme_constant_override("icon_max_width", 54)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.pressed.connect(_on_character_pressed.bind(str(c["id"]), b))
 		character_list.add_child(b)
 		_buttons.append(b)
@@ -32,6 +36,8 @@ func _on_character_pressed(id: String, button: Button) -> void:
 	next_button.disabled = false
 	var data := Session.data
 	var c := data.character(id)
+	portrait.texture = UiUtil.portrait(id)
+	portrait.visible = portrait.texture != null
 	var lines: PackedStringArray = []
 	lines.append("[font_size=28][b]%s[/b][/font_size]" % c["name"])
 	lines.append("[i]%s, %s[/i]" % [c["title"], c["years"]])

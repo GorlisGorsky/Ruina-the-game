@@ -48,6 +48,13 @@ layout_mode = 2
 theme_type_variation = &"TopYearLabel"
 text = "Року 1657"
 
+[node name="RulerPortrait" type="TextureRect" parent="VBox/TopBar/TopRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(36, 44)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
 [node name="RulerLabel" type="Label" parent="VBox/TopBar/TopRow"]
 unique_name_in_owner = true
 layout_mode = 2

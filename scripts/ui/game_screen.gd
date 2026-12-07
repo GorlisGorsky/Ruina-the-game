@@ -10,6 +10,7 @@ const WINDOW_TABS := ["internal", "foreign", "military", "economy"]
 @onready var year_label: Label = %YearLabel
 @onready var resources_label: RichTextLabel = %Resources
 @onready var ruler_label: Label = %RulerLabel
+@onready var ruler_portrait: TextureRect = %RulerPortrait
 @onready var power_label: Label = %PowerLabel
 @onready var tabs: TabContainer = %Tabs
 @onready var year_box: VBoxContainer = %YearBox
@@ -93,6 +94,7 @@ func _refresh() -> void:
 		game.stat("money"), roundi(game.stat("unity")), roundi(game.stat("population")), roundi(game.stat("authority")),
 		game.own_regiment_count(), game.regiments.size()]
 	resources_label.tooltip_text = "Авторитет — міжнародний авторитет. " + str(data.windows.get("authority_help", ""))
+	ruler_portrait.texture = UiUtil.portrait(str(game.character.get("id", "")))
 	ruler_label.text = "%s · хід %d/%d" % [game.character.get("name", ""), mini(game.turn, game.max_turns), game.max_turns]
 	ruler_label.tooltip_text = "Столиця — %s" % data.regiment(game.capital_id).get("city", "")
 	ruler_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
