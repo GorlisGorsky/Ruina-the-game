@@ -1,15 +1,14 @@
 """Готує кольорові барокові портрети персонажів з гравюр вільного доступу
 (джерела — у CREDITS.md).
 
-    python3 tools/art/portraits.py <тека з оригіналами> <ddcolor_paper_tiny.onnx> [<dreamshaper-8> [<кеш>]]
+    python3 tools/art/portraits.py <тека з оригіналами> <ddcolor_paper_tiny.onnx> [<dreamshaper-8> <control_v11p_sd15_lineart> [<кеш>]]
     ONLY=somko,bohun ... — лише вибрані портрети.
 
 Потрібні onnxruntime і scikit-image. Модель: huggingface.co/ipsilondev/ddcolor-onnx
 (Apache 2.0). Кожен портрет: кадрування, очищення растру друку, колоризація
 нейромережею DDColor, світлотінь і теплий лак, темне тло, позолочена барокова
-рамка ui/art/portrait_frame.png. З третім аргументом (тека моделі DreamShaper 8,
-потрібні torch і diffusers) портрет перемальовує Stable Diffusion img2img олійним
-бароковим живописом; результати кешуються в теці <кеш> (≈2 хв на портрет на CPU).
+рамка ui/art/portrait_frame.png. З моделями DreamShaper 8 і ControlNet lineart (torch, diffusers, controlnet_aux)
+портрет перемальовує Stable Diffusion img2img олійним живописом, тримаючи контури гравюри; результати кешуються в теці <кеш> (≈2 хв на портрет на CPU).
 Рамку малює tools/art/render_art.py.
 Результат — 480x640 JPEG у ui/art/portraits/<id>.jpg.
 """
@@ -29,14 +28,14 @@ A = "Історія України-Русі. 1912. "
 SOURCES = {
     "vyhovsky": (A + "Гетьман Іван Виговський.jpg", (0.08, 0.02, 0.92, 0.78), (0.42, 0.30, 0.16)),
     "yurii_khmelnytsky": (A + "Гетьман Юрий Зіновьєвич Хмельниченко.jpg", (0.06, 0.03, 0.94, 0.80), (0.50, 0.30, 0.15)),
-    "somko": ("Yakym Somko (Portrait print).jpg", (0.04, 0.02, 0.96, 0.98), (0.50, 0.42, 0.26), {"presmooth": 6, "smooth": 0.2, "flesh": 0.85, "coat": (52, 28), "coat_mix": 0.95, "varnish": (0, 0), "chroma": 1.4, "backdrop": 0.9, "strength": 0.42}),
+    "somko": ("Yakym Somko (Portrait print).jpg", (0.04, 0.02, 0.96, 0.98), (0.50, 0.42, 0.26), {"presmooth": 6, "smooth": 0.2, "flesh": 0.85, "coat": (52, 28), "coat_mix": 0.95, "varnish": (0, 0), "chroma": 1.4, "backdrop": 0.9}),
     "teteria": (A + "Гетьман Павло Тетеря.jpg", (0.04, 0.02, 0.90, 0.78), (0.45, 0.30, 0.15)),
     "briukhovetsky": (A + "Гетьман Іван Мартинович Бруховецький.jpg", (0.06, 0.02, 0.94, 0.78), (0.50, 0.27, 0.15)),
     "doroshenko": (A + "Гетьман Петро Дорошенко.jpg", (0.10, 0.02, 0.90, 0.70), (0.56, 0.36, 0.17)),
     "mnohohrishny": (A + "Гетьман Демьян Многогрішний.jpg", (0.06, 0.04, 0.90, 0.74), (0.45, 0.36, 0.16)),
     "samoilovych": (A + "Гетьман Іван Самойлович.jpg", (0.16, 0.06, 0.84, 0.94), (0.48, 0.30, 0.16)),
     "bohun": (A + "Полковник Богун.jpg", (0.12, 0.08, 0.88, 0.88), (0.50, 0.42, 0.18)),
-    "sirko": ("Sirko by Repin.jpg", (0.40, 0.00, 0.92, 0.78), (0.50, 0.45, 0.20), {"keep_colour": True, "seed": 7}),
+    "sirko": ("Sirko by Repin.jpg", (0.40, 0.00, 0.92, 0.78), (0.50, 0.45, 0.20), {"keep_colour": True, "strength": 0.55, "control": 0.7}),
 }
 
 
@@ -152,7 +151,7 @@ PROMPT = ("traditional Ukrainian oil portrait of {desc}, 17th century hetman, cl
           "smooth simple shading, plain dark background")
 NEG = ("photo, photorealistic, modern, cartoon, anime, blurry, deformed face, bad anatomy, extra fingers, text, "
        "watermark, signature, frame, border, lowres, grainy, muddy colors, sepia, curtain, engraving lines, halftone, "
-       "computer, screen")
+       "computer, screen, military uniform, epaulettes, shoulder boards, earrings, jewelry, braids, medals")
 DESC = {
     "vyhovsky": "a Cossack hetman in a brown fur hat, long black moustache, clean-shaven chin, holding a golden hetman's mace bulava",
     "yurii_khmelnytsky": "a young Cossack hetman in a dark fur cap, thin moustache, dark cloak with a cross-shaped clasp",
@@ -160,12 +159,12 @@ DESC = {
     "teteria": "a Cossack hetman with dark hair, long moustache, draped cloak over the shoulder, holding a golden mace",
     "briukhovetsky": "a Cossack hetman in a fur cap, black moustache, dark cloak, holding a staff",
     "doroshenko": "a Cossack hetman with a full brown beard, fur hat with white feather plume, holding a golden mace",
-    "mnohohrishny": "a Cossack hetman in profile with short dark beard and moustache, dark hair, hand on chest, draped cloak",
+    "mnohohrishny": "a Cossack hetman in profile with short dark beard and moustache, short dark hair, hand on chest, simple Cossack zupan and draped cloak",
     "samoilovych": "a stout bald Cossack hetman with a round face, small moustache, heavy cloak with a bow, holding a staff",
     "bohun": "a Cossack colonel in a tall fur hat, long moustache, thick fur coat with ornate buttons",
-    "sirko": "an old Zaporozhian Cossack otaman with grey hair, long white moustache, red coat",
+    "sirko": "an old Zaporozhian Cossack otaman with grey hair, long grey moustache, dark fur cap, red zupan",
 }
-STRENGTH, STEPS, SEED = 0.45, 28, 1657
+STRENGTH, STEPS, SEED = 0.65, 28, 1657
 # Підказки кольору одягу (a, b у CIE Lab) — за зразком, який дав Сергій: чисті насичені кольори.
 COATS = {"vyhovsky": (58, 40), "yurii_khmelnytsky": (12, -34), "somko": (52, 28), "teteria": (-28, 16),
          "briukhovetsky": (10, -30), "doroshenko": (54, 34), "mnohohrishny": (-22, 12), "samoilovych": (52, 36),
@@ -173,22 +172,31 @@ COATS = {"vyhovsky": (58, 40), "yurii_khmelnytsky": (12, -34), "somko": (52, 28)
 
 
 class Painter:
-    def __init__(self, model_dir: str):
+    """Stable Diffusion img2img + ControlNet lineart: контури беруться з гравюри,
+    тож модель перемальовує фактуру й колір, але не вигадує нових деталей."""
+
+    def __init__(self, model_dir: str, controlnet_dir: str):
         import torch
-        from diffusers import StableDiffusionImg2ImgPipeline, DPMSolverMultistepScheduler
+        from diffusers import StableDiffusionControlNetImg2ImgPipeline, ControlNetModel, DPMSolverMultistepScheduler
+        from controlnet_aux import LineartDetector
         torch.set_num_threads(os.cpu_count())
         self.torch = torch
-        self.pipe = StableDiffusionImg2ImgPipeline.from_pretrained(
-            model_dir, variant="fp16", torch_dtype=torch.float32, safety_checker=None, requires_safety_checker=False)
+        cn = ControlNetModel.from_pretrained(controlnet_dir, variant="fp16", torch_dtype=torch.float32)
+        self.pipe = StableDiffusionControlNetImg2ImgPipeline.from_pretrained(
+            model_dir, controlnet=cn, variant="fp16", torch_dtype=torch.float32,
+            safety_checker=None, requires_safety_checker=False)
         self.pipe.scheduler = DPMSolverMultistepScheduler.from_config(
             self.pipe.scheduler.config, algorithm_type="dpmsolver++", use_karras_sigmas=True)
+        self.lineart = LineartDetector.from_pretrained("lllyasviel/Annotators")
 
     def __call__(self, cid: str, init: Image.Image, opts) -> Image.Image:
         size = init.size
+        init = init.resize((512, 672), Image.LANCZOS)
+        ctrl = self.lineart(init, detect_resolution=672, image_resolution=672).resize((512, 672))
         g = self.torch.Generator().manual_seed(opts.get("seed", SEED))
-        img = self.pipe(PROMPT.format(desc=DESC[cid]), image=init.resize((512, 672), Image.LANCZOS),
-                        strength=opts.get("strength", STRENGTH), num_inference_steps=STEPS, guidance_scale=6.5,
-                        negative_prompt=NEG, generator=g).images[0]
+        img = self.pipe(PROMPT.format(desc=DESC[cid]), image=init, control_image=ctrl,
+                        strength=opts.get("strength", STRENGTH), controlnet_conditioning_scale=opts.get("control", 0.9),
+                        num_inference_steps=STEPS, guidance_scale=6.5, negative_prompt=NEG, generator=g).images[0]
         return img.resize(size, Image.LANCZOS)
 
 
@@ -198,8 +206,11 @@ def make(cid: str, src: str, crop, face, opts, frame: Image.Image, colorizer, pa
     if cached and os.path.exists(cached):
         pic = Image.open(cached).convert("RGB").resize((RX * 2 + 8, RY * 2 + 8), Image.LANCZOS)
     else:
-        if painter and cid in COATS and "coat" not in opts:
-            opts = dict(opts, coat=COATS[cid], coat_mix=0.95, varnish=(0, 0), chroma=1.4, backdrop=0.9)
+        if painter:  # однакова підготовка для всіх портретів
+            base = dict(coat_mix=0.95, varnish=(0, 0), chroma=1.4, backdrop=0.9)
+            if cid in COATS:
+                base["coat"] = COATS[cid]
+            opts = dict(base, **opts)
         pic = paint(src, crop, face, opts, colorizer)
         if painter:
             pic = painter(cid, pic, opts)
@@ -213,9 +224,10 @@ def make(cid: str, src: str, crop, face, opts, frame: Image.Image, colorizer, pa
 def main():
     raw, model = sys.argv[1], sys.argv[2]
     sd = sys.argv[3] if len(sys.argv) > 3 else None
-    cache = sys.argv[4] if len(sys.argv) > 4 else None
+    cn = sys.argv[4] if len(sys.argv) > 4 else None
+    cache = sys.argv[5] if len(sys.argv) > 5 else None
     colorizer = Colorizer(model)
-    painter = Painter(sd) if sd else None
+    painter = Painter(sd, cn) if sd else None
     if cache:
         os.makedirs(cache, exist_ok=True)
     os.makedirs(OUT, exist_ok=True)
