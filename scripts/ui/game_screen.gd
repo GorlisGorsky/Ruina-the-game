@@ -5,6 +5,8 @@ extends Control
 ## Події року приходять листами (LetterView) поверх екрана.
 ## У кожному вікні ліворуч показники, праворуч його розпорядження.
 
+## Цілі-полки: такі розпорядження віддають з карти, а не з вкладок.
+const MAP_TARGETS := ["regiment", "rival_regiment", "rebel_regiment", "occupied_regiment"]
 const WINDOW_TABS := ["internal", "foreign", "military", "economy"]
 ## Порядок показників у прогнозі кінця року.
 const FORECAST_KEYS := ["unity", "money", "population", "starshyna", "gentry", "cossacks", "commoners", "sich",
@@ -640,11 +642,18 @@ func _fill_actions(window: String) -> void:
 	_add_header(box, "Розпорядження")
 	if game.phase() == "events":
 		_add_text(box, "[i]Спершу дайте відповідь на листи року (вкладка «Карта»).[/i]", 20)
+	# Дії з полками (призначити полковника, відбудувати, похід…) — лише на карті, у картці полку.
+	var on_map := false
 	# Власне розпорядження гетьмана — першим.
 	for own: bool in [true, false]:
 		for a: Dictionary in data.actions:
 			if game.action_window(a) == window and game.action_visible(a) and own != (a.get("characters", []) as Array).is_empty():
+				if str(a.get("target", "")) in MAP_TARGETS:
+					on_map = true
+					continue
 				_add_action_row(box, a)
+	if on_map:
+		_add_text(box, "[i]Дії з окремими полками — на вкладці «Карта»: торкніться полку.[/i]", 19)
 
 
 func _add_action_row(box: VBoxContainer, a: Dictionary, fixed_target: String = "", use_fixed: bool = false) -> void:
