@@ -50,6 +50,8 @@ var war_started: Dictionary = {}
 ## Листи наступного року: оголошення війн і звістки з-за Дніпра.
 var pending_war_news: Array = []
 var rival_news: Dictionary = {}
+## Полки, що збунтувалися цього року (лист наступного року).
+var pending_rebellions: Array = []
 var low_estate_years: int = 0
 var per_year_bonus: Dictionary = {}
 var game_over: bool = false
@@ -81,7 +83,7 @@ func start(character_id: String, capital: String, seed_value: int = -1) -> void:
 	player_bank = str(capital_data.get("bank", "right"))
 	regiments.clear()
 	for r: Dictionary in data.regiments:
-		regiments[r["id"]] = {"owner": PLAYER, "ruin": int(r["ruin"]), "loyalty": int(r["loyalty"])}
+		regiments[r["id"]] = {"owner": PLAYER, "ruin": int(r["ruin"]), "loyalty": int(r["loyalty"]), "rebel": false}
 	per_year_bonus = (character.get("per_year", {}) as Dictionary).duplicate()
 	flags["pereiaslav"] = true
 	apply_effects(character.get("bonuses", {}))
@@ -113,6 +115,10 @@ func begin_year() -> void:
 	if not rival_news.is_empty():
 		event_queue.append(rival_news)
 		rival_news = {}
+	for rid: String in pending_rebellions:
+		if regiments.has(rid) and bool(regiments[rid].get("rebel", false)):
+			event_queue.append(_rebellion_event(rid))
+	pending_rebellions.clear()
 	var forced := repeat_next_year.duplicate()
 	repeat_next_year.clear()
 	var situational: Array = []
@@ -220,6 +226,7 @@ func end_year() -> void:
 		flags.erase("crimea_alliance")
 		log_line("Хан розірвав союз: орда знову дивиться на наші полки як на здобич.")
 	_treaties_year()
+	_regiments_year()
 	_ai_declare_wars()
 	if split and not flags.has("united"):
 		_rival_turn()
@@ -317,7 +324,7 @@ func choose_option(index: int) -> void:
 			if roll("1d6") == 1:
 				_lose("Раду зі скинення скликано", "Старшина зібрала раду й позбавила вас булави.")
 		"peace":
-			_make_peace(str(opt.get("power", "")))
+			_make_peace(str(opt.get("power", "")), bool(opt.get("return_land", true)))
 		"continue_war":
 			war_score[str(opt.get("power", ""))] = 0
 		"peace_try":
@@ -359,7 +366,13 @@ func battle_event(b: Dictionary, title: String) -> Dictionary:
 	var win := describe_effects(b.get("win", {}), false)
 	if b.has("gain_regiment"):
 		win.append("полк наш")
+	if b.has("retake"):
+		win.append("полк знову наш")
+	if b.has("suppress"):
+		win.append("бунт придушено, полк знову слухає гетьмана")
 	var loss := describe_effects(b.get("loss", {}), false)
+	if b.has("target") and b.has("war") and str(b["target"]) != capital_id:
+		loss.append("розгром або поразка в уже розореному полку — ворог окупує полк")
 	if not win.is_empty():
 		lines.append("Перемога дасть: %s." % ", ".join(win))
 	if not loss.is_empty():
@@ -444,6 +457,18 @@ func _resolve_battle(ev: Dictionary, index: int) -> void:
 		rival_army = maxf(5.0, rival_army - (losses * 1.5 if outcome == "win" else 1.0))
 	if b.has("war"):
 		_war_battle_result(str(b["war"]), key, bool(b.get("campaign", false)))
+		var target := str(b.get("target", ""))
+		if target != "" and target != capital_id and regiments.has(target) and regiments[target]["owner"] == PLAYER:
+			var ruin_before := int(regiments[target]["ruin"])
+			if key == "crushed" or (key in ["loss", "retreat"] and ruin_before >= int(_war_rule("occupy_ruin", 2))):
+				_occupy(target, str(b["war"]))
+	if b.has("retake") and outcome == "win":
+		_liberate(str(b["retake"]))
+	if b.has("suppress"):
+		if outcome == "win":
+			_pacify(str(b["suppress"]), 40)
+		else:
+			add_stat("unity", -2)
 	var effects: Dictionary = {}
 	if outcome == "retreat" and b.has("retreat"):
 		effects = (b["retreat"] as Dictionary).duplicate()
@@ -510,6 +535,18 @@ func action_block_reason(action_id: String, target: String = "") -> String:
 				return "Оберіть свій полк."
 			if a.get("special", "") == "rebuild" and int(regiments[target]["ruin"]) <= 0:
 				return "Цей полк не розорений: відбудовувати нічого."
+		"occupied_regiment":
+			if not regiments.has(target) or occupier(target) == "":
+				return "Оберіть окупований полк (зараз окупованих немає)." if _count_where("occupied") == 0 else "Оберіть окупований полк."
+			if a.get("special", "") == "ransom":
+				var occ := occupier(target)
+				if at_war(occ):
+					return "Під час війни полк не викупити: спершу мир."
+				if stat(occ) < 40.0:
+					return "Відносини з державою «%s» мають бути ≥ 40 (зараз %d)." % [data.powers.get(occ, occ), roundi(stat(occ))]
+		"rebel_regiment":
+			if not regiments.has(target) or not bool(regiments[target].get("rebel", false)):
+				return "Оберіть бунтівний полк (зараз бунтівних немає)." if _count_where("rebel") == 0 else "Оберіть бунтівний полк."
 		"war_power":
 			if active_wars().is_empty():
 				return "Зараз ні з ким немає війни."
@@ -573,6 +610,29 @@ func do_action(action_id: String, target: String = "") -> bool:
 		"lure_colonel":
 			label += ": " + str(data.regiment(target).get("name", "")) + " полк"
 			_lure_colonel(target)
+		"ransom":
+			label += ": " + str(data.regiment(target).get("name", "")) + " полк"
+			add_stat(occupier(target), -5)
+			_liberate(target)
+		"retake":
+			var reg := data.regiment(target)
+			var occ := occupier(target)
+			label += ": " + str(reg.get("name", "")) + " полк"
+			if not at_war(occ):
+				set_flag("war_" + occ)
+			var garrison := float((_war_info(occ).get("army", [12, 20]) as Array)[0]) * 0.6 * (1.2 if reg.get("fortress", false) else 1.0)
+			event_queue.push_front(battle_event({"enemy": garrison, "enemy_side": occ, "war": occ, "retake": target, "campaign": true,
+				"win": {"authority": 4, "unity": 3}, "draw": {"morale": -2}, "loss": {"unity": -3, "morale": -4}},
+				"облога: %s полк" % reg.get("name", "")))
+		"pacify":
+			label += ": " + str(data.regiment(target).get("name", "")) + " полк"
+			_pacify(target, 50)
+		"suppress":
+			var reg2 := data.regiment(target)
+			label += ": " + str(reg2.get("name", "")) + " полк"
+			event_queue.push_front(battle_event({"enemy": float(data.rules.get("regiment_status", {}).get("rebel_army", 7)), "enemy_side": "rebels", "suppress": target,
+				"win": {"cossacks": -2, "ruin": {target: 1}}, "draw": {"unity": -2}, "loss": {"unity": -3, "authority": -2}},
+				"бунт у полку «%s»" % reg2.get("name", "")))
 		"appoint_colonel":
 			regiments[target]["loyalty"] = 75
 			label += ": " + str(data.regiment(target).get("name", "")) + " полк"
@@ -628,7 +688,7 @@ func income_breakdown() -> Dictionary:
 	var own := 0
 	for id: String in regiments:
 		var r: Dictionary = regiments[id]
-		if r["owner"] != PLAYER:
+		if not is_controlled(id):
 			continue
 		own += 1
 		taxes += maxf(0.0, float(data.regiment(id).get("tax", 0)) - float(r["ruin"]))
@@ -655,10 +715,11 @@ func _apply_split(other_bank_relations: float) -> void:
 	flags["split"] = true
 	pending_split = false
 	for id: String in regiments:
-		if data.regiment(id).get("bank", "") != player_bank:
+		if data.regiment(id).get("bank", "") != player_bank and regiments[id]["owner"] == PLAYER:
 			regiments[id]["owner"] = RIVAL
+			regiments[id]["rebel"] = false
 	stats["other_bank"] = other_bank_relations
-	initial_rival_regiments = regiments.size() - own_regiment_count()
+	initial_rival_regiments = rival_regiment_count()
 	rival_army = float(data.rules.get("rival", {}).get("army", 20))
 	var others: Array = []
 	for c: Dictionary in data.characters:
@@ -692,7 +753,8 @@ func _union_council() -> void:
 	if score >= float(u.get("council_target", 7)):
 		flags["united"] = true
 		for id: String in regiments:
-			regiments[id]["owner"] = PLAYER
+			if regiments[id]["owner"] == RIVAL:
+				regiments[id]["owner"] = PLAYER
 		add_stat("unity", 10)
 		log_line("[b]Унія![/b] Рада обох берегів визнала вашу булаву. Гетьманщина знову єдина.")
 	else:
@@ -707,8 +769,8 @@ func _check_defeat() -> bool:
 	if stat("unity") <= 0:
 		_lose("Державність втрачено", "Єдність упала до нуля: полки розійшлися під руку сусідів.")
 		return true
-	if own_regiment_count() < int(d.get("min_regiments", 4)):
-		_lose("Державність втрачено", "Під булавою лишилося надто мало полків.")
+	if controlled_count() < int(d.get("min_regiments", 3)):
+		_lose("Державність втрачено", "Під булавою лишилося менше %d полків: решту окупували сусіди, забрав суперник або охопив бунт." % int(d.get("min_regiments", 3)))
 		return true
 	var floor_value := float(d.get("estate_floor", 10))
 	if stat("starshyna") < floor_value or stat("cossacks") < floor_value:
@@ -782,6 +844,16 @@ func apply_effects(effects: Dictionary) -> void:
 						regiments[id]["loyalty"] = clampi(int(regiments[id]["loyalty"]) + int(effects[key][id]), 0, 100)
 			"defect_check":
 				_defect_check(str(effects[key]))
+			"rebel_regiment":
+				var rid := str(effects[key])
+				if rid == "random":
+					rid = _random_own_regiment()
+				if rid != "":
+					_rebel(rid, "")
+			"pacify":
+				_pacify(str(effects[key]), 45)
+			"liberate":
+				_liberate(str(effects[key]))
 			_:
 				add_stat(key, float(effects[key]))
 
@@ -804,13 +876,41 @@ func _gain_regiment(id: String) -> void:
 	regiments[id]["owner"] = PLAYER
 	regiments[id]["loyalty"] = mini(int(regiments[id]["loyalty"]), 50)
 	log_line("%s полк знову під нашою булавою." % data.regiment(id).get("name", id))
-	var rival_left := regiments.size() - own_regiment_count()
+	var rival_left := rival_regiment_count()
 	if flags.has("split") and not flags.has("united") and rival_left * 2 < initial_rival_regiments:
 		flags["united"] = true
 		for rid: String in regiments:
-			regiments[rid]["owner"] = PLAYER
+			if regiments[rid]["owner"] == RIVAL:
+				regiments[rid]["owner"] = PLAYER
 		add_stat("unity", 5)
 		log_line("[b]Суперник упав![/b] Решта полків з-за Дніпра визнала вашу булаву. Гетьманщина знову єдина.")
+
+
+## Полки, що справді слухають гетьмана: свої й не бунтівні.
+func controlled_count() -> int:
+	var n := 0
+	for id: String in regiments:
+		if is_controlled(id):
+			n += 1
+	return n
+
+
+func is_controlled(id: String) -> bool:
+	return regiments.has(id) and regiments[id]["owner"] == PLAYER and not bool(regiments[id].get("rebel", false))
+
+
+func rival_regiment_count() -> int:
+	var n := 0
+	for id: String in regiments:
+		if regiments[id]["owner"] == RIVAL:
+			n += 1
+	return n
+
+
+## Хто тримає полк: player, rival або ключ держави-окупанта.
+func occupier(id: String) -> String:
+	var o := str(regiments.get(id, {}).get("owner", PLAYER))
+	return o if o != PLAYER and o != RIVAL else ""
 
 
 func own_regiment_count() -> int:
@@ -941,6 +1041,10 @@ func set_flag(f: String) -> void:
 		_start_war(f.trim_prefix("war_"))
 	var treaties: Dictionary = data.diplomacy.get("treaties", {})
 	if treaties.has(f):
+		var partner := str(treaties[f].get("ends_on_war", ""))
+		for id: String in regiments:
+			if partner != "" and occupier(id) == partner:
+				_liberate(id)
 		for other: String in treaties[f].get("replaces", []):
 			if flags.has(other):
 				flags.erase(other)
@@ -968,9 +1072,13 @@ func _start_war(power: String) -> void:
 	log_line("[b]Війна![/b] %s — тепер ворог. Чекайте наступу на прикордонні полки." % _war_info(power).get("name", power))
 
 
-func _make_peace(power: String) -> void:
+func _make_peace(power: String, return_land: bool = true) -> void:
 	if not at_war(power):
 		return
+	if return_land and int(war_score.get(power, 0)) >= 0:
+		for id: String in regiments:
+			if occupier(id) == power:
+				_liberate(id)
 	clear_flag(str(_war_info(power).get("flag", "war_" + power)))
 	stats[power] = maxf(stat(power), _war_rule("relations_after_peace", 30))
 	log_line("[b]Мир.[/b] Війну з державою «%s» завершено." % _war_info(power).get("name", power))
@@ -1136,7 +1244,7 @@ func _peace_event(power: String, favourable: bool) -> Dictionary:
 			],
 		}
 	var opts: Array = [
-		{"text": "Прийняти тяжкий мир", "effects": {"money": -12, "authority": -10, "unity": -5}, "special": "peace", "power": power},
+		{"text": "Прийняти тяжкий мир", "effects": {"money": -12, "authority": -10, "unity": -5}, "special": "peace", "power": power, "return_land": false},
 		{"text": "Битися до останнього", "effects": {"morale": 5, "commoners": -5}, "special": "continue_war", "power": power},
 	]
 	if power == "moscow":
@@ -1295,6 +1403,12 @@ func describe_effects(effects: Dictionary, with_values: bool = true) -> PackedSt
 				parts.append("%s полк може перейти до суперника, якщо вірність упаде нижче 25" % data.regiment(str(v)).get("name", v))
 			"lose_regiment":
 				parts.append("один полк перейде до суперника")
+			"rebel_regiment":
+				parts.append("полк може збунтуватися" if str(v) == "random" else "%s полк збунтується" % data.regiment(str(v)).get("name", v))
+			"pacify":
+				parts.append("%s полк повернеться до послуху" % data.regiment(str(v)).get("name", v))
+			"liberate":
+				parts.append("%s полк повернеться під булаву" % data.regiment(str(v)).get("name", v))
 			"gain_regiment":
 				parts.append("%s полк перейде під вашу булаву" % data.regiment(str(v)).get("name", v))
 			_:
@@ -1384,7 +1498,15 @@ func describe_option(opt: Dictionary) -> String:
 		"deposition_risk":
 			parts.append("ризик 1 з 6 втратити булаву")
 		"peace":
-			parts.append("мир із державою «%s»" % _war_info(str(opt.get("power", ""))).get("name", ""))
+			var pw := str(opt.get("power", ""))
+			var line := "мир із державою «%s»" % _war_info(pw).get("name", "")
+			var held := 0
+			for id: String in regiments:
+				if occupier(id) == pw:
+					held += 1
+			if held > 0:
+				line += "; окуповані полки (%d) %s" % [held, "повернуться" if bool(opt.get("return_land", true)) and int(war_score.get(pw, 0)) >= 0 else "лишаться за ворогом"]
+			parts.append(line)
 		"continue_war":
 			parts.append("війна триває, рахунок війни скидається до 0")
 		"peace_try":
@@ -1411,5 +1533,106 @@ func describe_battle(b: Dictionary) -> String:
 	var loss := describe_effects(b.get("loss", {}), false)
 	if b.has("gain_regiment"):
 		win.append("полк наш")
+	if b.has("retake"):
+		win.append("полк знову наш")
+	if b.has("suppress"):
+		win.append("бунт придушено")
 	text += ". Перемога: %s. Поразка: %s" % [", ".join(win) if not win.is_empty() else "без наслідків", ", ".join(loss) if not loss.is_empty() else "без наслідків"]
 	return text
+
+
+# ---------------------------------------------------------------- окупація й бунти
+
+func _occupy(id: String, power: String) -> void:
+	regiments[id]["owner"] = power
+	regiments[id]["rebel"] = false
+	log_line("[b]Окупація![/b] %s полк зайняло військо держави «%s». Податків і козаків звідти більше немає." % [data.regiment(id).get("name", id), data.powers.get(power, power)])
+
+
+func _liberate(id: String) -> void:
+	if occupier(id) == "":
+		return
+	regiments[id]["owner"] = PLAYER
+	regiments[id]["loyalty"] = maxi(int(regiments[id]["loyalty"]), 50)
+	log_line("%s полк знову під нашою булавою: окупантів вигнано." % data.regiment(id).get("name", id))
+
+
+func _rebel(id: String, reason: String) -> void:
+	if not regiments.has(id) or regiments[id]["owner"] != PLAYER or id == capital_id or bool(regiments[id].get("rebel", false)):
+		return
+	regiments[id]["rebel"] = true
+	regiments[id]["loyalty"] = mini(int(regiments[id]["loyalty"]), int(data.rules.get("regiment_status", {}).get("rebel_loyalty", 15)))
+	add_stat("army", -1)
+	pending_rebellions.append(id)
+	log_line("[b]Бунт![/b] %s полк вийшов з послуху%s. Він не платить податків і не дає козаків." % [data.regiment(id).get("name", id), reason])
+
+
+func _pacify(id: String, loyalty: int) -> void:
+	if not regiments.has(id) or not bool(regiments[id].get("rebel", false)):
+		return
+	regiments[id]["rebel"] = false
+	regiments[id]["loyalty"] = maxi(int(regiments[id]["loyalty"]), loyalty)
+	add_stat("army", 1)
+	log_line("%s полк замирено й повернуто до послуху." % data.regiment(id).get("name", id))
+
+
+func _random_own_regiment(max_loyalty: int = 101) -> String:
+	var ids: Array = []
+	for id: String in regiments:
+		if is_controlled(id) and id != capital_id and int(regiments[id]["loyalty"]) < max_loyalty:
+			ids.append(id)
+	return ids[rng.randi_range(0, ids.size() - 1)] if not ids.is_empty() else ""
+
+
+## Щороку: окуповані й бунтівні полки шкодять єдності, невірні полки бунтують,
+## бунтівні або вщухають, або переходять до суперника.
+func _regiments_year() -> void:
+	var rr: Dictionary = data.rules.get("regiment_status", {})
+	for id: String in regiments:
+		var r: Dictionary = regiments[id]
+		if occupier(id) != "":
+			add_stat("unity", float(rr.get("occupied_unity", -1)))
+		elif bool(r.get("rebel", false)):
+			add_stat("unity", float(rr.get("rebel_unity", -2)))
+			r["loyalty"] = int(r["loyalty"]) + int(rr.get("rebel_calm", 5))
+			if int(r["loyalty"]) >= int(rr.get("calm_at", 45)):
+				_pacify(id, int(r["loyalty"]))
+			elif flags.has("split") and not flags.has("united") and rng.randf() < float(rr.get("rebel_defect_chance", 0.17)):
+				r["owner"] = RIVAL
+				r["rebel"] = false
+				log_line("Бунтівний %s полк присягнув гетьманові з-за Дніпра." % data.regiment(id).get("name", id))
+		elif r["owner"] == PLAYER and id != capital_id and int(r["loyalty"]) < int(rr.get("revolt_below", 20)):
+			if rng.randf() < float(rr.get("revolt_chance", 0.35)):
+				_rebel(id, ": полковник не хоче коритися")
+	if stat("commoners") < float(rr.get("unrest_below", 20)) or stat("cossacks") < float(rr.get("unrest_below", 20)):
+		if rng.randf() < float(rr.get("unrest_chance", 0.3)):
+			var rid := _random_own_regiment(60)
+			if rid != "":
+				_rebel(rid, ": люд не витримав утисків")
+
+
+func _rebellion_event(id: String) -> Dictionary:
+	var reg := data.regiment(id)
+	var name := str(reg.get("name", id))
+	var name_loc := name.trim_suffix("ий") + "ому" if name.ends_with("ий") else name
+	return {
+		"id": "rebellion", "kind": "special", "title": "Бунт у %s полку" % name_loc,
+		"letter": {"from": "Генеральний осавул", "signature": "Осавул генеральний", "place": "З походу", "seal": "starshyna"},
+		"text": "%s полк вийшов з послуху: полковник зачинив місто, податків не шле, козаків не дає. Якщо бунт не вгамувати, полк може перейти до ворога." % name,
+		"options": [
+			{"text": "Придушити силою", "battle": {"enemy": float(data.rules.get("regiment_status", {}).get("rebel_army", 7)), "enemy_side": "rebels", "suppress": id,
+				"win": {"cossacks": -2, "ruin": {id: 1}}, "draw": {"unity": -2}, "loss": {"unity": -3, "authority": -2}}},
+			{"text": "Піти на поступки (8 тис. зл.)", "requires": [["money", ">=", 8]], "effects": {"money": -8, "starshyna": -3, "pacify": id}},
+			{"text": "Чекати, доки бунт ущухне", "effects": {}, "hint": "Бунт триває: єдність −2 щороку; вірність росте на 5 за рік, і при 45 полк ущухне сам. Після розколу полк може перейти до суперника."},
+		],
+	}
+
+
+func _count_where(kind: String) -> int:
+	var n := 0
+	for id: String in regiments:
+		if kind == "occupied" and occupier(id) != "":
+			n += 1
+		elif kind == "rebel" and bool(regiments[id].get("rebel", false)):
+			n += 1
+	return n

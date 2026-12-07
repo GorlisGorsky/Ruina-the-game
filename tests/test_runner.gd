@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -466,4 +466,117 @@ func test_descriptions() -> bool:
 	check(g.describe_option(pushkar).contains("Перемога"), "бій: видно наслідки перемоги й поразки")
 	var rival_opt := {"effects": {"loyalty": {"poltava": -12}, "defect_check": "poltava"}}
 	check(g.describe_option(rival_opt).contains("Полтавський"), "вірність полку описано")
+	return true
+
+
+func test_occupation() -> bool:
+	var d := _data()
+	var g := RuinaGame.new(d)
+	g.start("vyhovsky", "chyhyryn", 71)
+	_resolve_events(g)
+	g.set_flag("war_moscow")
+	# Розгром у наступі — полк окуповано
+	var occupied := false
+	for i in 40:
+		g.event_queue.clear()
+		g.stats["army"] = 1.0
+		g.stats["morale"] = 10.0
+		var b := g._war_offensive_battle("moscow")
+		if str(b["target"]) == g.capital_id:
+			continue
+		g.event_queue = [g.battle_event(b, "тест")]
+		g.choose_option(0)
+		if g.occupier(str(b["target"])) == "moscow":
+			occupied = true
+			break
+	check(occupied, "розгромна поразка — полк окуповано")
+	var occ_id := ""
+	for id: String in g.regiments:
+		if g.occupier(id) == "moscow":
+			occ_id = id
+	check(not g.is_controlled(occ_id), "окупований полк не під булавою")
+	g.regiments[occ_id]["ruin"] = 0
+	var income_before := float(g.income_breakdown()["taxes"])
+	g.regiments[occ_id]["owner"] = RuinaGame.PLAYER
+	check(float(g.income_breakdown()["taxes"]) > income_before, "окупований полк не платить податку")
+	g.regiments[occ_id]["owner"] = "moscow"
+	# Мир після перемог повертає землі
+	g.event_queue.clear()
+	g.war_score["moscow"] = 3
+	g._queue_war_events()
+	check(g.describe_option(g.current_event()["options"][0]).contains("повернуться"), "опис миру каже про повернення полків")
+	g.choose_option(0)
+	check(g.occupier(occ_id) == "", "мир на наших умовах повертає полк")
+	# Тяжкий мир залишає землі ворогові
+	g.set_flag("war_poland")
+	g.regiments[occ_id]["owner"] = "poland"
+	g.war_score["poland"] = -3
+	g.event_queue.clear()
+	g._queue_war_events()
+	g.choose_option(0)
+	check(g.occupier(occ_id) == "poland", "тяжкий мир — полк лишається за ворогом")
+	# Викуп у мирі
+	g.event_queue.clear()
+	g.stats["poland"] = 60.0
+	g.stats["money"] = 50.0
+	g.stats["authority"] = 30.0
+	g.power_points = 5
+	check(g.do_action("ransom_regiment", occ_id), "викуп окупованого полку")
+	check(g.is_controlled(occ_id), "викуплений полк знову наш")
+	# Облога: дія починає бій
+	g.regiments[occ_id]["owner"] = "crimea"
+	g.power_points = 5
+	check(g.do_action("retake_regiment", occ_id), "облога окупованого полку")
+	check(g.at_war("crimea"), "облога без миру — війна")
+	check(g.current_event().get("id", "") == "battle", "облога — це бій")
+	return true
+
+
+func test_rebellion() -> bool:
+	var d := _data()
+	var g := RuinaGame.new(d)
+	g.start("vyhovsky", "chyhyryn", 81)
+	_resolve_events(g)
+	var army := g.stat("army")
+	g.apply_effects({"rebel_regiment": "poltava"})
+	check(bool(g.regiments["poltava"]["rebel"]), "полк збунтувався")
+	check(not g.is_controlled("poltava"), "бунтівний полк не під булавою")
+	check(g.stat("army") < army, "бунтівний полк не дає козаків")
+	g.begin_year()
+	var letter := false
+	for ev: Dictionary in g.event_queue:
+		if ev.get("id", "") == "rebellion":
+			letter = true
+			check(str(ev["title"]).contains("Полтавському"), "назва листа відмінюється")
+	check(letter, "про бунт приходить лист")
+	_resolve_events(g)
+	g.stats["money"] = 50.0
+	g.power_points = 5
+	if bool(g.regiments["poltava"]["rebel"]):
+		check(g.do_action("pacify_regiment", "poltava"), "замирити грошима")
+	check(not bool(g.regiments["poltava"]["rebel"]), "полк знову слухає")
+	# Низька вірність штовхає до бунту
+	var rebelled := false
+	for i in 30:
+		g.regiments["nizhyn"]["loyalty"] = 5
+		g._regiments_year()
+		if bool(g.regiments["nizhyn"]["rebel"]):
+			rebelled = true
+			break
+	check(rebelled, "полк із вірністю 5 бунтує")
+	# Програш: менше 3 полків під булавою
+	var g2 := RuinaGame.new(d)
+	g2.start("bohun", "chyhyryn", 82)
+	_resolve_events(g2)
+	var n := 0
+	for id: String in g2.regiments:
+		if id != "chyhyryn" and id != "cherkasy":
+			if n % 2 == 0:
+				g2.regiments[id]["owner"] = "moscow"
+			else:
+				g2.apply_effects({"rebel_regiment": id})
+			n += 1
+	check(g2.controlled_count() == 2, "під булавою 2 полки")
+	g2.end_year()
+	check(g2.game_over and not g2.victory, "менше 3 полків — поразка")
 	return true

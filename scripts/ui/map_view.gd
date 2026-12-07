@@ -21,6 +21,9 @@ const INK := Color("3b2410")
 const RED := Color("8b1a10")
 const PAPER := Color("f1e4c6")
 const GOLD := Color("c9a040")
+## Колір і підпис окупанта на карті.
+const OCCUPIER_COLORS := {"moscow": Color("6e1f6a"), "poland": Color("b02a2a"), "crimea": Color("2e6b3a"), "ottomans": Color("1d5a7a")}
+const OCCUPIER_SHORT := {"moscow": "Моск.", "poland": "Корона", "crimea": "Крим", "ottomans": "Порта"}
 ## Розмальовка меж полків, як на старих гравірованих картах (номер — поле tint у map.json).
 const TINTS := [Color("c8796b"), Color("8fa86a"), Color("d4a84b"), Color("7f9fb5"), Color("a38bb0"), Color("d08c4e")]
 
@@ -39,6 +42,7 @@ var owners: Dictionary = {}:
 	set(v):
 		owners = v
 		queue_redraw()
+## Стан полку в owners: player, rival, rebel (чорний прапор) або occupied:<держава> (прапор окупанта).
 ## Полки, на які цього року наступає ворог (позначка схрещених шабель).
 var threatened: Array = []:
 	set(v):
@@ -118,6 +122,11 @@ func _draw() -> void:
 		draw_polyline(closed, Color(tint, 0.5), 8.0 * t.get_scale().x, true)
 		for i in closed.size() - 1:
 			draw_dashed_line(closed[i], closed[i + 1], Color(INK, 0.7), 1.0, 4.0)
+		var status := str(owners.get(id, "player"))
+		if status.begins_with("occupied:"):
+			draw_colored_polygon(pts, Color(OCCUPIER_COLORS.get(status.trim_prefix("occupied:"), INK), 0.33))
+		elif status == "rebel":
+			draw_colored_polygon(pts, Color(0.1, 0.05, 0.02, 0.28))
 	draw_texture_rect(RIVERS, map_rect, false)
 
 	for r: Dictionary in _geo.get("regiments", []):
@@ -147,12 +156,19 @@ func _draw() -> void:
 		draw_string(font, at, town, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 		if threatened.has(id):
 			_draw_sabres(pos + Vector2(0, -22) * k, k)
+		var st := str(owners.get(id, "player"))
+		if st == "rebel":
+			_draw_flag(pos + Vector2(-14, -20) * k, k, Color("1a0f08"), "")
+		elif st.begins_with("occupied:"):
+			var occ := st.trim_prefix("occupied:")
+			_draw_flag(pos + Vector2(-14, -20) * k, k, OCCUPIER_COLORS.get(occ, INK), str(OCCUPIER_SHORT.get(occ, "")))
 
 
 func _hatch_kind(id: String) -> String:
 	if id == selected:
 		return "selected"
-	if owners.get(id, "player") != "player":
+	var st := str(owners.get(id, "player"))
+	if st == "rival" or st.begins_with("occupied:"):
 		return "rival"
 	return "right" if _bank.get(id, "right") == "right" else "left"
 
@@ -275,3 +291,16 @@ func _draw_sabres(at: Vector2, k: float) -> void:
 	draw_arc(at, r + 3.0 * k, 0, TAU, 24, RED, 2.0 * k, true)
 	draw_line(at + Vector2(-r, -r) * 0.7, at + Vector2(r, r) * 0.7, RED, 3.0 * k, true)
 	draw_line(at + Vector2(r, -r) * 0.7, at + Vector2(-r, r) * 0.7, RED, 3.0 * k, true)
+
+
+## Прапорець над полком: чорний — бунт, кольоровий із підписом — окупант.
+func _draw_flag(at: Vector2, k: float, color: Color, label: String) -> void:
+	draw_line(at, at + Vector2(0, 18) * k, INK, 2.0 * k, true)
+	var cloth := PackedVector2Array([at, at + Vector2(14, 3) * k, at + Vector2(0, 8) * k])
+	draw_colored_polygon(cloth, color)
+	if label != "":
+		var fs := roundi(15.0 * k)
+		var pos := at + Vector2(-4, -4) * k
+		pos.x -= FONT_TOWN_BOLD.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		draw_string_outline(FONT_TOWN_BOLD, pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(2, roundi(3 * k)), PAPER)
+		draw_string(FONT_TOWN_BOLD, pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, color)

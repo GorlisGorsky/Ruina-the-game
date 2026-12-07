@@ -87,7 +87,8 @@
               "authority": -5,
               "tension": 12,
               "population": -15,
-              "starshyna": -5
+              "starshyna": -5,
+              "rebel_regiment": "poltava"
             }
           }
         },
@@ -679,7 +680,8 @@
               "tension": 12,
               "cossacks": -10,
               "unity": -10,
-              "starshyna": -10
+              "starshyna": -10,
+              "rebel_regiment": "random"
             }
           }
         }
@@ -946,7 +948,8 @@
             "loss": {
               "unity": -10,
               "starshyna": -5,
-              "cossacks": 5
+              "cossacks": 5,
+              "rebel_regiment": "random"
             }
           }
         }
@@ -1157,7 +1160,8 @@
             },
             "loss": {
               "unity": -10,
-              "moscow": -5
+              "moscow": -5,
+              "rebel_regiment": "random"
             }
           }
         },
