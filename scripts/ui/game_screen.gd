@@ -95,7 +95,7 @@ func _refresh() -> void:
 		game.controlled_count(), game.regiments.size()]
 	resources_label.tooltip_text = "Авторитет — міжнародний авторитет. " + str(data.windows.get("authority_help", ""))
 	ruler_portrait.texture = UiUtil.portrait(str(game.character.get("id", "")))
-	ruler_label.text = "%s · хід %d/%d" % [game.character.get("name", ""), mini(game.turn, game.max_turns), game.max_turns]
+	ruler_label.text = str(game.character.get("name", ""))
 	ruler_label.tooltip_text = "Столиця — %s" % data.regiment(game.capital_id).get("city", "")
 	ruler_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	power_label.text = "Влада %d" % game.power_points
@@ -313,7 +313,7 @@ func _regiment_card(id: String) -> String:
 
 
 func _show_overview() -> void:
-	_add_header(year_box, "Звіт канцелярії, %d рік" % game.year)
+	_add_header(year_box, "Звіт канцелярії, %d рік (хід %d з %d)" % [game.year, mini(game.turn, game.max_turns), game.max_turns])
 	var lines: PackedStringArray = []
 	lines.append("Ясновельможний гетьмане! Події року вирішено. Час розпорядитися державою.")
 	lines.append("")
