@@ -99,9 +99,9 @@
     "resistance": -5
   },
   "union": {
+    "_note": "Шлях «Перо і печатка»: рада про унію. relations — відносини з іншим берегом, authority — авторитет (витрачається), protector — найкращі відносини з Москвою, Короною чи Портою.",
     "relations": 65,
     "authority": 30,
-    "army_ratio": 1.2,
     "protector": 70,
     "council_target": 7,
     "fail_relations": -5
@@ -336,6 +336,117 @@
           "note": "переднівок — чернь бідує, чернь −2"
         }
       }
+    }
+  },
+  "two_banks": {
+    "_note": "0.6 «Два береги». Шкала «чий полк» 0–100: 0 — твердо за суперником, 100 — твердо за нами. Для нашого полку це вірність полковника, для полку суперника — 100 − його вірність своєму гетьманові. Полк переходить, коли вірність теперішньому гетьманові падає нижче flip_below (шкала < 25 чи > 75).",
+    "flip_below": 25,
+    "rival_loyalty_from_ours": 110,
+    "rival_loyalty_min": 35,
+    "rival_loyalty_max": 80,
+    "rival_drift": 1,
+    "rival_drift_andrusovo": 2,
+    "paths": {
+      "master": {
+        "name": "Господар",
+        "regiments": 12,
+        "desc": "Під булавою {need} полків із шістнадцяти: решта сама визнає вас."
+      },
+      "sabre": {
+        "name": "Булава і шабля",
+        "share": 0.43,
+        "desc": "Здобути походами {need} полків суперника: його держава розвалиться."
+      },
+      "pen": {
+        "name": "Перо і печатка",
+        "desc": "Відносини з іншим берегом, авторитет і сильний протектор — тоді рада про унію (розпорядження на картці іншого берега)."
+      },
+      "black": {
+        "name": "Гетьман черні",
+        "need": 80,
+        "desc": "Козацтво, чернь і Січ ≥ {need} цілий рік поспіль: прості люди обох берегів самі покличуть вас. Старшина цього не простить (−15).",
+        "seasons": 4,
+        "starshyna": -15
+      }
+    },
+    "rival_side": {
+      "_note": "Суперник як сторона: скарбниця (income на полк за сезон), стратегія з вагами дій. Дії: agitate (шкала нашого полку −agitate), bribe (−bribe, дорожче), consolidate (свій полк +consolidate), muster (+2 тис. війська), campaign (похід на наш полк улітку, якщо військо ≥ campaign_ratio нашого).",
+      "start_money": 10,
+      "income": 0.45,
+      "costs": {
+        "agitate": 4,
+        "bribe": 9,
+        "consolidate": 3,
+        "muster": 5,
+        "campaign": 6
+      },
+      "agitate": [
+        4,
+        7
+      ],
+      "bribe": [
+        8,
+        11
+      ],
+      "consolidate": [
+        8,
+        12
+      ],
+      "campaign_ratio": 1.1,
+      "campaign_seasons": [
+        1,
+        2
+      ],
+      "strategies": {
+        "aggressor": {
+          "name": "Загарбник",
+          "desc": "Збирає військо й ходить походами на наші полки.",
+          "act_chance": 0.6,
+          "weights": {
+            "muster": 3,
+            "campaign": 3,
+            "agitate": 1,
+            "consolidate": 1
+          }
+        },
+        "intriguer": {
+          "name": "Інтриган",
+          "desc": "Підбурює й підкуповує наших полковників.",
+          "act_chance": 0.65,
+          "weights": {
+            "agitate": 3,
+            "bribe": 2,
+            "consolidate": 1,
+            "muster": 1
+          }
+        },
+        "cautious": {
+          "name": "Обережний",
+          "desc": "Тримає свої полки й чекає, доки ми помилимося.",
+          "act_chance": 0.5,
+          "weights": {
+            "consolidate": 3,
+            "muster": 2,
+            "agitate": 1
+          }
+        }
+      },
+      "by_character": {
+        "bohun": "aggressor",
+        "sirko": "aggressor",
+        "briukhovetsky": "aggressor",
+        "doroshenko": "aggressor",
+        "vyhovsky": "intriguer",
+        "teteria": "intriguer",
+        "yurii_khmelnytsky": "intriguer",
+        "samoilovych": "cautious",
+        "somko": "cautious",
+        "mnohohrishny": "cautious"
+      }
+    },
+    "rival_death": {
+      "sway": 15,
+      "new_rival_chance": 0.5
     }
   }
 }
