@@ -618,6 +618,7 @@ func choose_option(index: int) -> void:
 	match str(ev["id"]):
 		"battle":
 			_resolve_battle(ev, index)
+			_prune_queue()  # бій міг змінити полки чи завершити війну
 			changed.emit()
 			return
 		"battle_report":
@@ -1485,10 +1486,56 @@ func _prune_queue() -> void:
 	var kept: Array = []
 	for ev: Dictionary in event_queue:
 		var from_data := not data.event(str(ev.get("id", ""))).is_empty()
-		if from_data and ev.get("id", "") != "split" and (event_conflict(ev) != "" or not _has_available_option(ev)):
+		if from_data and ev.get("id", "") != "split" and (event_conflict(ev) != "" or not _has_available_option(ev) or not event_still_valid(ev)):
+			continue
+		if not from_data and not _dynamic_still_valid(ev):
 			continue
 		kept.append(ev)
 	event_queue = kept
+
+
+## Чи подія з даних досі доречна після рішень, ухвалених цього року раніше:
+## прапорці (війна, договори) і полки мусять і далі відповідати хоч одному її тригеру.
+## Кубики й показники не перевіряються вдруге — лише стан світу.
+func event_still_valid(ev: Dictionary) -> bool:
+	var triggers: Array = ev.get("triggers", [])
+	if triggers.is_empty():
+		return true
+	for t: Dictionary in triggers:
+		if _trigger_state_matches(t):
+			return true
+	return false
+
+
+func _trigger_state_matches(t: Dictionary) -> bool:
+	for rid: String in t.get("regiments_owned", []):
+		if not regiments.has(rid) or regiments[rid]["owner"] != PLAYER:
+			return false
+	var flags_any: Array = t.get("flags_any", [])
+	if not flags_any.is_empty():
+		var any_flag := false
+		for f: String in flags_any:
+			if flags.has(f):
+				any_flag = true
+		if not any_flag:
+			return false
+	for f: String in t.get("flags_required", []):
+		if not flags.has(f):
+			return false
+	for f: String in t.get("flags_forbidden", []):
+		if flags.has(f):
+			return false
+	return true
+
+
+## Листи, які гра складає сама (війна, мир, обов'язки за договором), — лише поки триває
+## та війна чи діє той договір (requires_war, requires_flag).
+func _dynamic_still_valid(ev: Dictionary) -> bool:
+	if ev.has("requires_war") and not at_war(str(ev["requires_war"])):
+		return false
+	if ev.has("requires_flag") and not flags.has(str(ev["requires_flag"])):
+		return false
+	return true
 
 
 ## Чи жива постать і чи не вибула з політики.
@@ -1841,7 +1888,7 @@ func treaty_request_event(t: String) -> Dictionary:
 	if not reqs.is_empty():
 		comply["requires"] = reqs
 	return {
-		"id": "treaty_request", "kind": "special", "title": str(req.get("title", "")),
+		"id": "treaty_request", "kind": "special", "title": str(req.get("title", "")), "requires_flag": t,
 		"letter": {"from": "Генеральний писар", "signature": "Писар генеральний", "place": "З канцелярії", "seal": "starshyna"},
 		"text": "%s\n\nЗа договором «%s». Якщо відмовити й відносини впадуть нижче %d, договір розірветься." % [req.get("text", ""), tr.get("title", t), int(_treaty_rule("break_below", 30))],
 		"options": [comply, refuse],
@@ -1878,7 +1925,7 @@ func _ai_declare_wars() -> void:
 func _war_declared_event(power: String) -> Dictionary:
 	var name := str(_war_info(power).get("name", power))
 	return {
-		"id": "war_news", "kind": "special", "title": "%s оголошує війну" % name,
+		"id": "war_news", "kind": "special", "title": "%s оголошує війну" % name, "requires_war": power,
 		"letter": {"from": "Генеральний писар", "signature": "Писар генеральний", "place": "З канцелярії", "seal": "starshyna"},
 		"text": "Посли повернулися з недоброю звісткою: %s розірвало мир і збирає військо. Наступу чекати на прикордонні полки. Мир можна вибороти перемогами або перемовинами (вкладка «Зовнішня політика»)." % name,
 		"options": [
@@ -1901,7 +1948,9 @@ func _queue_war_events() -> void:
 		elif rng.randf() < float(_war_info(p).get("offensive_chance", 0.8)):
 			var b := _war_offensive_battle(p)
 			if not b.is_empty():
-				event_queue.append(battle_event(b, fill_regiment(str(_war_info(p).get("offensive_title", "Наступ")), str(b["target"]))))
+				var bev := battle_event(b, fill_regiment(str(_war_info(p).get("offensive_title", "Наступ")), str(b["target"])))
+				bev["requires_war"] = p
+				event_queue.append(bev)
 
 
 func fill_regiment(text: String, regiment_id: String) -> String:
@@ -1973,7 +2022,7 @@ func _peace_event(power: String, favourable: bool) -> Dictionary:
 	var name := str(_war_info(power).get("name", power))
 	if favourable:
 		return {
-			"id": "war_peace", "kind": "special", "title": "%s просить миру" % name,
+			"id": "war_peace", "kind": "special", "title": "%s просить миру" % name, "requires_war": power,
 			"letter": {"from": "Генеральний писар", "signature": "Писар генеральний", "place": "З канцелярії", "seal": "starshyna"},
 			"text": "Після наших перемог посли держави «%s» приїхали просити миру й обіцяють відкуп." % name,
 			"options": [
@@ -1989,7 +2038,7 @@ func _peace_event(power: String, favourable: bool) -> Dictionary:
 		opts[0]["set_flags"] = ["voevody"]
 		opts[0]["text"] = "Прийняти тяжкий мир (воєводи в містах)"
 	return {
-		"id": "war_peace", "kind": "special", "title": "%s диктує мир" % name,
+		"id": "war_peace", "kind": "special", "title": "%s диктує мир" % name, "requires_war": power,
 		"letter": {"from": "Генеральний писар", "signature": "Писар генеральний", "place": "З канцелярії", "seal": "starshyna"},
 		"text": "Військо зазнало важких поразок. Держава «%s» готова замиритися, але на своїх умовах." % name,
 		"options": opts,
@@ -2000,7 +2049,7 @@ func _peace_event(power: String, favourable: bool) -> Dictionary:
 func _white_peace_event(power: String) -> Dictionary:
 	var name := str(_war_info(power).get("name", power))
 	return {
-		"id": "war_peace", "kind": "special", "title": "%s втомилася від війни" % name,
+		"id": "war_peace", "kind": "special", "title": "%s втомилася від війни" % name, "requires_war": power,
 		"letter": {"from": "Генеральний писар", "signature": "Писар генеральний", "place": "З канцелярії", "seal": "starshyna"},
 		"text": "Війна з державою «%s» тягнеться %d років. Обидва війська знекровлені, і посли пропонують мир без переможців: кожен лишається при своєму." % [name, year - int(war_started.get(power, year))],
 		"options": [

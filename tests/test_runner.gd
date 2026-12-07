@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -678,6 +678,12 @@ func test_event_consistency() -> bool:
 						var ev := g.current_event()
 						var id := str(ev.get("id", ""))
 						var from_data := not d.event(id).is_empty() and id != "split"
+						if from_data and not g.event_still_valid(ev):
+							bad += 1
+							push_error("%d: подія %s уже не відповідає стану (війна чи договір змінилися цього року)" % [g.year, id])
+						if not from_data and not g._dynamic_still_valid(ev):
+							bad += 1
+							push_error("%d: лист %s про війну чи договір, яких уже немає" % [g.year, id])
 						if from_data:
 							seen[id] = true
 							var problem := _event_problem(g, ev, groups, once_seen)
@@ -975,4 +981,31 @@ func test_diplomacy() -> bool:
 	for pair: Array in ForeignCard.card_actions(g, d, "sich"):
 		sich_ids.append(str(pair[0]["id"]))
 	check(sich_ids.has("sich_pay"), "жалування Січі — на картці Січі")
+	return true
+
+
+
+## Мир, укладений цього року, прибирає з черги інші листи про ту саму війну (історичні теж).
+func test_same_year_peace() -> bool:
+	var d := _data()
+	var g := RuinaGame.new(d)
+	g.start("vyhovsky", "chyhyryn", 3)
+	g.event_queue.clear()
+	g.set_flag("war_moscow")
+	g.stats["war_years"] = 3.0
+	g.war_score["moscow"] = 3
+	g.event_queue.append(g._peace_event("moscow", true))
+	g.event_queue.append(d.event("moscow_peace"))
+	g.event_queue.append(g._white_peace_event("moscow"))
+	check(g.event_queue.size() == 3, "три листи про мир у черзі")
+	g.choose_option(0)
+	check(not g.at_war("moscow"), "мир на наших умовах укладено")
+	check(g.event_queue.is_empty(), "історичний «мир з воєводами» і другий мир зникли з черги")
+	check(not g.flags.has("voevody"), "воєвод у містах немає")
+	# Обов'язок за договором зникає, якщо договір розірвано раніше в тому ж році.
+	g.set_flag("crimea_alliance")
+	g.event_queue.append(g.treaty_request_event("crimea_alliance"))
+	g.flags.erase("crimea_alliance")
+	g._prune_queue()
+	check(g.event_queue.is_empty(), "прохання за розірваним договором не приходить")
 	return true
