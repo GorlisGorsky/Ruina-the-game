@@ -96,7 +96,7 @@
   "rival": {
     "army": 20,
     "army_growth_chance": 0.3333,
-    "resistance": -2
+    "resistance": -5
   },
   "union": {
     "relations": 65,

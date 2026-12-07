@@ -2293,11 +2293,6 @@
       "id": "sukhovii_1668",
       "title": "Запорозький претендент",
       "kind": "historical",
-      "season": [
-        "winter",
-        "spring",
-        "summer"
-      ],
       "letter": {
         "from": "Кошовий отаман",
         "signature": "Кіш Війська Запорозького",
@@ -2305,7 +2300,7 @@
         "seal": "cossacks"
       },
       "once": true,
-      "mandatory": false,
+      "mandatory": true,
       "figures": [
         "sukhovii"
       ],
@@ -2319,7 +2314,7 @@
             [
               "sich",
               "<",
-              45
+              55
             ]
           ]
         }

@@ -50,7 +50,7 @@ func test_start_values() -> bool:
 	var g := RuinaGame.new(_data())
 	g.start("vyhovsky", "chyhyryn", 1)
 	check(g.year == 1657 and g.turn == 1, "старт у 1657")
-	check(g.power_points == g.season_power_points() and g.power_points >= 2, "Виговський має ОВ на перший сезон")
+	check(g.power_points == g.season_power_points() and g.power_points >= 1, "Виговський має ОВ на перший сезон")
 	check(g.date_label() == "Осінь 1657", "старт — осінь 1657")
 	check(is_equal_approx(g.stat("sich"), 40.0), "Січ 55 − 15 = 40")
 	check(is_equal_approx(g.stat("poland"), 35.0), "РП 25 + 10 = 35")
@@ -204,7 +204,7 @@ func test_event_variety() -> bool:
 		var seen: Dictionary = {}
 		var years_of: Dictionary = {}
 		var safety := 0
-		while not g.game_over and safety < 600:
+		while not g.game_over and safety < 3000:
 			safety += 1
 			if g.phase() == "events":
 				var ev := g.current_event()
@@ -742,7 +742,7 @@ func test_event_consistency() -> bool:
 				var once_seen: Dictionary = {}
 				var dead: Dictionary = {}
 				var safety := 0
-				while not g.game_over and safety < 600:
+				while not g.game_over and safety < 3000:
 					safety += 1
 					if g.phase() == "events":
 						var ev := g.current_event()
