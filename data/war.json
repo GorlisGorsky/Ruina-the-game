@@ -203,5 +203,110 @@
     "place": "З табору",
     "seal": "starshyna"
   },
-  "respawn_below_weariness": 50
+  "respawn_below_weariness": 50,
+  "start_arms": {
+    "cavalry": 3,
+    "cannons": 4
+  },
+  "arms": {
+    "_note": "Роди військ: кіннота (тис., частка від війська) і гармати (шт.). Тактика бере силу від свого роду: charge — від частки кінноти, artillery — від гармат, tabir — від піхоти. Множник = base + k × частка (чи гармати), у межах [min, max].",
+    "charge": {
+      "by": "cavalry",
+      "base": 0.75,
+      "k": 1.5,
+      "min": 0.75,
+      "max": 1.3
+    },
+    "artillery": {
+      "by": "cannons",
+      "base": 0.8,
+      "k": 0.03,
+      "min": 0.8,
+      "max": 1.25
+    },
+    "tabir": {
+      "by": "infantry",
+      "base": 0.7,
+      "k": 0.4,
+      "min": 0.7,
+      "max": 1.15
+    },
+    "cavalry_upkeep": 0.4,
+    "cannons_on_rout": 2,
+    "cannons_lost_crushed": 0.5,
+    "siege_cannons": 4
+  },
+  "enemy_arms": {
+    "moscow": {
+      "cavalry": 0.25,
+      "cannons": 12
+    },
+    "poland": {
+      "cavalry": 0.45,
+      "cannons": 6
+    },
+    "crimea": {
+      "cavalry": 1.0,
+      "cannons": 0
+    },
+    "ottomans": {
+      "cavalry": 0.3,
+      "cannons": 20
+    },
+    "other_bank": {
+      "cavalry": 0.2,
+      "cannons": 4
+    },
+    "rival": {
+      "cavalry": 0.2,
+      "cannons": 4
+    },
+    "rebels": {
+      "cavalry": 0.1,
+      "cannons": 0
+    }
+  },
+  "customs": {
+    "_note": "Звичаї ворогів. raid — не облягає, а плюндрує полк і відходить з ясиром (наше військо може перехопити на відході). summer_campaign — ходить лише весною й улітку, восени вертається додому. fast_siege — облога на сезон коротша (не менше 1).",
+    "crimea": {
+      "raid": true
+    },
+    "ottomans": {
+      "summer_campaign": true,
+      "fast_siege": true
+    }
+  },
+  "raid": {
+    "population": -10,
+    "ruin": 1,
+    "yasyr": 10,
+    "return_win": 0.7,
+    "score": -5
+  },
+  "crossings": {
+    "_note": "Через Дніпро — лише з полків-переправ; навесні повінь: переправ немає.",
+    "regiments": [
+      "kyiv",
+      "kaniv",
+      "cherkasy",
+      "chyhyryn"
+    ],
+    "closed_seasons": [
+      1
+    ]
+  },
+  "our_siege": {
+    "base": 1,
+    "fortress": 1,
+    "cannons_bonus_from": 6,
+    "score": 15
+  },
+  "pursuit": {
+    "enemy_losses_share": 0.35,
+    "score": 5,
+    "money": 3,
+    "ambush_chance": 0.25,
+    "ambush_losses": 2.0,
+    "ambush_morale": -4
+  }
 }

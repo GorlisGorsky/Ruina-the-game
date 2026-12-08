@@ -107,6 +107,8 @@ var war_weariness: float = 0.0
 var enemy_weariness: Dictionary = {}
 var campaign_respawn: Dictionary = {}
 var siege_ransoms: Dictionary = {}
+## Наші облоги окупованих полків: полк → скільки сезонів минуло.
+var our_sieges: Dictionary = {}
 ## Листи наступного року: оголошення війн і звістки з-за Дніпра.
 var pending_war_news: Array = []
 var rival_news: Dictionary = {}
@@ -645,7 +647,7 @@ func year_parts() -> Dictionary:
 	_part(parts, "unity", "ім'я гетьмана", -float(char_rule("unity_decline_delta", 0)))
 	var inc := income_breakdown()
 	var money_names := {"taxes": "податки з полків", "base": "митá й оренди", "upkeep": "утримання полків",
-		"mercenaries": "найманці", "war": "війни", "treaties": "договори", "relations": "дружба держав", "patron": "покровитель"}
+		"mercenaries": "найманці", "cavalry": "кіннота", "war": "війни", "treaties": "договори", "relations": "дружба держав", "patron": "покровитель"}
 	for k: String in money_names:
 		_part(parts, "money", str(money_names[k]), float(inc.get(k, 0)))
 	var muster: Dictionary = rules.get("army_muster", {})
@@ -935,6 +937,8 @@ func choose_option(index: int) -> void:
 			set_timed_flag("peace_refused_" + str(opt.get("power", "")), 2)
 		"siege_ransom", "siege_surrender":
 			Campaign.resolve(self, opt)
+		"pursue":
+			Campaign.resolve_pursuit(self, opt)
 		"war_goal":
 			war_goal[str(opt.get("power", ""))] = str(opt.get("goal", ""))
 		"peace_try":
@@ -1083,6 +1087,7 @@ func _battle_round_event(battle: Dictionary) -> Dictionary:
 			if extra > 0.5:
 				who.append("інші — %d тис." % roundi(extra))
 			lines.append(("Союзники: %s." % "; ".join(who)).replace("..", "."))
+		lines.append("У нас %s; у ворога %s." % [Campaign.arms_line(self, "ours"), Campaign.arms_line(self, str(battle.get("enemy_side", "")))])
 		var sich_note := _sich_note()
 		if sich_note != "":
 			lines.append(sich_note)
@@ -1149,6 +1154,11 @@ func _tactic_hint(t: Dictionary, battle: Dictionary) -> String:
 		if (o.get("beats", []) as Array).has(t["id"]):
 			loses.append(str(o.get("name", "")).to_lower())
 	var parts: PackedStringArray = ["б'є: %s; боїться: %s" % [", ".join(beats), ", ".join(loses)]]
+	var am := Campaign.arm_mult(self, str(t["id"]), "ours")
+	if am > 1.01:
+		parts.append("наш рід війська сприяє (+%d %%)" % roundi((am - 1.0) * 100))
+	elif am < 0.99:
+		parts.append("бракує свого роду війська (−%d %%)" % roundi((1.0 - am) * 100))
 	var tm := _terrain_mult(t, battle)
 	if tm > 1.01:
 		parts.append("місцевість сприяє (+%d %%)" % roundi((tm - 1.0) * 100))
@@ -1249,9 +1259,9 @@ func _resolve_battle(ev: Dictionary, index: int) -> void:
 	var ours_t := _tactic(ours_id)
 	var theirs_t := _tactic(theirs_id)
 	var step := _brule("dice_step", 0.05)
-	var ours := our_strength(b) * _terrain_mult(ours_t, b) * (1.0 + step * (roll("2d6") - 7.0))
+	var ours := our_strength(b) * _terrain_mult(ours_t, b) * Campaign.arm_mult(self, ours_id, "ours") * (1.0 + step * (roll("2d6") - 7.0))
 	var enemy_now := maxf(float(b.get("enemy_value", 10)) - float(b.get("enemy_losses", 0)), 0.5)
-	var theirs := enemy_now * _terrain_mult(theirs_t, b) * (1.0 + step * (roll("2d6") - 7.0))
+	var theirs := enemy_now * _terrain_mult(theirs_t, b) * Campaign.arm_mult(self, theirs_id, str(b.get("enemy_side", ""))) * (1.0 + step * (roll("2d6") - 7.0))
 	var verdict := "even"
 	if (ours_t.get("beats", []) as Array).has(theirs_id):
 		ours *= _brule("counter_win", 1.35)
@@ -1321,6 +1331,7 @@ func _finish_battle(ev: Dictionary, b: Dictionary, key: String, losses: float, l
 		"retreat":
 			outcome = "retreat"
 	add_stat("army", -losses)
+	Campaign.arms_after_battle(self, key, losses)
 	if outcome == "win":
 		add_stat("battles_won", 1)
 	var glory := float((Grip.r(self, "glory", {}) as Dictionary).get(key, 0))
@@ -1683,6 +1694,7 @@ func income_breakdown() -> Dictionary:
 		"patron": TwoBanks.patron_money(self),
 		"upkeep": -float(rules.get("upkeep_per_regiment", 2.4)) * own,
 		"mercenaries": -float(rules.get("mercenary_upkeep", 4)) * stat("mercenaries"),
+		"cavalry": -Campaign.cavalry_upkeep(self),
 		"war": -float(rules.get("war_cost", 6)) * active_wars().size(),
 		"treaties": treaty_income(),
 		"relations": relations_income(),
@@ -1922,7 +1934,7 @@ func _clamp(key: String) -> void:
 	var scales: Array = data.rules.get("scales_0_100", [])
 	if scales.has(key):
 		stats[key] = clampf(stat(key), 0.0, 100.0)
-	elif key in ["army", "population", "mercenaries", "training"]:
+	elif key in ["army", "population", "mercenaries", "training", "cavalry", "cannons"]:
 		stats[key] = maxf(stat(key), 0.0)
 
 

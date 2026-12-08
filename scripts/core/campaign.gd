@@ -66,7 +66,7 @@ static func path(game: RuinaGame, from: String, to: String, passable: Callable =
 	while not queue.is_empty():
 		var cur: String = queue.pop_front()
 		for n: String in neighbours(game, cur):
-			if prev.has(n):
+			if prev.has(n) or not edge_open(game, cur, n):
 				continue
 			if n != to and passable.is_valid() and not bool(passable.call(n)):
 				continue
@@ -80,6 +80,20 @@ static func path(game: RuinaGame, from: String, to: String, passable: Callable =
 				return out
 			queue.append(n)
 	return []
+
+
+## Через Дніпро — лише між полками різних берегів по переправі; навесні повінь.
+static func edge_open(game: RuinaGame, a: String, b: String) -> bool:
+	if str(game.data.regiment(a).get("bank", "")) == str(game.data.regiment(b).get("bank", "")):
+		return true
+	return not crossing_closed(game)
+
+
+static func crossing_closed(game: RuinaGame) -> bool:
+	for s: Variant in ((r(game, "crossings", {}) as Dictionary).get("closed_seasons", []) as Array):
+		if int(s) == game.season:
+			return true
+	return false
 
 
 static func distance(game: RuinaGame, from: String, to: String) -> int:
@@ -102,10 +116,12 @@ static func hetman_strength(game: RuinaGame) -> float:
 
 ## Загін не може бути більшим за військо (військо тануло від подій і утримання).
 static func _sync(game: RuinaGame) -> void:
-	if game.hetman_at == "" or not our_passable(game, game.hetman_at):
+	ensure_arms(game)
+	game.stats["cavalry"] = clampf(game.stat("cavalry"), 0.0, game.stat("army"))
+	if game.hetman_at == "" or not can_stand(game, game.hetman_at):
 		game.hetman_at = game.capital_id
 		game.hetman_dest = ""
-	if not game.detachment.is_empty() and not our_passable(game, str(game.detachment["at"])):
+	if not game.detachment.is_empty() and not can_stand(game, str(game.detachment["at"])):
 		game.detachment["at"] = game.hetman_at
 		game.detachment["dest"] = ""
 	if game.detachment.is_empty():
@@ -119,6 +135,68 @@ static func _sync(game: RuinaGame) -> void:
 
 static func our_passable(game: RuinaGame, id: String) -> bool:
 	return game.regiments.has(id) and game.regiments[id]["owner"] == RuinaGame.PLAYER
+
+
+## Полк, який тримає держава, з якою ми воюємо: туди можна йти облогою.
+static func enemy_held(game: RuinaGame, id: String) -> bool:
+	var occ := game.occupier(id)
+	return occ != "" and game.at_war(occ) and is_campaign_power(game, occ)
+
+
+static func can_stand(game: RuinaGame, id: String) -> bool:
+	return our_passable(game, id) or enemy_held(game, id)
+
+
+# ---------------------------------------------------------------- роди військ
+
+## Початкові кіннота й гармати (і для старих збережень).
+static func ensure_arms(game: RuinaGame) -> void:
+	if game.stats.has("cannons"):
+		return
+	for k: String in (r(game, "start_arms", {}) as Dictionary):
+		game.stats[k] = float(r(game, "start_arms", {})[k])
+
+
+## Частки родів: ours — у нас; інакше — у війська держави side.
+static func arms_of(game: RuinaGame, side: String) -> Dictionary:
+	if side == "ours":
+		var army := maxf(game.stat("army"), 1.0)
+		var cav := clampf(game.stat("cavalry") / army, 0.0, 1.0)
+		return {"cavalry": cav, "infantry": 1.0 - cav, "cannons": game.stat("cannons")}
+	var e: Dictionary = (r(game, "enemy_arms", {}) as Dictionary).get(side, {"cavalry": 0.2, "cannons": 4})
+	return {"cavalry": float(e.get("cavalry", 0.2)), "infantry": 1.0 - float(e.get("cavalry", 0.2)), "cannons": float(e.get("cannons", 4))}
+
+
+## Множник тактики від роду війська, що її виконує.
+static func arm_mult(game: RuinaGame, tactic_id: String, side: String) -> float:
+	var spec: Dictionary = (r(game, "arms", {}) as Dictionary).get(tactic_id, {})
+	if spec.is_empty():
+		return 1.0
+	var v := float(arms_of(game, side).get(str(spec.get("by", "")), 0.0))
+	return clampf(float(spec.get("base", 1.0)) + float(spec.get("k", 0.0)) * v, float(spec.get("min", 0.5)), float(spec.get("max", 1.5)))
+
+
+static func arms_line(game: RuinaGame, side: String) -> String:
+	if side == "ours":
+		return "кінноти %s тис., гармат %d" % [tis(game.stat("cavalry")), roundi(game.stat("cannons"))]
+	var a := arms_of(game, side)
+	return "кінноти — %d %%, гармат близько %d" % [roundi(float(a["cavalry"]) * 100), roundi(float(a["cannons"]))]
+
+
+## Кіннота гине з військом пропорційно, гармати — трофей після розгрому ворога й утрата після нашого.
+static func arms_after_battle(game: RuinaGame, key: String, losses: float) -> void:
+	ensure_arms(game)
+	var ar: Dictionary = r(game, "arms", {})
+	var army_before := maxf(game.stat("army") + losses, 1.0)
+	game.stats["cavalry"] = maxf(game.stat("cavalry") - losses * game.stat("cavalry") / army_before, 0.0)
+	if key == "rout":
+		game.add_stat("cannons", float(ar.get("cannons_on_rout", 2)))
+	elif key == "crushed":
+		game.stats["cannons"] = floorf(game.stat("cannons") * (1.0 - float(ar.get("cannons_lost_crushed", 0.5))))
+
+
+static func cavalry_upkeep(game: RuinaGame) -> float:
+	return float(sub(game, "arms", "cavalry_upkeep", 0.4)) * game.stat("cavalry")
 
 
 ## Командир загону: перший урядник-військовик зі старшини або наказний полковник.
@@ -178,9 +256,11 @@ static func move_reason(game: RuinaGame, who: String, to: String) -> String:
 	var at := game.hetman_at if who == "hetman" else str(game.detachment.get("at", ""))
 	if at == to:
 		return "Військо вже тут."
-	if not our_passable(game, to):
+	if not can_stand(game, to):
 		return "Полк не під нашою булавою: військо туди не пройде."
 	if path(game, at, to, func(id: String) -> bool: return our_passable(game, id)).is_empty():
+		if crossing_closed(game):
+			return "Весняна повінь: через Дніпро не переправитися, а іншої дороги немає."
 		return "Дорогу заступають чужі полки."
 	return ""
 
@@ -328,6 +408,7 @@ static func season_tick(game: RuinaGame) -> void:
 	_sync(game)
 	_respawn(game)
 	_move_ours(game)
+	_our_sieges(game)
 	for a: Dictionary in game.armies.duplicate():
 		if game.armies.has(a):
 			_army_turn(game, a)
@@ -348,6 +429,38 @@ static func _respawn(game: RuinaGame) -> void:
 	for p: String in game.active_wars():
 		if is_campaign_power(game, p) and armies_of(game, p).is_empty() and not game.campaign_respawn.has(p):
 			game.campaign_respawn[p] = [game.year + 1, 1]
+
+
+## Наше військо стоїть у полку, який тримає ворог: облога ворожої залоги.
+static func _our_sieges(game: RuinaGame) -> void:
+	for spot: String in game.our_sieges.keys():
+		if not enemy_held(game, spot) or our_force_at(game, spot).is_empty():
+			game.our_sieges.erase(spot)
+	for f: Dictionary in [{"at": game.hetman_at}, {"at": str(game.detachment.get("at", ""))}]:
+		var spot := str(f["at"])
+		if spot == "" or not enemy_held(game, spot) or not army_at(game, spot).is_empty():
+			continue
+		var prog := int(game.our_sieges.get(spot, -1)) + 1
+		game.our_sieges[spot] = prog
+		var need := our_siege_need(game, spot)
+		if prog == 0:
+			game.log_line("[b]Наша облога:[/b] військо стало під %s; залога триматиметься %d %s." % [str(game.data.regiment(spot).get("city_ins", "")), need, RuinaGame.plural(need, "сезон", "сезони", "сезонів")])
+		elif prog >= need:
+			var occ := game.occupier(spot)
+			game.our_sieges.erase(spot)
+			game._liberate(spot)
+			game.add_war_score(occ, int(sub(game, "our_siege", "score", 15)))
+			game.log_line("[b]Залога здалася.[/b] %s знову наш." % str(game.data.regiment(spot).get("city", "")))
+
+
+static func our_siege_need(game: RuinaGame, id: String) -> int:
+	var os: Dictionary = r(game, "our_siege", {})
+	var n := int(os.get("base", 1))
+	if bool(game.data.regiment(id).get("fortress", false)):
+		n += int(os.get("fortress", 1))
+	if game.stat("cannons") >= float(os.get("cannons_bonus_from", 6)):
+		n -= 1
+	return maxi(n, 1)
 
 
 static func _move_ours(game: RuinaGame) -> void:
@@ -396,6 +509,12 @@ static func _army_turn(game: RuinaGame, a: Dictionary) -> void:
 	if int(a.get("rest", 0)) > 0:
 		a["rest"] = int(a["rest"]) - 1
 		return
+	if custom(game, power, "summer_campaign") and game.season == 3:
+		_withdraw(game, a, "похід скінчився: до осені турки вертаються за Дунай")
+		return
+	if bool(a.get("homeward", false)):
+		_go_home(game, a)
+		return
 	# Облога триває.
 	if at != "" and at == str(a.get("target", "")) and int(a.get("siege_need", 0)) > 0:
 		a["siege"] = int(a["siege"]) + 1
@@ -440,7 +559,44 @@ static func _army_turn(game: RuinaGame, a: Dictionary) -> void:
 			_battle(game, a, id, false)
 			return
 	if str(a["at"]) == target:
-		_begin_siege(game, a, target)
+		if custom(game, power, "raid"):
+			_raid(game, a, target)
+		else:
+			_begin_siege(game, a, target)
+
+
+static func custom(game: RuinaGame, power: String, key: String) -> bool:
+	return bool(((r(game, "customs", {}) as Dictionary).get(power, {}) as Dictionary).get(key, false))
+
+
+## Набіг: орда не облягає, а плюндрує полк, жене ясир і вертається до кордону.
+static func _raid(game: RuinaGame, a: Dictionary, id: String) -> void:
+	var rd: Dictionary = r(game, "raid", {})
+	game.add_stat("population", float(rd.get("population", -15)))
+	game.regiments[id]["ruin"] = clampi(int(game.regiments[id]["ruin"]) + int(rd.get("ruin", 1)), 0, 3)
+	game.add_war_score(str(a["power"]), int(rd.get("score", -8)))
+	a["yasyr"] = float(rd.get("yasyr", 15))
+	a["homeward"] = true
+	a["target"] = ""
+	game.log_line("[b]Набіг![/b] %s сплюндрувало %s полк і жене ясир — %d тис. душ — до кордону. Перехопіть орду на відході, поки не пізно." % [
+		army_name(game, str(a["power"])), game.data.regiment(id).get("name", ""), roundi(float(a["yasyr"]))])
+
+
+static func _go_home(game: RuinaGame, a: Dictionary) -> void:
+	var at := str(a.get("at", ""))
+	var entry := str(a.get("entry", ""))
+	if at == "" or at == entry or entry == "":
+		_withdraw(game, a, "з ясиром")
+		return
+	var steps := int(sub(game, "speed", str(a["power"]), 1))
+	for id: String in path(game, at, entry):
+		if steps <= 0:
+			break
+		a["at"] = id
+		steps -= 1
+		if not our_force_at(game, id).is_empty():
+			_battle(game, a, id, false)
+			return
 
 
 static func siege_need(game: RuinaGame, id: String) -> int:
@@ -453,9 +609,16 @@ static func siege_need(game: RuinaGame, id: String) -> int:
 	return n
 
 
+static func siege_need_for(game: RuinaGame, power: String, id: String) -> int:
+	var n := siege_need(game, id)
+	if custom(game, power, "fast_siege"):
+		n -= 1
+	return maxi(n, 1)
+
+
 static func _begin_siege(game: RuinaGame, a: Dictionary, id: String) -> void:
 	a["siege"] = 0
-	a["siege_need"] = siege_need(game, id)
+	a["siege_need"] = siege_need_for(game, str(a["power"]), id)
 	game.regiments[id]["siege"] = str(a["power"])
 	game.log_line("[b]Облога![/b] %s стало під %s." % [army_name(game, str(a["power"])), str(game.data.regiment(id).get("city_ins", ""))])
 	game.event_queue.append(siege_event(game, a, id))
@@ -638,6 +801,13 @@ static func after_battle(game: RuinaGame, b: Dictionary, key: String, losses: fl
 	match key:
 		"rout", "win":
 			ew += float(wr.get("enemy_on_win", 5))
+			if float(a.get("yasyr", 0)) > 0:
+				var back := float(a["yasyr"]) * float(sub(game, "raid", "return_win", 0.7))
+				game.add_stat("population", back)
+				game.log_line("Ясир відбито: %d тис. душ вертаються додому." % roundi(back))
+				a["yasyr"] = 0.0
+			if str(b.get("force", "")) == "hetman":
+				game.event_queue.push_front(pursuit_event(game, a, where))
 			_end_siege(game, a)
 			if float(a["strength"]) < float(r(game, "withdraw_below", 5)) or key == "rout":
 				_withdraw(game, a, "розбите в бою" if key == "rout" else "після поразки")
@@ -654,6 +824,43 @@ static func after_battle(game: RuinaGame, b: Dictionary, key: String, losses: fl
 			pass  # нічия: обидва війська стоять, облога не просувається
 	game.enemy_weariness[power] = clampf(ew, 0.0, 100.0)
 	_sync(game)
+
+
+## Лист після перемоги: гнати розбитого ворога чи ні.
+static func pursuit_event(game: RuinaGame, a: Dictionary, where: String) -> Dictionary:
+	var pu: Dictionary = r(game, "pursuit", {})
+	var power := str(a["power"])
+	return {
+		"id": "pursuit", "kind": "special", "title": "Гнати ворога від %s?" % str(game.data.regiment(where).get("city_gen", "")), "requires_war": power,
+		"letter": {"from": "Генеральний осавул", "signature": "Осавул генеральний", "place": "З поля бою", "seal": "starshyna"},
+		"text": "Ясновельможний гетьмане! %s тікає з поля, кидаючи вози. Кіннота рветься в погоню: доженемо — візьмемо обоз, гармати й полонених. Та на відході ворог любить ставити засідки." % army_name(game, power),
+		"options": [
+			{"text": "Гнати ворога", "special": "pursue", "army": str(a["id"]), "power": power, "effects": {},
+				"hint": "Ворог утратить ще третину війська, рахунок війни +%d, скарбниця +%d, гармата-трофей. Але %d %% — засідка: військо −%s тис., мораль %d." % [
+					int(pu.get("score", 5)), int(pu.get("money", 3)), roundi(float(pu.get("ambush_chance", 0.25)) * 100), tis(float(pu.get("ambush_losses", 2.0))), int(pu.get("ambush_morale", -4))]},
+			{"text": "Не гнати: стати табором і лікувати поранених", "effects": {"morale": 1}},
+		],
+	}
+
+
+static func resolve_pursuit(game: RuinaGame, opt: Dictionary) -> void:
+	var pu: Dictionary = r(game, "pursuit", {})
+	var power := str(opt.get("power", ""))
+	if game.rng.randf() < float(pu.get("ambush_chance", 0.25)):
+		game.add_stat("army", -float(pu.get("ambush_losses", 2.0)))
+		game.add_stat("morale", float(pu.get("ambush_morale", -4)))
+		game.log_line("[b]Засідка![/b] Погоня наскочила на ворожу засідку: військо −%s тис., мораль %d." % [tis(float(pu.get("ambush_losses", 2.0))), int(pu.get("ambush_morale", -4))])
+		return
+	var a := find_army(game, str(opt.get("army", "")))
+	if not a.is_empty():
+		a["strength"] = snappedf(float(a["strength"]) * (1.0 - float(pu.get("enemy_losses_share", 0.35))), 0.1)
+		if float(a["strength"]) < float(r(game, "withdraw_below", 5)):
+			_withdraw(game, a, "розбите в погоні")
+	game.add_war_score(power, int(pu.get("score", 5)))
+	game.add_stat("money", float(pu.get("money", 3)))
+	game.add_stat("cannons", 1)
+	game.enemy_weariness[power] = clampf(float(game.enemy_weariness.get(power, 0.0)) + 5.0, 0.0, 100.0)
+	game.log_line("Погоня вдалася: узято обоз, гармату й полонених.")
 
 
 ## Наше військо після поразки відходить у сусідній свій полк ближче до столиці.
@@ -775,6 +982,8 @@ static func regiment_lines(game: RuinaGame, id: String) -> PackedStringArray:
 		lines.append("[b]Тут стоїть гетьманське військо:[/b] %s тис." % tis(hetman_strength(game)))
 	if not game.detachment.is_empty() and str(game.detachment["at"]) == id:
 		lines.append("[b]Тут стоїть загін:[/b] %s тис., веде %s." % [tis(detachment_strength(game)), commander_name(game, str(game.detachment.get("commander", "")))])
+	if game.our_sieges.has(id):
+		lines.append("[b]Наша облога:[/b] минуло %d з %d %s." % [int(game.our_sieges[id]), our_siege_need(game, id), RuinaGame.plural(our_siege_need(game, id), "сезону", "сезонів", "сезонів")])
 	for a: Dictionary in game.armies:
 		var p := str(a["power"])
 		if str(a.get("at", "")) == id:

@@ -175,6 +175,8 @@ func _score_option(g: RuinaGame, opt: Dictionary) -> float:
 		return 200.0
 	if str(opt.get("special", "")) == "rival_revolt":
 		return 50.0 + float((opt.get("effects", {}) as Dictionary).get("other_bank", 0))
+	if str(opt.get("special", "")) == "pursue":
+		return 3.0 if g.stat("army") > 12 else -1.0
 	if str(opt.get("special", "")) == "bank_lost":
 		return -500.0
 	if str(opt.get("special", "")) == "peace" and str(opt.get("power", "")) == "other_bank":
@@ -448,6 +450,8 @@ func _smart_plan(g: RuinaGame) -> Array:
 	plan.append(["recruit", ""])
 	plan.append(["drill", ""])
 	plan.append(["elders_council", ""])
+	if not g.active_wars().is_empty() and g.stat("cavalry") < g.stat("army") * 0.15 and g.stat("money") > 40 and g.stat("unity") > 50:
+		plan.append(["hire_cavalry", ""])
 	return plan
 
 
