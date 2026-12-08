@@ -25,6 +25,8 @@ var figures: Array = []
 var news: Dictionary = {}
 ## Генеральна старшина: уряди, риси, історичні постаті (data/starshyna.json).
 var starshyna: Dictionary = {}
+## Ласка й привілеї станів (data/estates.json).
+var estates: Dictionary = {}
 var errors: PackedStringArray = []
 
 
@@ -44,6 +46,7 @@ func load_all() -> bool:
 	figures = _read("figures.json").get("figures", [])
 	news = _read("news.json")
 	starshyna = _read("starshyna.json")
+	estates = _read("estates.json")
 	for e in errors:
 		push_error(e)
 	return errors.is_empty()

@@ -188,6 +188,8 @@ static func loyalty_parts(game: RuinaGame, o: Dictionary) -> Array:
 			hunt += float(r(game, "hunt_loyalty", 0.5)) * task_mult(game, h)
 	if hunt > 0.0:
 		out.append(["писар шукає змовників", hunt])
+	if Estates.officer_loyalty(game) > 0.0:
+		out.append(["спадкові маєтності", Estates.officer_loyalty(game)])
 	return out
 
 

@@ -773,6 +773,7 @@ func _fill_actions(window: String) -> void:
 	_clear(box)
 	if window == "internal":
 		_fill_council(box)
+		_fill_estates(box)
 	_add_header(box, "Розпорядження")
 	if game.phase() == "events":
 		_add_text(box, "[i]Спершу дайте відповідь на листи року (вкладка «Карта»).[/i]", 20)
@@ -889,6 +890,56 @@ func _fill_council(box: VBoxContainer) -> void:
 			box.add_child(b)
 	if game.council_debt > 0.0:
 		_add_text(box, "[i]Борг купцям: %d тис. зл. Щосезону сплачуєте купцям %s тис. зл.[/i]" % [roundi(game.council_debt), Council.signed1(-CouncilEvents.debt_payment(game)).trim_prefix("−")], 19)
+
+
+## Ласка й привілеї станів: прохання без очок влади, надання й скасування привілеїв.
+func _fill_estates(box: VBoxContainer) -> void:
+	_add_header(box, "Стани: ласка й привілеї")
+	_add_text(box, "[i]Поки стан задоволений (настрій понад %d), копиться його ласка. Її витрачають на прохання без очок влади. Привілей дає стану постійні вигоди й ласку, але часто коштує булави; надати можна один на рік, скасувати — за очко влади й ціною гніву.[/i]" % int(Estates.r(game, "favour_from", 55)), 19)
+	var orders := game.phase() == "orders"
+	for e: String in Estates.ids(game):
+		var card := VBoxContainer.new()
+		card.add_theme_constant_override("separation", 4)
+		_add_text(card, "[b]%s[/b]: настрій %d, ласка %d (%s за сезон)" % [data.stat_name(e).get_slice(" (", 0), roundi(game.stat(e)), roundi(Estates.favour(game, e)), Council.signed1(Estates.favour_delta(game, e))], 21)
+		for q: Dictionary in Estates.requests(game, e):
+			var why := Estates.request_reason(game, str(q["id"]))
+			var fx := UiUtil.effects_text(data, q.get("effects", {}))
+			if str(q.get("special", "")) == "rebuild":
+				fx = "найрозоренішій полк відбудовано на ступінь"
+			var b := UiUtil.make_button("Попросити (ласка %d): %s\n%s; настрій %s" % [int(q.get("cost", 0)), q.get("title", ""), fx, UiUtil.signed(float(Estates.r(game, "request_mood", -3)))])
+			b.disabled = not orders or why != ""
+			b.tooltip_text = why
+			var qid := str(q["id"])
+			b.pressed.connect(func() -> void: Estates.ask(game, qid))
+			card.add_child(b)
+		for p: Dictionary in Estates.privileges(game, e):
+			var pid := str(p["id"])
+			var on := Estates.granted(game, pid)
+			var lines: PackedStringArray = []
+			lines.append("щороку: " + UiUtil.effects_text(data, p.get("per_year", {})))
+			if float(p.get("grip", 0)) != 0.0:
+				lines.append("ціль булави %s" % UiUtil.signed(float(p["grip"])))
+			var label := ""
+			var why2 := ""
+			if on:
+				label = "Скасувати привілей (1 ОВ): «%s»\nзараз %s; скасування — настрій %s, ласка в нуль" % [p.get("title", ""), "; ".join(lines), UiUtil.signed(float(Estates.r(game, "revoke_mood", -20)))]
+				why2 = Estates.revoke_reason(game, pid)
+			else:
+				label = "Надати привілей: «%s»\n%s; одразу %s" % [p.get("title", ""), "; ".join(lines), UiUtil.effects_text(data, p.get("grant", {}))]
+				why2 = Estates.grant_reason(game, pid)
+			if str(p.get("text", "")) != "":
+				label += "\n" + str(p["text"])
+			var pb := UiUtil.make_button(("✔ " if on else "") + label)
+			pb.disabled = not orders or why2 != ""
+			pb.tooltip_text = why2
+			pb.pressed.connect(func() -> void:
+				if Estates.granted(game, pid):
+					Estates.revoke(game, pid)
+				else:
+					Estates.grant(game, pid))
+			card.add_child(pb)
+		card.add_child(HSeparator.new())
+		box.add_child(card)
 
 
 func _add_action_row(box: VBoxContainer, a: Dictionary, fixed_target: String = "", use_fixed: bool = false) -> void:

@@ -75,6 +75,9 @@ static func pressures(game: RuinaGame) -> Array:
 			angry += (eb - game.stat(e)) * float(c.get("estate_k", 0.3))
 	if angry > 0.0:
 		out.append(["розлючені стани", -angry])
+	var priv := Estates.grip_shift(game)
+	if priv != 0.0:
+		out.append(["привілеї станів", priv])
 	if game.stat("money") < float(c.get("broke_below", 5)):
 		out.append(["платні не плачено", -float(c.get("broke", 6))])
 	return out

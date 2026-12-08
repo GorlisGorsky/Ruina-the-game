@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip", "test_council", "test_council_events"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip", "test_council", "test_council_events", "test_estates"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -1772,4 +1772,48 @@ func test_council_events() -> bool:
 		CouncilEvents.lure(s, oid)
 		tries += 1
 	check(not s.rival_council.has(oid) and s.rival_grip < rg, "урядника суперника переманено, його булава слабша")
+	return true
+
+
+func test_estates() -> bool:
+	var d := _data()
+	var g := RuinaGame.new(d)
+	g.start("vyhovsky", "chyhyryn", 31)
+	while g.phase() == "events":
+		g.choose_option(0)
+	# Ласка копиться, коли стан задоволений.
+	g.stats["gentry"] = 90.0
+	g.favour["gentry"] = 0.0
+	check(Estates.favour_delta(g, "gentry") > 1.5, "шляхта 90 дає ласку (%.1f за сезон)" % Estates.favour_delta(g, "gentry"))
+	g.event_queue.clear()
+	g.end_turn()
+	check(Estates.favour(g, "gentry") > 1.5, "ласка шляхти виросла за сезон")
+	while g.phase() == "events":
+		g.choose_option(0)
+	# Прохання.
+	g.favour["gentry"] = 50.0
+	var m0 := g.stat("money")
+	var pp0 := g.power_points
+	check(Estates.ask(g, "gentry_loan"), "шляхетська позика")
+	check(absf(g.stat("money") - m0 - 12.0) < 0.01 and absf(Estates.favour(g, "gentry") - 0.0) < 0.01 and g.power_points == pp0, "позика: +12 тис., ласка −50, без ОВ")
+	check(not Estates.ask(g, "gentry_loan") and Estates.request_reason(g, "gentry_loan") != "", "без ласки не попросиш")
+	# Привілей: щорічні зміни в прогнозі й булава.
+	var t0 := Grip.target(g)
+	check(Estates.grant(g, "free_elections"), "надано вільний вибір полковників")
+	check(Grip.target(g) < t0, "привілей знижує ціль булави")
+	var seen := false
+	for p: Array in g.year_parts().get("cossacks", []):
+		if str(p[0]).contains("Вільний вибір"):
+			seen = true
+	check(seen, "привілей дає щорічну статтю")
+	check(not Estates.grant(g, "magdeburg"), "другий привілей того самого року — ні")
+	check(not Estates.revoke(g, "free_elections"), "скасувати того самого року — ні")
+	g.year += 1
+	g.power_points = 2
+	var c0 := g.stat("cossacks")
+	check(Estates.revoke(g, "free_elections") and g.stat("cossacks") < c0 - 15.0 and Estates.favour(g, "cossacks") == 0.0, "скасування: гнів козацтва, ласка в нуль")
+	var st := g.to_save()
+	var g2 := RuinaGame.new(d)
+	g2.load_save(st)
+	check(absf(Estates.favour(g2, "gentry") - Estates.favour(g, "gentry")) < 0.01, "ласка переживає збереження")
 	return true

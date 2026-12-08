@@ -225,6 +225,7 @@ func _score_option(g: RuinaGame, opt: Dictionary) -> float:
 # ---------------------------------------------------------------- розпорядження
 
 func _orders(g: RuinaGame, bot: String, rng: RandomNumberGenerator) -> void:
+	_estate_orders(g, bot, rng)
 	_council_orders(g, OS.get_environment("COUNCIL_BOT") if OS.get_environment("COUNCIL_BOT") != "" else bot, rng)
 	match bot:
 		"random":
@@ -290,6 +291,41 @@ func _council_orders(g: RuinaGame, bot: String, rng: RandomNumberGenerator) -> v
 	for oid: String in g.council:
 		if OS.get_environment("NOREWARD") == "" and float(g.council[oid]["loyalty"]) < 40.0 and g.stat("money") > 18.0:
 			Council.reward(g, oid)
+
+
+## Ласка: прохання за потребою; привілеї — найдешевші для булави, коли стан незадоволений.
+func _estate_orders(g: RuinaGame, bot: String, rng: RandomNumberGenerator) -> void:
+	if OS.get_environment("NOESTATES") != "":
+		return
+	if bot == "random":
+		for e: String in Estates.ids(g):
+			for q: Dictionary in Estates.requests(g, e):
+				if rng.randf() < 0.3:
+					Estates.ask(g, str(q["id"]))
+			for p: Dictionary in Estates.privileges(g, e):
+				if rng.randf() < 0.05:
+					Estates.grant(g, str(p["id"]))
+		return
+	if bot != "smart":
+		return
+	var want: Array = []
+	if g.stat("money") < 15:
+		want += ["gentry_loan", "starshyna_loan", "commoners_carts"]
+	if g.stat("grip") < 40:
+		want += ["starshyna_vouch", "cossack_rada"]
+	if g.stat("ruined_regiments") > 0:
+		want.append("commoners_rebuild")
+	if not g.active_wars().is_empty():
+		want.append("cossack_volunteers")
+	if g.stat("poland") < 50:
+		want.append("gentry_envoys")
+	for id: String in want:
+		Estates.ask(g, id)
+	for e: String in Estates.ids(g):
+		if g.stat(e) < 35 and OS.get_environment("NOPRIV") == "":
+			for p: Dictionary in Estates.privileges(g, e):
+				if float(p.get("grip", 0)) >= -1.0 and g.stat("grip") > 45.0 and Estates.grant(g, str(p["id"])):
+					return
 
 
 func _smart_orders(g: RuinaGame) -> void:

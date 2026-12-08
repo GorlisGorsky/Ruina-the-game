@@ -78,6 +78,9 @@ var council_dismissed: Dictionary = {}
 var council_ready: bool = false
 ## Борг купцям від доручення скарбника «Позичати в купців» (CouncilEvents).
 var council_debt: float = 0.0
+## Ласка станів (Estates): стан -> 0–100; надані привілеї: id -> рік.
+var favour: Dictionary = {}
+var privileges: Dictionary = {}
 ## Скільки сезонів після Возз'єднання вигнаний гетьман ще може повернутися.
 var fragile_seasons: int = 0
 var patron_switched: bool = false
@@ -382,6 +385,7 @@ func end_turn() -> void:
 	Grip.season_tick(self, grip_delta)
 	Council.season_tick(self)
 	CouncilEvents.season_tick(self)
+	Estates.season_tick(self)
 	report.append("єдність %+d" % roundi(_sum_parts(parts.get("unity", []))))
 	report.append("скарбниця %+.1f" % _sum_parts(parts.get("money", [])))
 	if year_end and not active_wars().is_empty():
@@ -651,6 +655,7 @@ func year_parts() -> Dictionary:
 			_part(parts, key, str(treaties[t].get("title", t)).get_slice(" (", 0), float(per_year[key]))
 	_relation_parts(parts)
 	TwoBanks.year_parts(self, parts)
+	Estates.year_parts(self, parts)
 	return parts
 
 
