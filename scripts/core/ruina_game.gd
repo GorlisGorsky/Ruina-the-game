@@ -1724,6 +1724,7 @@ func fill(text: String) -> String:
 	return text.format({
 		"capital": str(c.get("city", "")),
 		"capital_loc": str(c.get("city_loc", "")),
+		"capital_gen": str(c.get("city_gen", c.get("city", ""))),
 		"capital_regiment": str(c.get("name", "")),
 	})
 
@@ -2029,7 +2030,7 @@ func _figures_year() -> void:
 			continue
 		if not flags.has("dead_" + id):
 			flags["dead_" + id] = true
-			log_line("Помер %s." % f.get("name", id))
+			log_line("Упокоївся %s." % f.get("name", id))
 
 
 ## Держава, з якою зараз союз чи протекторат (договір, що розривається війною з нею).
@@ -2233,7 +2234,7 @@ func war_summary(power: String) -> String:
 		parts.append("мета «%s» — %s" % [goal.get("title", ""), goal.get("desc", "")])
 	var held := regiments_held_by(power).size()
 	if held > 0:
-		parts.append("у ворога %d полк(и/ів), кожен −%d %% щороку" % [held, absi(int(_war_rule("score_occupied_per_year", -5)))])
+		parts.append("у ворога %d %s, кожен −%d %% щороку" % [held, plural(held, "полк", "полки", "полків"), absi(int(_war_rule("score_occupied_per_year", -5)))])
 	parts.append("від %+d %% ворог просить миру, від %+d %% диктує свій" % [int(_war_rule("peace_offer_at", 50)), int(_war_rule("forced_peace_at", -50))])
 	return "; ".join(parts)
 
@@ -2436,7 +2437,7 @@ func break_treaty(t: String) -> bool:
 	flags.erase(t)
 	add_stat(p, float(_treaty_rule("break_relations", -25)))
 	add_stat("authority", -float(_treaty_rule("break_authority", 5)))
-	log_line("Гетьман розірвав договір «%s». %s ображена." % [data.diplomacy["treaties"][t].get("title", t), data.powers.get(p, p)])
+	log_line("Гетьман розірвав договір «%s». Держава «%s» ображена." % [data.diplomacy["treaties"][t].get("title", t), data.powers.get(p, p)])
 	changed.emit()
 	return true
 
@@ -2510,7 +2511,7 @@ func _war_declared_event(power: String) -> Dictionary:
 	return {
 		"id": "war_news", "kind": "special", "title": "%s оголошує війну" % name, "requires_war": power,
 		"letter": {"from": "Генеральний писар", "signature": "Писар генеральний", "place": "З канцелярії", "seal": "starshyna"},
-		"text": "Посли повернулися з недоброю звісткою: %s розірвало мир і збирає військо. Наступу чекати на прикордонні полки. Мир можна вибороти перемогами або перемовинами (вкладка «Зовнішня політика»)." % name,
+		"text": "Посли повернулися з недоброю звісткою: держава «%s» розірвала мир і збирає військо. Ждіть наступу на прикордонні полки. Мир можна вибороти перемогами або перемовинами (вкладка «Зовнішня політика»)." % name,
 		"options": [
 			{"text": "Готуватися до оборони", "effects": {"morale": 3}},
 			{"text": "Одразу слати послів про мир (2 тис. зл.)", "requires": [["money", ">=", 2]], "effects": {"money": -2}, "special": "peace_try", "power": power},
@@ -2550,7 +2551,41 @@ func offensive_season_mult(p: String) -> float:
 
 func fill_regiment(text: String, regiment_id: String) -> String:
 	var r := data.regiment(regiment_id)
-	return text.format({"regiment": str(r.get("name", "")), "regiment_loc": str(r.get("city_loc", r.get("city", "")))})
+	var city := str(r.get("city", ""))
+	return text.format({"regiment": str(r.get("name", "")), "regiment_loc": str(r.get("city_loc", city)),
+		"regiment_gen": regiment_case(regiment_id, "gen"), "regiment_dat": regiment_case(regiment_id, "dat"),
+		"regiment_ins": regiment_case(regiment_id, "ins"),
+		"city_gen": str(r.get("city_gen", city)), "city_ins": str(r.get("city_ins", city))})
+
+
+## Назва полку (прикметник чоловічого роду) у потрібному відмінку:
+## gen — «Чигиринського», dat — «Чигиринському» (і місцевий: «на Чигиринському полку»), ins — «Чигиринським».
+func regiment_case(regiment_id: String, case: String) -> String:
+	var name := str(data.regiment(regiment_id).get("name", regiment_id))
+	if not name.ends_with("ий"):
+		return name
+	var stem := name.trim_suffix("ий")
+	match case:
+		"gen":
+			return stem + "ого"
+		"dat":
+			return stem + "ому"
+		"ins":
+			return stem + "им"
+	return name
+
+
+## Узгодження числівника з іменником: plural(5, "полк", "полки", "полків") → «полків».
+static func plural(n: int, one: String, few: String, many: String) -> String:
+	var a := absi(n) % 100
+	if a >= 11 and a <= 14:
+		return many
+	match a % 10:
+		1:
+			return one
+		2, 3, 4:
+			return few
+	return many
 
 
 func _enemy_army(power: String) -> float:
@@ -2651,7 +2686,7 @@ func peace_terms_event(power: String, mode: String) -> Dictionary:
 			"effects": {"morale": 3, "commoners": -3} if mode == "dictate" else {}, "special": "continue_war", "power": power})
 		var hard := "Держава «%s» готова замиритися лише на своїх умовах. Рахунок війни %d %%" % [name, score]
 		if held > 0:
-			hard += ", у їхніх руках %d наших полків" % held
+			hard += ", у їхніх руках %d %s" % [held, plural(held, "наш полк", "наші полки", "наших полків")]
 		return {"id": "war_peace", "kind": "special", "title": "%s диктує мир" % name, "requires_war": power, "letter": letter,
 			"text": hard + ". Що гірше йде війна, то тяжчі вимоги. " + goal_line, "options": opts}
 	for t: Dictionary in data.diplomacy.get("war_peace_terms", []):
@@ -2674,7 +2709,7 @@ func peace_terms_event(power: String, mode: String) -> Dictionary:
 	var intro := ("Після наших перемог посли держави «%s» приїхали просити миру." % name) if mode == "offer" else ("Наші посли прибули до двору держави «%s» говорити про мир." % name)
 	var body := " Рахунок війни %+d %%: що вищий рахунок, то більше ворог поступиться." % score
 	if held > 0:
-		body += " Ворог тримає %d наших полків — без умови про їх повернення вони так і лишаться за ним." % held
+		body += " Ворог тримає %d %s — без умови про повернення вони так і лишаться за ним." % [held, plural(held, "наш полк", "наші полки", "наших полків")]
 	return {"id": "war_peace", "kind": "special", "title": ("%s просить миру" % name) if mode == "offer" else ("Перемовини з державою «%s»" % name),
 		"requires_war": power, "letter": letter, "text": intro + body + " " + goal_line, "options": opts}
 
@@ -2683,9 +2718,9 @@ func peace_terms_event(power: String, mode: String) -> Dictionary:
 func _white_peace_event(power: String) -> Dictionary:
 	var name := str(_war_info(power).get("name", power))
 	return {
-		"id": "war_peace", "kind": "special", "title": "%s втомилася від війни" % name, "requires_war": power,
+		"id": "war_peace", "kind": "special", "title": "%s: обидві сторони втомилися від війни" % name, "requires_war": power,
 		"letter": {"from": "Генеральний писар", "signature": "Писар генеральний", "place": "З канцелярії", "seal": "starshyna"},
-		"text": "Війна з державою «%s» тягнеться %d років. Обидва війська знекровлені, і посли пропонують мир без переможців: кожен лишається при своєму (рахунок війни %+d %%)." % [name, year - int(war_started.get(power, year)), war_score_of(power)],
+		"text": "Війна з державою «%s» тягнеться вже %d %s. Обидва війська знекровлені, і посли пропонують мир без переможців: кожен лишається при своєму (рахунок війни %+d %%)." % [name, year - int(war_started.get(power, year)), plural(year - int(war_started.get(power, year)), "рік", "роки", "років"), war_score_of(power)],
 		"options": [
 			{"text": "Укласти мир без переможців", "effects": {"unity": 3, "commoners": 3}, "special": "peace", "power": power, "return_land": false, "terms": "white"},
 			{"text": "Воювати далі", "effects": {"cossacks": 2, "commoners": -3}, "special": "continue_war", "power": power},
@@ -2786,7 +2821,7 @@ func _defect_check(regiment_id: String) -> void:
 	var limit := int((data.diplomacy.get("rival_ai", {}) as Dictionary).get("defect_loyalty", 25))
 	if int(regiments[regiment_id]["loyalty"]) < limit and roll("1d6") <= 3:
 		add_stat("other_bank", -6)
-		log_line("Старшина %s полку відкрито хвалить гетьмана з-за Дніпра: терези −6." % data.regiment(regiment_id).get("name", regiment_id))
+		log_line("Старшина %s полку відкрито хвалить гетьмана з-за Дніпра: терези −6." % regiment_case(regiment_id, "gen"))
 
 
 ## Полки, на які цього року наступає ворог (для позначок на карті).
@@ -2921,7 +2956,7 @@ func describe_option(opt: Dictionary) -> String:
 		if f.begins_with("truce_"):
 			parts.append("%d р. без нападів: %s" % [int(timed[f]), pname])
 		elif f.begins_with("grudge_"):
-			parts.append("%d р. без пропозицій: %s ображена" % [int(timed[f]), pname])
+			parts.append("%d р. без пропозицій: держава «%s» ображена" % [int(timed[f]), pname])
 	if opt.has("chance_flags"):
 		var cf: Dictionary = opt["chance_flags"]
 		var risk := describe_flags(cf.get("flags", []), [])
@@ -3052,7 +3087,7 @@ func _regiments_year() -> void:
 func _rebellion_event(id: String) -> Dictionary:
 	var reg := data.regiment(id)
 	var name := str(reg.get("name", id))
-	var name_loc := name.trim_suffix("ий") + "ому" if name.ends_with("ий") else name
+	var name_loc := regiment_case(id, "dat")
 	return {
 		"id": "rebellion", "kind": "special", "title": "Бунт у %s полку" % name_loc,
 		"letter": {"from": "Генеральний осавул", "signature": "Осавул генеральний", "place": "З походу", "seal": "starshyna"},

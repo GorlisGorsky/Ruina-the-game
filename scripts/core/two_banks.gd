@@ -117,7 +117,7 @@ static func split_event(game: RuinaGame) -> Dictionary:
 	var p := patron(game)
 	var pname := str(game.data.powers.get(p, p))
 	var paths: Dictionary = rules(game).get("paths", {})
-	base["text"] = str(base.get("text", "")) + ("\n\nЗа Дніпром лишаються %d полків: з ними підуть %d тис. козаків із %d, %d тис. зл. зі скарбниці й податки %s. " % [
+	base["text"] = str(base.get("text", "")) + ("\n\nЗа Дніпром лишаються полки (%d): з ними підуть %d тис. козаків із %d, %d тис. зл. зі скарбниці й податки %s. " % [
 		int(shock["regiments"]), roundi(shock["army"]), roundi(game.stat("army")), roundi(shock["money"]), other.trim_suffix("я") + "я"]) + \
 		"Що робити з гетьманом, якого обрало %s?" % other
 	var opts: Array = []
@@ -344,8 +344,8 @@ static func _crisis_event(game: RuinaGame) -> Dictionary:
 	var rival := str(game.rival_character.get("name", "суперника"))
 	return {
 		"id": "bank_crisis", "kind": "special", "title": "Рада кличе гетьмана з-за Дніпра",
-		"letter": {"from": "Генеральний осавул", "signature": "Осавул генеральний", "place": "З {capital}", "seal": "secret"},
-		"text": "Терези впали до краю: полковники нашого берега з'їхалися на раду й хочуть кликати гетьманом %s. Якщо нічого не вдіяти, булаву відберуть." % rival,
+		"letter": {"from": "Генеральний осавул", "signature": "Осавул генеральний", "place": "Писано в {capital_loc}", "seal": "secret"},
+		"text": "Ясновельможний гетьмане! Терези впали до краю: полковники нашого берега з'їхалися на раду й хочуть кликати на гетьманство суперника — %s. Якщо нічого не вдіяти, булаву відберуть." % rival,
 		"options": [
 			{"text": "Перекупити й умовити раду (авторитет −20, 10 тис. зл.)", "requires": [["authority", ">=", 20], ["money", ">=", 10]],
 				"effects": {"authority": -20, "money": -10, "other_bank": 25, "starshyna": -3}},
@@ -369,7 +369,7 @@ static func _rival_revolt_event(game: RuinaGame) -> Dictionary:
 	return {
 		"id": "rival_revolt", "kind": "special", "title": "За Дніпром повстали проти протектора",
 		"letter": {"from": "Старшина з-за Дніпра", "signature": "Старшина іншого берега", "place": "З-за Дніпра", "seal": "starshyna"},
-		"text": "Залежність гетьмана з-за Дніпра від держави «%s» стала нестерпною: козаки б'ють воєвод і гарнізони, люди кажуть, що краще вже під вашу булаву." % pname,
+		"text": "Залежність гетьмана з-за Дніпра від держави «%s» стала нестерпною: козаки б'ють воєвод і залоги, а люди кажуть, що ліпше вже під вашу булаву." % pname,
 		"history": "1668 року Брюховецький, якого ненавиділи за Московські статті, сам підняв повстання проти воєвод — і загинув, а Дорошенко на кілька місяців став гетьманом обох берегів.",
 		"options": opts,
 	}
