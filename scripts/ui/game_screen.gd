@@ -82,11 +82,18 @@ func _ready() -> void:
 	tabs.set_tab_title(tabs.get_tab_count() - 1, "Літопис")
 	_selected_regiment = game.capital_id
 	map_view.setup(data)
-	var panel := regiment_info.get_parent()
+	var panel: Control = regiment_info.get_parent()
 	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.remove_child(regiment_info)
 	vb.add_child(regiment_info)
-	panel.add_child(vb)
+	# Картка полку з кнопками може бути довгою: гортаємо її, щоб не виштовхувала верхню панель.
+	var reg_scroll := ScrollContainer.new()
+	reg_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	reg_scroll.add_child(vb)
+	panel.add_child(reg_scroll)
+	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	panel.size_flags_stretch_ratio = 1.6
 	_regiment_actions = VBoxContainer.new()
 	_regiment_actions.add_theme_constant_override("separation", 4)
 	vb.add_child(_regiment_actions)
