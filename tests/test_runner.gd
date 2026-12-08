@@ -1626,9 +1626,7 @@ func test_council() -> bool:
 		ids.append(str(x.get("id", "")))
 	check(not ids.has(who), "змістений не повертається в кандидати")
 	g.power_points = 0
-	check(not Council.appoint(g, "suddia", 0) and Council.appoint_reason(g, "suddia") != "", "без очка влади не призначиш")
-	g.power_points = 2
-	check(Council.appoint(g, "suddia", 1) and g.power_points == 1, "призначення коштує 1 ОВ")
+	check(Council.appoint_reason(g, "suddia") == "" and Council.appoint(g, "suddia", 1) and g.power_points == 0, "призначення не коштує очок влади")
 	check(str(Council.officer(g, "suddia").get("name", "")) == str(c[1].get("name", "")), "призначено обраного кандидата")
 	# Порожній уряд б'є по булаві.
 	g.council["khorunzhyi"]["loyalty"] = 60.0
