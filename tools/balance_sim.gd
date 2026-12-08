@@ -1,18 +1,26 @@
 extends SceneTree
 ## Бот-симуляція балансу: сотні партій за кожного гетьмана трьома ботами.
 ## Запуск (без вікна, ~1–3 хв):
-##   godot --headless --path . --script res://tools/balance_sim.gd -- [партій_на_персонажа]
+##   godot --headless --path . --script res://tools/balance_sim.gd -- [партій_на_персонажа] [бот] [шлях]
+## шлях після розколу: war | patron | scales | auto (за гетьманом) | all (кожен по черзі).
 ## Друкує таблицю: перемога (єдина держава), державність без єдності, поразка,
-## унія, середній рік поразки — загалом і за кожного гетьмана.
+## Возз'єднання, середній рік поразки — загалом і за кожного гетьмана.
 ## Боти:
 ##   random — випадкові рішення в листах і розпорядження;
 ##   simple — ради й посольства щороку, перший доступний варіант у листах;
 ##   smart  — читає прогноз і загрози: латає найслабший стан, гальмує напругу,
-##            після розколу йде до унії (посольства, переманювання, походи).
+##            після розколу йде до Возз'єднання (шлях за розпорядженням гетьмана).
 
 const CAPITALS := ["chyhyryn", "kyiv", "pereiaslav", "poltava"]
+const PATHS_ALL := ["war", "patron", "scales"]
+const PATH_BY_STYLE := {"bohun": "war", "sirko": "war", "doroshenko": "war", "briukhovetsky": "war",
+	"teteria": "patron", "samoilovych": "patron", "mnohohrishny": "patron", "somko": "patron",
+	"vyhovsky": "scales", "yurii_khmelnytsky": "scales"}
 
 var games_per_character := 40
+var force_path := "auto"
+## Підсумки за шляхами після розколу.
+var by_path := {}
 
 
 func _initialize() -> void:
@@ -21,8 +29,12 @@ func _initialize() -> void:
 		games_per_character = int(args[0])
 	var d := GameData.new()
 	d.load_all()
+	if args.size() > 2:
+		force_path = str(args[2])
 	for bot: String in ([str(args[1])] if args.size() > 1 else ["random", "simple", "smart"]):
+		by_path = {}
 		_run_bot(d, bot)
+		_print_paths()
 	quit(0)
 
 
@@ -37,6 +49,7 @@ func _run_bot(d: GameData, bot: String) -> void:
 		for s in games_per_character:
 			var g := RuinaGame.new(d)
 			g.start(c["id"], CAPITALS[s % CAPITALS.size()], 1000 + s * 7)
+			g.set_meta("want_path", PATHS_ALL[s % 3] if force_path == "all" else force_path)
 			var safety := 0
 			while not g.game_over and safety < 900:
 				safety += 1
@@ -58,16 +71,17 @@ func _run_bot(d: GameData, bot: String) -> void:
 			row["games"] += 1
 			if g.flags.has("united"):
 				row["union"] += 1
+			_count_path(g, key)
 		by_char[c["id"]] = row
 		for k in ["win", "kept", "lost", "union", "games"]:
 			total[k] += row[k]
 	print("\n=== Бот «%s»: %d партій" % [bot, total["games"]])
-	print("  перемога %s · без єдності %s · поразка %s · унія %s · рік поразки ≈ %d" % [
+	print("  перемога %s · без єдності %s · поразка %s · возз. %s · рік поразки ≈ %d" % [
 		_pct(total["win"], total["games"]), _pct(total["kept"], total["games"]), _pct(total["lost"], total["games"]),
 		_pct(total["union"], total["games"]), roundi(_avg(defeat_years))])
 	for cid: String in by_char:
 		var r: Dictionary = by_char[cid]
-		print("  %-18s перемога %5s  без єдності %5s  поразка %5s  унія %5s  %s" % [cid,
+		print("  %-18s перемога %5s  без єдності %5s  поразка %5s  возз. %5s  %s" % [cid,
 			_pct(r["win"], r["games"]), _pct(r["kept"], r["games"]), _pct(r["lost"], r["games"]), _pct(r["union"], r["games"]), str(r["causes"])])
 
 
@@ -84,6 +98,15 @@ func _answer(g: RuinaGame, bot: String, rng: RandomNumberGenerator) -> void:
 		g.event_queue.pop_front()
 		return
 	var pick: int = avail[0]
+	if str(ev.get("id", "")) == "split" and bot != "random":
+		var want := str(g.get_meta("want_path", "auto"))
+		if want == "auto" or want == "all":
+			want = str(PATH_BY_STYLE.get(str(g.character.get("id", "")), "scales")) if want == "auto" else want
+		for i: int in avail:
+			if str(opts[i].get("path", "")) == want:
+				pick = i
+		g.choose_option(pick)
+		return
 	if bot == "random":
 		pick = avail[rng.randi_range(0, avail.size() - 1)]
 	elif bot == "smart":
@@ -134,8 +157,17 @@ func _battle_order(g: RuinaGame, ev: Dictionary, avail: Array) -> int:
 func _score_option(g: RuinaGame, opt: Dictionary) -> float:
 	if str(opt.get("special", "")) == "deposition_risk":
 		return -30.0
-	if str(opt.get("special", "")) == "union_council":
-		return 100.0
+	if str(opt.get("special", "")) in ["union_council", "force_reunion"]:
+		return 200.0
+	if str(opt.get("special", "")) == "rival_revolt":
+		return 50.0 + float((opt.get("effects", {}) as Dictionary).get("other_bank", 0))
+	if str(opt.get("special", "")) == "bank_lost":
+		return -500.0
+	if str(opt.get("special", "")) == "peace" and str(opt.get("power", "")) == "other_bank":
+		var long_war := g.year - int(g.war_started.get("other_bank", g.year)) >= 4
+		if g.war_score_of("other_bank") <= -30 or (long_war and g.war_score_of("other_bank") < 50) or g.stat("unity") < 35:
+			return 15.0
+		return -50.0
 	if str(opt.get("special", "")) == "peace":
 		var bonus := 12.0 + (6.0 if bool(opt.get("return_land", false)) else 0.0)
 		var pe: Dictionary = opt.get("effects", {})
@@ -158,7 +190,9 @@ func _score_option(g: RuinaGame, opt: Dictionary) -> float:
 			"money":
 				sc += v * (0.8 if g.stat("money") < 15 else 0.3)
 			"other_bank":
-				sc += v * 1.0
+				sc += v * (2.5 if g.stat("other_bank") < 25 else 1.0)
+			"dependency":
+				sc -= v * (3.0 if g.stat("dependency") >= 55 else 0.4)
 			"authority":
 				sc += v * 0.6
 			"army":
@@ -216,7 +250,7 @@ func _smart_plan(g: RuinaGame) -> Array:
 		if bool(g.regiments[rid].get("rebel", false)):
 			plan.append(["pacify_regiment", rid])
 	for w: String in g.active_wars():
-		if g.year - int(g.war_started.get(w, g.year)) >= 2:
+		if w != "other_bank" and g.year - int(g.war_started.get(w, g.year)) >= 2:
 			plan.append(["peace_talks", w])
 	if g.stat("starshyna") < 30:
 		plan.append(["elders_council", ""])
@@ -226,38 +260,45 @@ func _smart_plan(g: RuinaGame) -> Array:
 		plan.append(["commoners_decree", ""])
 	if g.stat("money") < 6:
 		plan.append(["emergency_tax", ""])
-	if g.stat("unity") < 45:
+	if g.stat("unity") < (55 if split else 45):
 		plan.append(["general_council", ""])
+		if split:
+			plan.append(["elders_council", ""])
+			plan.append(["both_banks_council", ""])
 	var unique := str(g.character.get("unique_action", ""))
 	if unique != "":
 		plan.append([unique, ""])
 	if not g.flags.has("split"):
 		plan.append(["both_banks_council", ""])
 	if split:
-		if g.stat("other_bank") < 80:
-			plan.append(["both_banks_council", ""])
-			if not g.patron_won_over() and g.stat(g.rival_patron()) >= 45:
-				plan.append(["embassy", g.rival_patron()])
-			plan.append(["embassy", "other_bank"])
-		var targets: Array = []
-		for rid: String in g.regiments:
-			if g.regiments[rid]["owner"] == RuinaGame.RIVAL:
-				targets.append(rid)
-		var cond := g.union_conditions()
-		if not cond["army_or_protector"]:
-			var prot := "moscow"
-			for p: String in ["moscow", "poland", "ottomans"]:
-				if g.stat(p) > g.stat(prot) and not g.at_war(p):
-					prot = p
-			for t: String in g.treaties_with(prot):
-				if str(g.data.diplomacy["treaties"][t].get("kind", "")) == "protectorate":
-					plan.append(["@sign", t])
-			plan.append(["embassy", prot])
+		plan.append(["reunion_council", ""])
+		if g.stat("dependency") >= 65:
+			plan.append(["assert_independence", ""])
+		if g.at_war("other_bank"):
+			var ours := g.our_strength({"enemy_side": "other_bank", "ally": float(g.treaty_allies_for("other_bank")["total"])})
+			var theirs := TwoBanks.rival_strength(g)
+			if g.war_score_of("other_bank") >= 60 and ours >= theirs * 1.1:
+				plan.append(["siege_rival_capital", ""])
+			if g.war_score_of("other_bank") >= 85 or g.war_score_of("other_bank") <= -30 or g.stat("unity") < 35 \
+					or (g.year - int(g.war_started.get("other_bank", g.year)) >= 4 and g.war_score_of("other_bank") < 50):
+				plan.append(["peace_talks", "other_bank"])
+			if ours >= theirs * 0.95 and g.season in [1, 2, 3]:
+				plan.append(["campaign_war", "other_bank"])
 			plan.append(["recruit", ""])
-		if not targets.is_empty():
-			if g.our_strength({"enemy_side": "rival"}) >= g.rival_army * 1.25:
-				plan.append(["campaign", targets[0]])
-			plan.append(["lure_colonel", targets[0]])
+		if g.split_path == "patron" or g.stat("dependency") >= 40:
+			plan.append(["patron_claim", ""])
+			if g.stat(TwoBanks.patron(g)) < 65:
+				plan.append(["embassy", TwoBanks.patron(g)])
+		if g.stat("money") < 12:
+			return plan + [["elders_council", ""]]
+		if g.stat("authority") >= 15:
+			plan.append(["bank_envoys", ""])
+		plan.append(["bank_universal", ""])
+		plan.append(["bank_metropolitan", ""])
+		plan.append(["bank_sich", ""])
+		plan.append(["both_banks_council", ""])
+		if not g.patron_won_over() and g.stat(g.rival_patron()) >= 45 and not g.at_war(g.rival_patron()):
+			plan.append(["embassy", g.rival_patron()])
 	if g.stat("sich") < 30:
 		plan.append(["sich_pay", ""])
 	var losing := false
@@ -289,7 +330,7 @@ func _any_target(g: RuinaGame, a: Dictionary, rng: RandomNumberGenerator) -> Str
 	match str(a.get("target", "")):
 		"power":
 			return ["moscow", "poland", "crimea", "ottomans", "sich", "other_bank"][rng.randi_range(0, 5)]
-		"regiment", "occupied_regiment", "rebel_regiment", "rival_regiment":
+		"regiment", "occupied_regiment", "rebel_regiment":
 			var ks: Array = g.regiments.keys()
 			return ks[rng.randi_range(0, ks.size() - 1)]
 		"war_power":
@@ -311,3 +352,37 @@ func _avg(a: Array) -> float:
 	for x in a:
 		s += float(x)
 	return s / a.size()
+
+
+func _count_path(g: RuinaGame, key: String) -> void:
+	var p := g.split_path_first if g.flags.has("split") else "без розколу"
+	if not by_path.has(p):
+		by_path[p] = {"games": 0, "win": 0, "kept": 0, "lost": 0, "union": 0, "union_years": [], "causes": {}, "kinds": {}}
+	var row: Dictionary = by_path[p]
+	row["games"] += 1
+	row[key] += 1
+	if g.flags.has("united"):
+		row["union"] += 1
+		for i in g.chronicle.size():
+			var line: String = g.chronicle[i]
+			if line.contains("Возз'єднання!") or line.contains("Об'єднання силою!"):
+				var kind := "сила" if line.contains("силою") else ("договір" if line.contains("договором") else ("повстання" if line.contains("Повсталі") else "рада"))
+				row["kinds"][kind] = int(row["kinds"].get(kind, 0)) + 1
+				for j in range(i, -1, -1):
+					var m := RegEx.create_from_string("(Зима|Весна|Літо|Осінь) (\\d{4})").search(g.chronicle[j])
+					if m:
+						row["union_years"].append(int(m.get_string(2)))
+						break
+				break
+	if key == "lost":
+		var ck := g.result_text.substr(0, 22) + ("/після Возз." if g.flags.has("united") else "") + ("/%d" % (g.year / 5 * 5))
+		row["causes"][ck] = int(row["causes"].get(ck, 0)) + 1
+
+
+func _print_paths() -> void:
+	print("  — за шляхом, обраним у листі про розкол:")
+	for p: String in by_path:
+		var r: Dictionary = by_path[p]
+		print("  %-12s партій %4d  перемога %5s  без єдності %5s  поразка %5s  Возз'єднання %5s (≈%d р.; %s)" % [p, r["games"],
+			_pct(r["win"], r["games"]), _pct(r["kept"], r["games"]), _pct(r["lost"], r["games"]), _pct(r["union"], r["games"]), roundi(_avg(r["union_years"])), str(r["kinds"])])
+		print("               поразки: %s" % str(r["causes"]))

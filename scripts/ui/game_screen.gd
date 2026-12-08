@@ -10,7 +10,7 @@ const MAP_TARGETS := ["regiment", "rival_regiment", "rebel_regiment", "occupied_
 const WINDOW_TABS := ["internal", "foreign", "military", "economy"]
 ## Порядок показників у прогнозі кінця року.
 const FORECAST_KEYS := ["unity", "money", "population", "starshyna", "gentry", "cossacks", "commoners", "sich",
-	"authority", "moscow", "poland", "crimea", "ottomans", "other_bank", "tension"]
+	"authority", "moscow", "poland", "crimea", "ottomans", "other_bank", "dependency", "tension"]
 
 @onready var year_label: Label = %YearLabel
 @onready var resources_label: RichTextLabel = %Resources
@@ -246,6 +246,9 @@ func _refresh() -> void:
 		game.stat("money"), _delta_mark("money", fc), roundi(game.stat("unity")), _delta_mark("unity", fc),
 		roundi(game.stat("population")), roundi(game.stat("authority")),
 		game.controlled_count(), game.regiments.size()]
+	if TwoBanks.active(game):
+		resources_label.text += "  Терези [b][color=#e8c56a]%+d[/color][/b]%s  Залежність [b][color=#e8c56a]%d[/color][/b]%s" % [
+			roundi((game.stat("other_bank") - 50.0) * 2.0), _delta_mark("other_bank", fc), roundi(game.stat("dependency")), _delta_mark("dependency", fc)]
 	_resources_help = "Стрілки — зміна до кінця сезону, якщо нічого не робити.\n\n%s\n\nАвторитет — міжнародний авторитет. %s" % [
 		_forecast_plain(fc), str(data.windows.get("authority_help", ""))]
 	resources_label.tooltip_text = UiUtil.wrap_text(_resources_help + "\n\n(Торкніться, щоб відкрити розклад.)", 90)
@@ -667,7 +670,9 @@ func _fill_military() -> void:
 		t.append("[color=#a01010][b]Війна: %s[/b][/color]: %s" % [data.powers.get(p, p), game.war_summary(p)])
 		t.append("[code]%s[/code]" % game.war_score_bar(p))
 	if game.flags.has("split") and not game.flags.has("united"):
-		t.append("Військо суперника: ~%d тис." % roundi(game.rival_army))
+		t.append("Військо суперника: ~%d тис.%s" % [roundi(game.rival_army), (" + корпус покровителя %d тис." % roundi(TwoBanks.rival_corps(game))) if TwoBanks.rival_corps(game) > 0.0 else ""])
+		if TwoBanks.patron_corps(game, "other_bank") > 0.0:
+			t.append("Наш покровитель дає в бої корпус ~%d тис. (залежність %d)." % [roundi(TwoBanks.patron_corps(game, "other_bank")), roundi(game.stat("dependency"))])
 	t.append("")
 	t.append("[b]Полковники[/b] (лояльність)")
 	for r: Dictionary in data.regiments:
@@ -735,7 +740,7 @@ func _line(key: String, value: String = "") -> String:
 	if value == "":
 		value = str(roundi(game.stat(key)))
 	var scales: Array = data.rules.get("scales_0_100", [])
-	var low: bool = scales.has(key) and not key in ["tension", "authority", "other_bank"] and game.stat(key) < 30
+	var low: bool = scales.has(key) and not key in ["tension", "authority", "other_bank", "dependency"] and game.stat(key) < 30
 	if low:
 		return "%s: [color=#a01010][b]%s[/b][/color]" % [data.stat_name(key), value]
 	return "%s: %s" % [data.stat_name(key), value]
