@@ -63,13 +63,26 @@ var rival_path: String = ""
 var patron: String = ""
 var rival_dependency: float = 0.0
 var bank_actions_season: int = 0
-## Сила влади суперника за Дніпром і його військова слава (Grip).
+## Булава суперника за Дніпром і його військова слава (Grip).
 var rival_grip: float = 50.0
 var rival_glory: float = 50.0
 ## Скільки сезонів ще без очок влади після поступки раді (Grip).
 var concession_seasons: int = 0
 ## Скільки разів відкуплялися від ради проти гетьмана (кожен наступний відкуп дорожчий).
 var rada_bribes: int = 0
+## Генеральна старшина (Council): уряд -> урядник; у суперника — три уряди.
+var council: Dictionary = {}
+var rival_council: Dictionary = {}
+## Змістені особи: на уряд не вертаються.
+var council_dismissed: Dictionary = {}
+var council_ready: bool = false
+## Борг купцям від доручення скарбника «Позичати в купців» (CouncilEvents).
+var council_debt: float = 0.0
+## Ласка станів (Estates): стан -> 0–100; надані привілеї: id -> рік.
+var favour: Dictionary = {}
+var privileges: Dictionary = {}
+## Будови (Buildings): полк -> {тип: сезонів до кінця, 0 — збудовано}.
+var buildings: Dictionary = {}
 ## Скільки сезонів після Возз'єднання вигнаний гетьман ще може повернутися.
 var fragile_seasons: int = 0
 var patron_switched: bool = false
@@ -145,6 +158,8 @@ func load_save(state: Dictionary) -> void:
 			set(n, state[n])
 	rng.seed = int(state.get("_rng_seed", 0))
 	rng.state = int(state.get("_rng_state", 0))
+	if not council_ready:
+		Council.seat_start(self)
 	changed.emit()
 
 
@@ -180,6 +195,7 @@ func start(character_id: String, capital: String, seed_value: int = -1) -> void:
 			per_year_bonus[base] = float(per_year_bonus.get(base, 0)) + float(capital_bonus[key])
 		else:
 			apply_effects({key: capital_bonus[key]})
+	Council.seat_start(self)
 	stats["grip"] = Grip.target(self)
 	_year_start()
 	log_line("[b]%d.[/b] %s бере булаву. Столиця — %s (%s полк)." % [year, character.get("name", "?"), capital_data.get("city", "?"), capital_data.get("name", "?")])
@@ -255,6 +271,7 @@ func begin_season() -> void:
 		concession_seasons -= 1
 	TwoBanks.queue_events(self)
 	Grip.queue_events(self)
+	CouncilEvents.queue_events(self)
 	for p: String in pending_war_news:
 		event_queue.append(_war_declared_event(p))
 	pending_war_news.clear()
@@ -368,6 +385,10 @@ func end_turn() -> void:
 		for p: Array in parts[key]:
 			add_stat(key, float(p[1]))
 	Grip.season_tick(self, grip_delta)
+	Council.season_tick(self)
+	CouncilEvents.season_tick(self)
+	Estates.season_tick(self)
+	Buildings.season_tick(self)
 	report.append("єдність %+d" % roundi(_sum_parts(parts.get("unity", []))))
 	report.append("скарбниця %+.1f" % _sum_parts(parts.get("money", [])))
 	if year_end and not active_wars().is_empty():
@@ -637,6 +658,8 @@ func year_parts() -> Dictionary:
 			_part(parts, key, str(treaties[t].get("title", t)).get_slice(" (", 0), float(per_year[key]))
 	_relation_parts(parts)
 	TwoBanks.year_parts(self, parts)
+	Estates.year_parts(self, parts)
+	Buildings.year_parts(self, parts)
 	return parts
 
 
@@ -649,6 +672,8 @@ func season_parts() -> Dictionary:
 			var v := float(p[1]) * season_share(key, str(p[0]))
 			if absf(v) >= 0.01:
 				_part(out, key, str(p[0]), v)
+	Council.season_parts(self, out)
+	CouncilEvents.season_parts(self, out)
 	return out
 
 
@@ -764,9 +789,9 @@ func deposition_warning() -> String:
 	var g := stat("grip")
 	var rada := float(Grip.r(self, "rada_below", 15))
 	if g < rada:
-		return "Сила влади %d: старшина скликає раду проти гетьмана. Підніміть її вище %d — грошима, перемогами, прихильністю старшини й станів." % [roundi(g), int(rada)]
+		return "Булава %d: старшина скликає раду проти гетьмана. Підніміть її вище %d — грошима, перемогами, прихильністю старшини й станів." % [roundi(g), int(rada)]
 	if g < rada + 10.0:
-		return "Сила влади %d і падає до %d: нижче %d старшина скличе раду проти гетьмана." % [roundi(g), roundi(Grip.target(self)), int(rada)] if Grip.target(self) < g else "Сила влади лише %d: нижче %d старшина скличе раду проти гетьмана." % [roundi(g), int(rada)]
+		return "Булава %d і падає до %d: нижче %d старшина скличе раду проти гетьмана." % [roundi(g), roundi(Grip.target(self)), int(rada)] if Grip.target(self) < g else "Булава лише %d: нижче %d старшина скличе раду проти гетьмана." % [roundi(g), int(rada)]
 	return ""
 
 
@@ -885,6 +910,8 @@ func choose_option(index: int) -> void:
 			TwoBanks.after_rival_revolt(self)
 		"bank_lost":
 			_lose("Булаву втрачено", "Рада вашого берега покликала гетьманом %s. Обидва береги тепер слухають його." % rival_character.get("name", "суперника"))
+		"council_expose", "council_soothe", "council_arrest", "council_ignore", "council_side", "council_reconcile", "council_service", "council_loyalty":
+			CouncilEvents.resolve(self, opt)
 		"grip_force", "grip_concede", "grip_gamble", "grip_bribe":
 			Grip.resolve(self, str(opt.get("special", "")))
 		"deposition_risk":
@@ -1792,6 +1819,9 @@ func _lose_regiment() -> void:
 			candidates.append(id)
 	if candidates.is_empty():
 		return
+	var open: Array = candidates.filter(func(x: String) -> bool: return not Buildings.fortified(self, x))
+	if not open.is_empty():
+		candidates = open
 	var id: String = candidates[rng.randi_range(0, candidates.size() - 1)]
 	regiments[id]["ruin"] = mini(int(regiments[id]["ruin"]) + 1, 3)
 	add_stat("glory", float((Grip.r(self, "glory", {}) as Dictionary).get("lose_regiment", -4)))
@@ -2020,6 +2050,8 @@ func _dynamic_still_valid(ev: Dictionary) -> bool:
 	if ev.has("requires_war") and not at_war(str(ev["requires_war"])):
 		return false
 	if ev.has("requires_flag") and not flags.has(str(ev["requires_flag"])):
+		return false
+	if not CouncilEvents.still_valid(self, ev):
 		return false
 	return true
 

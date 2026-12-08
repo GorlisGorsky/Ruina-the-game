@@ -67,7 +67,7 @@
       "style": "Ім'я батька",
       "unique_action": "elders_advice",
       "rules": {
-        "unity_decline_delta": -1
+        "unity_decline_delta": 1
       },
       "weakness": "Лише 2 очки влади; старшина тисне й керує ним.",
       "goal": {
@@ -92,7 +92,7 @@
       "years": "1660–1663",
       "power_points": 3,
       "bonuses": {
-        "starshyna": 10,
+        "starshyna": 5,
         "commoners": -10,
         "poland": -5,
         "legitimacy": -15
@@ -105,7 +105,9 @@
       "bio": "Переяславський полковник, шурин Богдана Хмельницького, наказний гетьман Лівобережжя. 1663 року на Ніжинській чорній раді поступився булавою Іванові Брюховецькому і був страчений.",
       "style": "Міщанський гетьман",
       "unique_action": "magdeburg_law",
-      "rules": {},
+      "rules": {
+        "unity_decline_delta": 2
+      },
       "weakness": "Чернь і Січ не з ним: чорна рада загрожує вже при козацтві нижче 40.",
       "goal": {
         "title": "Пережити Ніжинську раду",
@@ -283,7 +285,8 @@
       "style": "Тверда рука",
       "unique_action": "iron_hand",
       "rules": {
-        "punish_keeps_unity": true
+        "punish_keeps_unity": true,
+        "unity_decline_delta": -1
       },
       "weakness": "Старшина зневажає «мужика» (−10) і часто змовляється.",
       "goal": {
@@ -383,7 +386,8 @@
       "rules": {
         "battle_mult": 1.1,
         "maneuver_any_morale": true,
-        "embassy_bonus": -1
+        "embassy_bonus": -1,
+        "unity_decline_delta": 1
       },
       "weakness": "Війна дорога (−3 тис. зл. щороку), а дипломат з нього слабкий: посольства −1 до кидка.",
       "goal": {
@@ -428,7 +432,8 @@
       "unique_action": "crimea_raid",
       "rules": {
         "sich_drift": 0,
-        "sich_army": 4
+        "sich_army": 4,
+        "unity_decline_delta": 2
       },
       "weakness": "Старшина не визнає кошового гетьманом (−10); лише 2 очки влади.",
       "goal": {

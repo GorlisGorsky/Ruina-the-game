@@ -466,8 +466,8 @@
       "money": 0,
       "per_year": 1,
       "effects": {
-        "money": 8,
-        "starshyna": 4,
+        "money": 5,
+        "starshyna": 2,
         "commoners": -2
       },
       "window": "economy",

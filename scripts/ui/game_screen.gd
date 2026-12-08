@@ -75,17 +75,25 @@ func _ready() -> void:
 		game = RuinaGame.new(data)
 		game.start("vyhovsky", "chyhyryn")
 		Session.game = game
+	_build_council_tab()
 	var tab_list: Array = data.windows.get("tabs", [])
 	for i in mini(tab_list.size(), tabs.get_tab_count()):
 		tabs.set_tab_title(i, str(tab_list[i].get("title", "")))
 	tabs.set_tab_title(tabs.get_tab_count() - 1, "Літопис")
 	_selected_regiment = game.capital_id
 	map_view.setup(data)
-	var panel := regiment_info.get_parent()
+	var panel: Control = regiment_info.get_parent()
 	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.remove_child(regiment_info)
 	vb.add_child(regiment_info)
-	panel.add_child(vb)
+	# Картка полку з кнопками може бути довгою: гортаємо її, щоб не виштовхувала верхню панель.
+	var reg_scroll := ScrollContainer.new()
+	reg_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	reg_scroll.add_child(vb)
+	panel.add_child(reg_scroll)
+	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	panel.size_flags_stretch_ratio = 1.6
 	_regiment_actions = VBoxContainer.new()
 	_regiment_actions.add_theme_constant_override("separation", 4)
 	vb.add_child(_regiment_actions)
@@ -242,7 +250,7 @@ func _on_menu() -> void:
 func _refresh() -> void:
 	year_label.text = game.date_label()
 	var fc := game.forecast()
-	resources_label.text = "Сила влади [b][color=%s]%d[/color][/b]%s  Скарбниця [b][color=#e8c56a]%.0f[/color][/b]%s  Єдність [b][color=#e8c56a]%d[/color][/b]%s  Люд [b][color=#e8c56a]%d[/color][/b]  Авторитет [b][color=#e8c56a]%d[/color][/b]  Полків [b][color=#e8c56a]%d/%d[/color][/b]" % [
+	resources_label.text = "Булава [b][color=%s]%d[/color][/b]%s  Скарбниця [b][color=#e8c56a]%.0f[/color][/b]%s  Єдність [b][color=#e8c56a]%d[/color][/b]%s  Люд [b][color=#e8c56a]%d[/color][/b]  Авторитет [b][color=#e8c56a]%d[/color][/b]  Полків [b][color=#e8c56a]%d/%d[/color][/b]" % [
 		"#f08a72" if game.stat("grip") < 30.0 else "#e8c56a", roundi(game.stat("grip")), _delta_mark("grip", fc),
 		game.stat("money"), _delta_mark("money", fc), roundi(game.stat("unity")), _delta_mark("unity", fc),
 		roundi(game.stat("population")), roundi(game.stat("authority")),
@@ -266,6 +274,7 @@ func _refresh() -> void:
 	var phase := game.phase()
 	_fill_year_tab(phase)
 	_fill_internal()
+	_fill_council_tab()
 	_fill_foreign()
 	_fill_military()
 	_fill_economy()
@@ -443,6 +452,34 @@ func _fill_regiment_actions() -> void:
 			why.add_theme_font_size_override("font_size", 18)
 			why.add_theme_color_override("font_color", Color(0.55, 0.1, 0.06))
 			_regiment_actions.add_child(why)
+	if kinds == ["regiment"]:
+		_fill_building_buttons(id)
+
+
+## Будови полку: без очок влади, за гроші й робочі руки.
+func _fill_building_buttons(id: String) -> void:
+	var head := Label.new()
+	head.text = "Будувати (без очок влади):"
+	head.add_theme_font_size_override("font_size", 18)
+	_regiment_actions.add_child(head)
+	for t: Dictionary in Buildings.types(game):
+		var tid := str(t["id"])
+		var reason := Buildings.build_reason(game, id, tid)
+		if reason.begins_with("Уже"):
+			continue
+		var b := Button.new()
+		b.text = "%s · %d тис. зл., %d тис. робочих рук, %d %s\nщороку: %s" % [t["title"], int(t.get("cost", 0)), int(t.get("hands", 0)), int(t.get("seasons", 2)),
+			RuinaGame.plural(int(t.get("seasons", 2)), "сезон", "сезони", "сезонів"), Council.effects_text(game, t.get("per_year", {}))]
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 48)
+		b.add_theme_font_size_override("font_size", 18)
+		if reason != "":
+			b.text += "\nНедоступно: " + reason
+		b.disabled = reason != ""
+		b.tooltip_text = reason if reason != "" else str(t.get("text", ""))
+		b.pressed.connect(func() -> void: Buildings.build(game, id, tid))
+		_regiment_actions.add_child(b)
 
 
 func _on_regiment_action(action_id: String, regiment_id: String) -> void:
@@ -474,6 +511,9 @@ func _regiment_card(id: String) -> String:
 	lines.append("[b]Люд:[/b] %d тис.   [b]Податок:[/b] %d   [b]Реєстровців:[/b] %d" % [int(r["population"]), maxi(0, int(r["tax"]) - ruin), int(r["registered_cossacks"])])
 	lines.append("[b]Лояльність полковника:[/b] %d   [b]Розорення:[/b] %s   [b]Фортеця:[/b] %s" % [
 		int(state.get("loyalty", 0)), str(ruin) if ruin > 0 else "немає", "є" if r["fortress"] else "немає"])
+	var built := Buildings.summary(game, id)
+	if built != "":
+		lines.append("[b]Будови:[/b] %s%s" % [built, "" if Buildings.working(game, id) or not game.is_controlled(id) else " — [color=#a01010]полк розорений, будови не діють[/color]"])
 	if str(r.get("feature", "")) != "":
 		lines.append("[i]%s[/i]" % r["feature"])
 	return "\n".join(lines)
@@ -491,6 +531,9 @@ func _show_overview() -> void:
 	var tab_list: Array = data.windows.get("tabs", [])
 	for i in range(1, tab_list.size()):
 		var id: String = tab_list[i]["id"]
+		if id == "council":
+			lines.append("• %s — урядники й доручення, без очок влади" % tab_list[i]["title"])
+			continue
 		lines.append("• %s — доступно %d" % [tab_list[i]["title"], _available_count(id)])
 	lines.append("")
 	lines.append("[b]Прогноз на кінець сезону[/b] [i](якщо нічого не робити)[/i]:")
@@ -577,13 +620,14 @@ func _show_result() -> void:
 func _fill_internal() -> void:
 	var t: PackedStringArray = []
 	_append_goal(t)
-	t.append("[b]Сила влади: %d — %s[/b]" % [roundi(game.stat("grip")), Grip.level_name(game)])
+	t.append("[b]Булава: %d — %s[/b]" % [roundi(game.stat("grip")), Grip.level_name(game)])
 	t.append("[i]%s[/i]" % Grip.effects_text(game))
 	t.append(Grip.breakdown_text(game))
 	t.append("%s. %s." % [_line("legitimacy"), _line("glory")])
+	t.append("Вірність генеральної старшини: %d (у середньому; вакантний уряд зараховується як %d). Урядники — у вкладці «Старшинська рада»." % [roundi(Council.avg_loyalty(game)), int(Council.r(game, "vacant_loyalty", 20))])
 	t.append("[i]Легітимність дають обрання на раді й затвердження царем чи королем, забирають порушені присяги й розігнані ради. Слава росте з перемог і взятих полків, падає з поразок і з часом забувається.[/i]")
 	t.append("")
-	t.append("[b]Стани[/b] (вага — вплив на єдність і силу влади)")
+	t.append("[b]Стани[/b] (вага — вплив на єдність і булаву)")
 	var weights: Dictionary = data.rules.get("estate_weights", {})
 	for e: Dictionary in data.windows.get("estates", []):
 		var key: String = e["id"]
@@ -725,6 +769,16 @@ func _fill_economy() -> void:
 	t.append("")
 	t.append(_line("population"))
 	t.append("")
+	t.append("[b]Будови[/b] [i](будують з картки полку на карті, без очок влади; водночас — до %d)[/i]" % int(Buildings.r(game, "max_projects", 2)))
+	var any_b := false
+	for r: Dictionary in data.regiments:
+		var sm := Buildings.summary(game, str(r["id"]))
+		if sm != "":
+			any_b = true
+			t.append("%s полк: %s" % [r["name"], sm])
+	if not any_b:
+		t.append("[i]Поки нічого не збудовано.[/i]")
+	t.append("")
 	t.append("[b]Полки[/b] (податок, розорення)")
 	for r: Dictionary in data.regiments:
 		var state: Dictionary = game.regiments[r["id"]]
@@ -770,6 +824,8 @@ func _mark(ok: bool) -> String:
 func _fill_actions(window: String) -> void:
 	var box: VBoxContainer = action_boxes[window]
 	_clear(box)
+	if window == "internal":
+		_fill_estates(box)
 	_add_header(box, "Розпорядження")
 	if game.phase() == "events":
 		_add_text(box, "[i]Спершу дайте відповідь на листи року (вкладка «Карта»).[/i]", 20)
@@ -785,6 +841,222 @@ func _fill_actions(window: String) -> void:
 				_add_action_row(box, a)
 	if on_map:
 		_add_text(box, "[i]Дії з окремими полками — на вкладці «Карта»: торкніться полку.[/i]", 19)
+
+
+## Вкладка «Старшинська рада» (третя): ліворуч огляд, праворуч урядники.
+var _council_info: RichTextLabel
+var _council_box: VBoxContainer
+
+
+func _build_council_tab() -> void:
+	var src: Control = tabs.get_node("Internal")
+	var tab := HBoxContainer.new()
+	tab.name = "Council"
+	tab.add_theme_constant_override("separation", 8)
+	var info_panel := PanelContainer.new()
+	info_panel.custom_minimum_size = Vector2(340, 0)
+	info_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var info_scroll := ScrollContainer.new()
+	info_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_council_info = RichTextLabel.new()
+	_council_info.bbcode_enabled = true
+	_council_info.fit_content = true
+	_council_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_council_info.add_theme_font_size_override("normal_font_size", 21)
+	_council_info.add_theme_font_size_override("bold_font_size", 21)
+	_council_info.add_theme_font_size_override("italics_font_size", 20)
+	info_scroll.add_child(_council_info)
+	info_panel.add_child(info_scroll)
+	tab.add_child(info_panel)
+	var act_panel := PanelContainer.new()
+	act_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	act_panel.size_flags_stretch_ratio = 1.3
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_council_box = VBoxContainer.new()
+	_council_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_council_box.add_theme_constant_override("separation", 8)
+	scroll.add_child(_council_box)
+	act_panel.add_child(scroll)
+	tab.add_child(act_panel)
+	tabs.add_child(tab)
+	tabs.move_child(tab, src.get_index() + 1)
+
+
+func _fill_council_tab() -> void:
+	var t: PackedStringArray = []
+	var avg := Council.avg_loyalty(game)
+	var w := float((Grip.r(game, "sources", {}) as Dictionary).get("starshyna", 0.3))
+	t.append("[b]Генеральна старшина[/b]")
+	t.append("Середня вірність урядників: %d → у цілі булави %s (вага %d %%; вакантний уряд зараховується як %d)." % [roundi(avg), Council.signed1((avg - 50.0) * w), roundi(w * 100.0), int(Council.r(game, "vacant_loyalty", 20))])
+	t.append("Настрій стану «старшина»: %d — до нього тягнеться вірність урядників." % roundi(game.stat("starshyna")))
+	t.append("")
+	t.append("[b]Як це працює[/b]")
+	t.append("• Доручення діють щосезону без очок влади й видні в прогнозі; змінюють їх раз на рік.")
+	t.append("• Нагорода — %d тис. зл., вірність +%d, раз на рік. Зміщення — старшина %s, булава %s." % [int(Council.r(game, "reward_money", 5)), int(Council.r(game, "reward_loyalty", 20)),
+		UiUtil.signed(float(Council.r(game, "dismiss_starshyna", -4))), UiUtil.signed(float(Council.r(game, "dismiss_grip", -2)))])
+	t.append("• Вакантний уряд обсаджують за %d очко влади з трьох кандидатів; ★ — історична постать." % int(Council.r(game, "appoint_pp", 1)))
+	t.append("• Урядник із вірністю нижче %d саботує доручення, а нижче %d кілька сезонів поспіль — іде на змову." % [int(Council.r(game, "sabotage_below", 30)), int(CouncilEvents.er(game, "plot_below", 20))])
+	if game.council_debt > 0.0:
+		t.append("")
+		t.append("[b]Борг купцям:[/b] %d тис. зл.; щосезону сплачуєте %s тис. зл." % [roundi(game.council_debt), Council.signed1(CouncilEvents.debt_payment(game)).trim_prefix("+")])
+	if TwoBanks.active(game) and not game.rival_council.is_empty():
+		t.append("")
+		t.append("[b]Старшина суперника[/b] (гетьман %s): середня вірність %d → його булава %s." % [game.rival_character.get("name", ""), roundi(Council.rival_avg_loyalty(game)), Council.signed1(Council.rival_grip_shift(game))])
+	_council_info.text = "\n".join(t)
+	_clear(_council_box)
+	_fill_council(_council_box)
+
+
+## Урядники: доручення без очок влади, нагорода, зміщення, призначення; старшина суперника.
+func _fill_council(box: VBoxContainer) -> void:
+	_add_header(box, "Генеральна старшина")
+	if game.phase() == "events":
+		_add_text(box, "[i]Спершу дайте відповідь на листи сезону (вкладка «Карта»).[/i]", 20)
+	var orders := game.phase() == "orders"
+	for oid: String in Council.office_ids(game):
+		var card := VBoxContainer.new()
+		card.add_theme_constant_override("separation", 4)
+		var o := Council.officer(game, oid)
+		var title := Council.office_title(game, oid)
+		if o.is_empty():
+			_add_text(card, "[b]%s[/b] — [color=#8c1a10]уряд вакантний[/color]. [i]%s[/i]" % [title, Council.office(game, oid).get("about", "")], 21)
+			var why := Council.appoint_reason(game, oid)
+			var cands := Council.candidates(game, oid)
+			for i in cands.size():
+				var c: Dictionary = cands[i]
+				var tr := Council.trait_info(game, str(c.get("trait", "")))
+				var b := UiUtil.make_button("Призначити (%d ОВ): %s%s\n%s" % [int(Council.r(game, "appoint_pp", 1)), Council.officer_line(game, c),
+					" ★" if str(c.get("figure", "")) != "" else "", tr.get("text", "")])
+				b.disabled = not orders or why != ""
+				b.tooltip_text = why
+				b.pressed.connect(func() -> void: Council.appoint(game, oid, i))
+				card.add_child(b)
+			if why != "" and orders:
+				_add_text(card, "[color=#8c1a10]Недоступно. %s[/color]" % why, 19)
+		else:
+			var ld := Council.loyalty_delta(game, o)
+			var arrow := " ▲" if ld >= 0.3 else (" ▼" if ld <= -0.3 else "")
+			var tr := Council.trait_info(game, str(o.get("trait", "")))
+			var term := int(o.get("to", 0))
+			var lines: PackedStringArray = ["[b]%s[/b] — %s%s%s" % [title, Council.officer_line(game, o), arrow,
+				(", на уряді до %d р." % term) if term > 0 else ""]]
+			if str(tr.get("text", "")) != "":
+				lines.append("[i]%s[/i]" % tr["text"])
+			if Council.sabotaging(game, o):
+				lines.append("[color=#8c1a10]Невірний: доручення виконує абияк (×%s).[/color]" % str(Council.r(game, "sabotage_mult", 0.4)).replace(".", ","))
+			var lp: PackedStringArray = []
+			for p: Array in Council.loyalty_parts(game, o):
+				lp.append("%s %s" % [p[0], Council.signed1(float(p[1]))])
+			if not lp.is_empty():
+				lines.append("[i]Вірність за сезон: %s.[/i]" % "; ".join(lp))
+			_add_text(card, "\n".join(lines), 21)
+			var picker := OptionButton.new()
+			picker.custom_minimum_size = Vector2(0, 52)
+			picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			picker.fit_to_longest_item = false
+			var list := Council.tasks(game, oid)
+			var ids: Array = []
+			for t: Dictionary in list:
+				var probe := o.duplicate()
+				probe["task"] = t["id"]
+				var fx := Council.task_effects(game, probe)
+				var txt := "%s: %s" % [t["title"], Council.effects_text(game, fx)]
+				if str(t.get("text", "")) != "":
+					txt += ". " + str(t["text"])
+				picker.add_item(txt)
+				ids.append(str(t["id"]))
+			picker.select(maxi(0, ids.find(str(o.get("task", "")))))
+			var tw := Council.task_change_reason(game, oid)
+			picker.disabled = not orders or tw != ""
+			picker.tooltip_text = tw if tw != "" else "Доручення змінюють раз на рік; у цьому сезоні ще можна передумати."
+			picker.item_selected.connect(func(idx: int) -> void: Council.set_task(game, oid, ids[idx]))
+			card.add_child(picker)
+			if tw != "" and orders:
+				_add_text(card, "[i]%s[/i]" % tw, 19)
+			var row := HBoxContainer.new()
+			var rw := Council.reward_reason(game, oid)
+			var rb := UiUtil.make_button("Нагородити (%d тис. зл.): вірність +%d" % [int(Council.r(game, "reward_money", 6)), int(Council.r(game, "reward_loyalty", 15))])
+			rb.disabled = not orders or rw != ""
+			rb.tooltip_text = rw if rw != "" else "Маєтність і гроші. Раз на рік, без очок влади."
+			rb.pressed.connect(func() -> void: Council.reward(game, oid))
+			row.add_child(rb)
+			var db := UiUtil.make_button("Змістити: %s" % UiUtil.effects_text(data, Council.dismiss_effects(game, oid)))
+			db.disabled = not orders
+			db.tooltip_text = "Уряд стане вакантним; змістений більше не повернеться."
+			db.pressed.connect(func() -> void:
+				if db.has_meta("armed"):
+					Council.dismiss(game, oid)
+				else:
+					db.set_meta("armed", true)
+					db.text = "Справді змістити? (%s) Торкніться ще раз" % o.get("name", ""))
+			row.add_child(db)
+			card.add_child(row)
+		card.add_child(HSeparator.new())
+		box.add_child(card)
+	if TwoBanks.active(game) and not game.rival_council.is_empty():
+		_add_text(box, "[b]Генеральна старшина суперника (гетьман %s)[/b]\n[i]Переманений урядник ослабить булаву суперника й схилить терези до вас; якщо такий уряд у вас вакантний, він його обійме. Невдача коштує авторитету.[/i]" % game.rival_character.get("name", ""), 21)
+		for oid: String in game.rival_council:
+			var ro: Dictionary = game.rival_council[oid]
+			var why := CouncilEvents.lure_reason(game, oid)
+			var b := UiUtil.make_button("Переманити (1 ОВ, %d тис. зл., успіх %d %%): %s — %s" % [roundi(CouncilEvents.lure_cost(game)), roundi(CouncilEvents.lure_chance(game, oid) * 100.0),
+				Council.office_title(game, oid), Council.officer_line(game, ro)])
+			b.disabled = not orders or why != ""
+			b.tooltip_text = why
+			b.pressed.connect(func() -> void: CouncilEvents.lure(game, oid))
+			box.add_child(b)
+	if game.council_debt > 0.0:
+		_add_text(box, "[i]Борг купцям: %d тис. зл. Щосезону сплачуєте купцям %s тис. зл.[/i]" % [roundi(game.council_debt), Council.signed1(-CouncilEvents.debt_payment(game)).trim_prefix("−")], 19)
+
+
+## Ласка й привілеї станів: прохання без очок влади, надання й скасування привілеїв.
+func _fill_estates(box: VBoxContainer) -> void:
+	_add_header(box, "Стани: ласка й привілеї")
+	_add_text(box, "[i]Поки стан задоволений (настрій понад %d), копиться його ласка. Її витрачають на прохання без очок влади. Привілей дає стану постійні вигоди й ласку, але часто послаблює булаву; надати можна один на рік, скасувати — за очко влади й ціною гніву.[/i]" % int(Estates.r(game, "favour_from", 50)), 19)
+	var orders := game.phase() == "orders"
+	for e: String in Estates.ids(game):
+		var card := VBoxContainer.new()
+		card.add_theme_constant_override("separation", 4)
+		_add_text(card, "[b]%s[/b]: настрій %d, ласка %d (%s за сезон)" % [data.stat_name(e).get_slice(" (", 0), roundi(game.stat(e)), roundi(Estates.favour(game, e)), Council.signed1(Estates.favour_delta(game, e))], 21)
+		for q: Dictionary in Estates.requests(game, e):
+			var why := Estates.request_reason(game, str(q["id"]))
+			var fx := UiUtil.effects_text(data, q.get("effects", {}))
+			if str(q.get("special", "")) == "rebuild":
+				fx = "найрозореніший полк відбудовано на ступінь"
+			var b := UiUtil.make_button("Попросити (ласка %d): %s\n%s; настрій %s" % [int(q.get("cost", 0)), q.get("title", ""), fx, UiUtil.signed(float(Estates.r(game, "request_mood", -5)))])
+			b.disabled = not orders or why != ""
+			b.tooltip_text = why
+			var qid := str(q["id"])
+			b.pressed.connect(func() -> void: Estates.ask(game, qid))
+			card.add_child(b)
+		for p: Dictionary in Estates.privileges(game, e):
+			var pid := str(p["id"])
+			var on := Estates.granted(game, pid)
+			var lines: PackedStringArray = []
+			lines.append("щороку: " + UiUtil.effects_text(data, p.get("per_year", {})))
+			if float(p.get("grip", 0)) != 0.0:
+				lines.append("ціль булави %s" % UiUtil.signed(float(p["grip"])))
+			var label := ""
+			var why2 := ""
+			if on:
+				label = "Скасувати привілей (1 ОВ): «%s»\nзараз %s; скасування — настрій %s, ласку втрачено" % [p.get("title", ""), "; ".join(lines), UiUtil.signed(float(Estates.r(game, "revoke_mood", -20)))]
+				why2 = Estates.revoke_reason(game, pid)
+			else:
+				label = "Надати привілей: «%s»\n%s; одразу %s" % [p.get("title", ""), "; ".join(lines), UiUtil.effects_text(data, p.get("grant", {}))]
+				why2 = Estates.grant_reason(game, pid)
+			if str(p.get("text", "")) != "":
+				label += "\n" + str(p["text"])
+			var pb := UiUtil.make_button(("✔ " if on else "") + label)
+			pb.disabled = not orders or why2 != ""
+			pb.tooltip_text = why2
+			pb.pressed.connect(func() -> void:
+				if Estates.granted(game, pid):
+					Estates.revoke(game, pid)
+				else:
+					Estates.grant(game, pid))
+			card.add_child(pb)
+		card.add_child(HSeparator.new())
+		box.add_child(card)
 
 
 func _add_action_row(box: VBoxContainer, a: Dictionary, fixed_target: String = "", use_fixed: bool = false) -> void:

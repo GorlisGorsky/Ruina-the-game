@@ -1,0 +1,203 @@
+{
+  "_note": "Ласка й привілеї станів (scripts/core/estates.gd). Ласка (0–100) накопичується щосезону, коли настрій стану вищий за favour_from: (настрій − favour_from) × favour_k; щосезону тане на favour_decay частку. Прохання витрачають ласку (без очок влади) і трохи знижують настрій. Привілеї: per_year — щорічні зміни; grip — постійний зсув цілі булави; grant — разові зміни при наданні; надати можна раз на рік; відібрати — 1 ОВ, настрій revoke_mood, ласка в нуль.",
+  "rules": {
+    "favour_from": 50,
+    "favour_k": 0.1,
+    "favour_decay": 0.04,
+    "request_mood": -5,
+    "grant_favour": 20,
+    "revoke_mood": -20,
+    "revoke_pp": 1,
+    "grants_per_year": 1
+  },
+  "requests": {
+    "starshyna": [
+      {
+        "id": "starshyna_loan",
+        "title": "Старшина позичає військовому скарбові",
+        "cost": 50,
+        "effects": {
+          "money": 10
+        }
+      },
+      {
+        "id": "starshyna_vouch",
+        "title": "Старшина ручиться за гетьмана",
+        "cost": 45,
+        "effects": {
+          "grip": 8
+        }
+      }
+    ],
+    "gentry": [
+      {
+        "id": "gentry_loan",
+        "title": "Шляхетська позика",
+        "cost": 50,
+        "effects": {
+          "money": 12
+        }
+      },
+      {
+        "id": "gentry_envoys",
+        "title": "Шляхта клопоче за гетьмана перед королем",
+        "cost": 40,
+        "effects": {
+          "poland": 8,
+          "authority": 3
+        }
+      }
+    ],
+    "cossacks": [
+      {
+        "id": "cossack_volunteers",
+        "title": "Охочі козаки до війська",
+        "cost": 50,
+        "effects": {
+          "army": 3
+        }
+      },
+      {
+        "id": "cossack_rada",
+        "title": "Козацтво на раді обстоює гетьмана",
+        "cost": 50,
+        "effects": {
+          "legitimacy": 6,
+          "grip": 3
+        }
+      }
+    ],
+    "commoners": [
+      {
+        "id": "commoners_carts",
+        "title": "Підводи й харч для війська",
+        "cost": 25,
+        "effects": {
+          "money": 5,
+          "morale": 5
+        }
+      },
+      {
+        "id": "commoners_rebuild",
+        "title": "Громада відбудовує розорений полк",
+        "cost": 30,
+        "effects": {},
+        "special": "rebuild"
+      }
+    ]
+  },
+  "privileges": {
+    "starshyna": [
+      {
+        "id": "hereditary_ranks",
+        "title": "Рангові маєтності — у вічне володіння",
+        "per_year": {
+          "starshyna": 2,
+          "commoners": -2
+        },
+        "grip": -5,
+        "grant": {
+          "starshyna": 8
+        },
+        "text": "Старшина тримає маєтності довічно й передає дітям. Урядники вірніші (+0,3 за сезон)."
+      },
+      {
+        "id": "officers_court",
+        "title": "Старшина підсудна лише Генеральному військовому суду",
+        "per_year": {
+          "starshyna": 2,
+          "commoners": -1,
+          "cossacks": -1
+        },
+        "grip": -2,
+        "grant": {
+          "starshyna": 6
+        }
+      }
+    ],
+    "gentry": [
+      {
+        "id": "gentry_estates",
+        "title": "Повернення маєтностей шляхті (Гадяцький договір)",
+        "per_year": {
+          "gentry": 3,
+          "money": 1,
+          "cossacks": -2,
+          "commoners": -2
+        },
+        "grip": -2,
+        "grant": {
+          "gentry": 10
+        }
+      },
+      {
+        "id": "gentry_offices",
+        "title": "Шляхетські вольності й суд за Литовським статутом",
+        "per_year": {
+          "gentry": 2,
+          "poland": 2,
+          "cossacks": -2
+        },
+        "grip": -2,
+        "grant": {
+          "gentry": 8
+        }
+      }
+    ],
+    "cossacks": [
+      {
+        "id": "cossack_tax_free",
+        "title": "Козацькі двори вільні від постою й підвод",
+        "per_year": {
+          "cossacks": 3,
+          "money": -3
+        },
+        "grip": -1,
+        "grant": {
+          "cossacks": 8
+        }
+      },
+      {
+        "id": "free_elections",
+        "title": "Вільне обрання полковників на полкових радах",
+        "per_year": {
+          "cossacks": 2,
+          "unity": 1,
+          "starshyna": -2
+        },
+        "grip": -4,
+        "grant": {
+          "cossacks": 6
+        }
+      }
+    ],
+    "commoners": [
+      {
+        "id": "free_movement",
+        "title": "Вільний перехід посполитих",
+        "per_year": {
+          "commoners": 3,
+          "starshyna": -2,
+          "gentry": -2
+        },
+        "grip": -2,
+        "grant": {
+          "commoners": 8
+        }
+      },
+      {
+        "id": "magdeburg",
+        "title": "Підтвердження магдебурзького права містам",
+        "per_year": {
+          "commoners": 1,
+          "money": 2,
+          "starshyna": -1
+        },
+        "grip": -2,
+        "grant": {
+          "commoners": 6
+        }
+      }
+    ]
+  }
+}

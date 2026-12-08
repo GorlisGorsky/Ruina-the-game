@@ -187,8 +187,14 @@ static func _other_bank_lines(game: RuinaGame, data: GameData, t: PackedStringAr
 	var corps := TwoBanks.rival_corps(game)
 	t.append("Гетьман: %s (шлях: «%s»). Військо ~%d тис.%s" % [game.rival_character.get("name", "?"),
 		TwoBanks.path_title(game, game.rival_path), roundi(game.rival_army), (" + корпус покровителя %d тис." % roundi(corps)) if corps > 0.0 else ""])
-	t.append("Сила влади суперника: %d (%s).%s" % [roundi(game.rival_grip), Grip.level_name(game, game.rival_grip).to_lower(),
+	t.append("Булава суперника: %d (%s).%s" % [roundi(game.rival_grip), Grip.level_name(game, game.rival_grip).to_lower(),
 		" Його влада слабне: терези самі хиляться до вас, а ваші дії на тому березі сильніші." if game.rival_grip < float((Grip.r(game, "rival", {}) as Dictionary).get("weak_below", 30)) else ""])
+	if not game.rival_council.is_empty():
+		var st: PackedStringArray = []
+		for oid: String in game.rival_council:
+			var o: Dictionary = game.rival_council[oid]
+			st.append("%s %s (вірність %d)" % [str(Council.office(game, oid).get("short", oid)).to_lower(), o.get("name", ""), roundi(float(o.get("loyalty", 50)))])
+		t.append("Його старшина: %s. Вірна старшина зміцнює його булаву, невірна — розхитує." % "; ".join(st))
 	var tr := TwoBanks.rival_trait(game)
 	if not tr.is_empty():
 		t.append("[b]%s.[/b] %s [i]%s[/i]" % [tr.get("title", ""), tr.get("text", ""), tr.get("advice", "")])

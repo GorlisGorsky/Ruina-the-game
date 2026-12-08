@@ -200,6 +200,7 @@ static func apply_split(game: RuinaGame, path: String) -> void:
 	game.rival_army += float(tr.get("army", 0))
 	game.rival_grip = float(Grip.r(game, "rival", {}).get("start", 55)) + float(tr.get("grip", 0))
 	game.rival_glory = 50.0
+	Council.seat_rival(game)
 	set_path(game, path, true)
 
 
@@ -463,6 +464,13 @@ static func reunite(game: RuinaGame, kind: String) -> void:
 	if game.at_war("other_bank"):
 		game.clear_flag("war_other_bank")
 	game.add_stat("army", game.rival_army * 0.5)
+	# Старшина суперника йде на вакантні уряди; решта роз'їжджається.
+	for oid: String in game.rival_council:
+		if not game.council.has(oid):
+			var o: Dictionary = game.rival_council[oid]
+			o["loyalty"] = minf(float(o.get("loyalty", 50)), 40.0)
+			game.council[oid] = o
+	game.rival_council = {}
 	game.fragile_seasons = int(r(game, "fragile_seasons", 4))
 	var title := "Возз'єднання!"
 	var text := "Рада обох берегів визнала вашу булаву. Гетьманщина знову єдина."
