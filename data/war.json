@@ -195,7 +195,14 @@
     "white_peace_from": 55,
     "enemy_leverage": 0.25,
     "our_leverage": 0.15,
-    "enemy_per_siege_season": 2
+    "enemy_per_siege_season": 2,
+    "desert_from": 50,
+    "desert_share": 0.02,
+    "demand_peace_from": 75,
+    "demand_refuse": {
+      "starshyna": -5,
+      "grip": -3
+    }
   },
   "letter": {
     "from": "Генеральний обозний",
@@ -308,5 +315,14 @@
     "ambush_chance": 0.25,
     "ambush_losses": 2.0,
     "ambush_morale": -4
-  }
+  },
+  "horde_betrayal": {
+    "chance": 0.08,
+    "seasons": 2,
+    "effects": {
+      "crimea": -8,
+      "morale": -3
+    }
+  },
+  "repeat_win_mult": 0.7
 }

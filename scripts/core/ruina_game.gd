@@ -1346,7 +1346,7 @@ func _finish_battle(ev: Dictionary, b: Dictionary, key: String, losses: float, l
 	if b.has("army_id"):
 		Campaign.after_battle(self, b, key, losses)
 	if b.has("war"):
-		_war_battle_result(str(b["war"]), key, bool(b.get("campaign", false)))
+		_war_battle_result(str(b["war"]), key, bool(b.get("campaign", false)), float(b.get("score_mult", 1.0)))
 		var target := str(b.get("target", ""))
 		if bool(b.get("rival_capital", false)) and outcome == "win":
 			_make_peace("other_bank", true, "reunite")
@@ -2409,6 +2409,8 @@ func treaty_allies_for(enemy_side: String) -> Dictionary:
 	var total := 0.0
 	var treaties: Dictionary = data.diplomacy.get("treaties", {})
 	for t: String in active_treaties():
+		if flags.has("horde_left") and treaty_partner(t) == "crimea":
+			continue
 		var n := float((treaties[t].get("allies", {}) as Dictionary).get(enemy_side, 0))
 		if n > 0:
 			by[str(treaties[t].get("title", t))] = n
@@ -2735,7 +2737,7 @@ func _war_campaign_battle(power: String) -> Dictionary:
 	}
 
 
-func _war_battle_result(power: String, key: String, campaign: bool) -> void:
+func _war_battle_result(power: String, key: String, campaign: bool, win_mult: float = 1.0) -> void:
 	var delta := 0
 	match key:
 		"rout":
@@ -2754,6 +2756,8 @@ func _war_battle_result(power: String, key: String, campaign: bool) -> void:
 		delta += int(_war_rule("score_campaign_bonus", 10))
 	if power == "other_bank":
 		delta = roundi(delta * float(TwoBanks.r(self, "civil_war_score_mult", 1.0)))
+	if delta > 0:
+		delta = roundi(delta * win_mult)  # перемоги над тим самим військом важать дедалі менше
 	add_war_score(power, delta)
 
 

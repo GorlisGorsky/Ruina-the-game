@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip", "test_council", "test_council_events", "test_estates", "test_buildings", "test_negative_money", "test_campaign_armies", "test_arms_and_customs"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip", "test_council", "test_council_events", "test_estates", "test_buildings", "test_negative_money", "test_campaign_armies", "test_arms_and_customs", "test_weariness_and_allies"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -2021,4 +2021,29 @@ func test_arms_and_customs() -> bool:
 	var army_before := g3.stat("army")
 	Campaign.resolve_pursuit(g3, ev["options"][0])
 	check(g3.war_score_of("moscow") > score_before or g3.stat("army") < army_before, "погоня — або трофеї, або засідка")
+	return true
+
+
+func test_weariness_and_allies() -> bool:
+	var d := _data()
+	var g := RuinaGame.new(d)
+	g.start("vyhovsky", "chyhyryn", 12)
+	g.event_queue.clear()
+	g.set_flag("war_poland")
+	g.war_weariness = 80.0
+	g.season = 1
+	Campaign._weariness_events(g)
+	check(not g.event_queue.is_empty() and str(g.event_queue[-1]["id"]) == "weariness_peace", "утома 75+: старшина вимагає миру")
+	check(g.season_parts().has("army"), "утома 50+: дезертирство видно в прогнозі")
+	# Повторні перемоги над тим самим військом важать менше.
+	var s0 := g.war_score_of("poland")
+	g._war_battle_result("poland", "win", false, 1.0)
+	var s1 := g.war_score_of("poland")
+	g._war_battle_result("poland", "win", false, 0.49)
+	check(g.war_score_of("poland") - s1 < s1 - s0, "друга перемога над тим самим військом дає менше")
+	# Орда-союзник іде з табору.
+	g.flags["horde_left"] = true
+	for t: String in g.active_treaties():
+		if g.treaty_partner(t) == "crimea":
+			check(not (g.treaty_allies_for("poland")["by"] as Dictionary).has(str(d.diplomacy["treaties"][t].get("title", t))), "пішла орда — союзної кінноти нема")
 	return true

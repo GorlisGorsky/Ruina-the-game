@@ -413,6 +413,52 @@ static func season_tick(game: RuinaGame) -> void:
 		if game.armies.has(a):
 			_army_turn(game, a)
 	_weariness(game)
+	_weariness_events(game)
+	_horde_check(game)
+
+
+## Утома 75+: старшина вимагає миру (раз на рік, під час війни).
+static func _weariness_events(game: RuinaGame) -> void:
+	var wr: Dictionary = r(game, "weariness", {})
+	if game.war_weariness < float(wr.get("demand_peace_from", 75)) or game.season != 1:
+		return
+	var longest := ""
+	for p: String in game.active_wars():
+		if longest == "" or int(game.war_started.get(p, game.year)) < int(game.war_started.get(longest, game.year)):
+			longest = p
+	if longest == "":
+		return
+	var refuse: Dictionary = wr.get("demand_refuse", {})
+	game.event_queue.append({
+		"id": "weariness_peace", "kind": "special", "title": "Старшина вимагає миру", "requires_war": longest,
+		"letter": {"from": "Генеральна старшина", "signature": "Старшина генеральна", "place": "З ради", "seal": "starshyna"},
+		"text": "Ясновельможний гетьмане! Війна висотала край: села порожні, козаки тікають із полків, чернь проклинає похід. Старшина просить шукати миру з державою «%s», поки не пізно. Утома від війни — %d з 100." % [game.data.powers.get(longest, longest), roundi(game.war_weariness)],
+		"options": [
+			{"text": "Слати послів про мир", "special": "peace_try", "power": longest, "effects": {"starshyna": 2}},
+			{"text": "Воювати далі: перемога вже близько", "effects": refuse.duplicate()},
+		],
+	})
+
+
+## Орда-союзник може піти посеред кампанії (Підгайці, 1667): кілька сезонів без її поміч.
+static func _horde_check(game: RuinaGame) -> void:
+	var hb: Dictionary = r(game, "horde_betrayal", {})
+	if game.flags.has("horde_left") or game.active_wars().is_empty() or game.at_war("crimea"):
+		return
+	var helps := false
+	for t: String in game.active_treaties():
+		if game.treaty_partner(t) == "crimea":
+			helps = true
+	if not helps or game.rng.randf() >= float(hb.get("chance", 0.08)):
+		return
+	game.set_timed_flag("horde_left", 1)
+	game.apply_effects(hb.get("effects", {}))
+	game.event_queue.append({
+		"id": "horde_left", "kind": "special", "title": "Орда пішла з табору",
+		"letter": {"from": "Генеральний осавул", "signature": "Осавул генеральний", "place": "З табору", "seal": "starshyna"},
+		"text": "Ясновельможний гетьмане! Уночі мурзи згорнули табір і повели орду в степ: хан, кажуть, уклав з ворогом свою угоду. Цього року на союзну кінноту не чекайте.",
+		"options": [{"text": "Прийняти звістку", "effects": {}}],
+	})
 
 
 static func _respawn(game: RuinaGame) -> void:
@@ -736,6 +782,7 @@ static func _battle(game: RuinaGame, a: Dictionary, id: String, attack: bool) ->
 	var pop := game._war_rule("loss_population", -10)
 	var b := {
 		"enemy": float(a["strength"]), "enemy_side": power, "war": power, "where": id, "army_id": str(a["id"]),
+		"score_mult": pow(float(r(game, "repeat_win_mult", 0.7)), int(a.get("beaten", 0))),
 		"our_army": float(force["strength"]), "force": str(force["who"]),
 		"intro": ("Наше військо підійшло до %s, де стоїть %s." if attack else "%s ішло на %s полк і натрапило на наше військо.") % (
 			[game.data.regiment(id).get("city_gen", ""), army_name(game, power).to_lower()] if attack else [army_name(game, power), game.data.regiment(id).get("name", "")]),
@@ -801,6 +848,7 @@ static func after_battle(game: RuinaGame, b: Dictionary, key: String, losses: fl
 	match key:
 		"rout", "win":
 			ew += float(wr.get("enemy_on_win", 5))
+			a["beaten"] = int(a.get("beaten", 0)) + 1
 			if float(a.get("yasyr", 0)) > 0:
 				var back := float(a["yasyr"]) * float(sub(game, "raid", "return_win", 0.7))
 				game.add_stat("population", back)
@@ -915,6 +963,8 @@ static func tax_mult(game: RuinaGame) -> float:
 ## Статті сезону від утоми (прогноз показує їх заздалегідь).
 static func season_parts(game: RuinaGame, parts: Dictionary) -> void:
 	var wr: Dictionary = r(game, "weariness", {})
+	if game.war_weariness >= float(wr.get("desert_from", 50)) and not game.active_wars().is_empty():
+		game._part(parts, "army", "утома: козаки тікають із полків", -game.stat("army") * float(wr.get("desert_share", 0.02)))
 	if game.war_weariness < float(wr.get("unrest_from", 50)):
 		return
 	for key: String in (wr.get("unrest", {}) as Dictionary):
