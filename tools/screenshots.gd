@@ -103,31 +103,6 @@ func _run() -> void:
 	screen.tabs.current_tab = 2
 	screen._on_power_pressed("crimea")
 	await _shot("12f-krym-viina")
-	# 0.6 «Два береги»: шкала «чий полк» на карті, суперник і шляхи до унії.
-	game.event_queue.clear()
-	game._make_peace("crimea", true, "white")
-	game.event_queue.clear()
-	game._apply_split(40)
-	game.regiments["poltava"]["loyalty"] = 32
-	game.regiments["kaniv"]["loyalty"] = 30
-	for i in 3:
-		game._rival_season()
-	game.power_points = 4
-	game.stats["money"] = 40.0
-	screen.tabs.current_tab = 0
-	screen._on_regiment_pressed("poltava")
-	screen._refresh()
-	await _shot("13a-dva-berehy-karta")
-	screen.map_view.zoom_at(screen.map_view.size * Vector2(0.6, 0.45), 2.0)
-	await _shot("13b-karta-shkala-zblyzka")
-	screen.map_view.reset_view()
-	var sc2: ScrollContainer = screen.action_boxes["foreign"].get_parent()
-	screen.tabs.current_tab = 2
-	screen._on_power_pressed("other_bank")
-	await _shot("13d-inshyi-bereh")
-	sc2.scroll_vertical = 500
-	await _shot("13e-shliakhy-unii")
-	sc2.scroll_vertical = 0
 	screen._on_power_pressed("hetmanate")
 	screen.tabs.current_tab = 5
 	await _shot("08-litopys")

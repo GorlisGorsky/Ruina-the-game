@@ -56,17 +56,6 @@ var rival_character: Dictionary = {}
 var rival_army: float = 0.0
 ## Скільки полків мав суперник одразу після розколу (для унії силою).
 var initial_rival_regiments: int = 0
-## Суперник як сторона (0.6): скарбниця, стратегія (rules.two_banks.rival_side.strategies),
-## похід на наш полк, що чекає наступного сезону, і що він зробив цього сезону.
-var rival_money: float = 0.0
-var rival_strategy: String = ""
-var pending_rival_attack: String = ""
-var rival_moves: Array = []
-## Полки суперника, здобуті походом (шлях «Булава і шабля»), і яким шляхом прийшла унія.
-var captured_by_force: int = 0
-## Скільки сезонів поспіль козацтво, чернь і Січ тримаються високо (шлях «Гетьман черні»).
-var black_seasons: int = 0
-var union_path: String = ""
 ## id події -> рік, коли вона була востаннє (для cooldown).
 var last_fired: Dictionary = {}
 ## Підсумок останнього бою (для інтерфейсу й тестів).
@@ -257,12 +246,7 @@ func begin_season() -> void:
 	pending_rebellions.clear()
 	if new_year:
 		_figures_year()
-		_rival_death_check()
 		_expire_timed_flags()
-	if pending_rival_attack != "":
-		if split_active() and is_controlled(pending_rival_attack):
-			event_queue.append(_rival_attack_event(pending_rival_attack))
-		pending_rival_attack = ""
 	var forced := repeat_next_year.duplicate() if new_year else []
 	if new_year:
 		repeat_next_year.clear()
@@ -392,14 +376,6 @@ func end_turn() -> void:
 		log_line("Хан розірвав союз: орда знову дивиться на наші полки як на здобич.")
 	if season == int(_season_rules().get("war_declare_season", 0)):
 		_ai_declare_wars()
-	if split and not flags.has("united"):
-		var bl: Dictionary = (_tb().get("paths", {}) as Dictionary).get("black", {})
-		if minf(stat("cossacks"), minf(stat("commoners"), stat("sich"))) >= float(bl.get("need", 70)):
-			black_seasons += 1
-		else:
-			black_seasons = 0
-		_rival_season()
-		_sway_check()
 	if year_end:
 		_regiments_year()
 		if split and not flags.has("united"):
@@ -822,7 +798,10 @@ func option_block_reason(ev: Dictionary, index: int) -> String:
 	if conflict != "":
 		parts.append(conflict)
 	if bool(opt.get("requires_union", false)):
-		var names := union_condition_names()
+		var u: Dictionary = data.rules.get("union", {})
+		var names := {"relations": "відносини з іншим берегом ≥ %d" % roundi(union_relations_needed()),
+			"authority": "авторитет ≥ %d" % int(u.get("authority", 30)),
+			"army_or_protector": ("військо ≥ %s суперника або протектор ≥ %d" % [str(u.get("army_ratio", 1.3)).replace(".", ","), int(u.get("protector", 70))])}
 		var cond := union_conditions()
 		for k: String in cond:
 			if not cond[k]:
@@ -1295,7 +1274,6 @@ func _finish_battle(ev: Dictionary, b: Dictionary, key: String, losses: float, l
 		effects = (b.get(outcome, {}) as Dictionary).duplicate()
 		if outcome == "win" and b.has("gain_regiment"):
 			effects["gain_regiment"] = b["gain_regiment"]
-			captured_by_force += 1
 	apply_effects(effects)
 	var outcome_name := str((bt.get("outcome_names", {}) as Dictionary).get(key, key))
 	var narrative := str((bt.get("narratives", {}) as Dictionary).get(key, ""))
@@ -1339,16 +1317,7 @@ func action_block_reason(action_id: String, target: String = "") -> String:
 	if action_id == "drill" and stat("training") >= float(data.rules.get("max_training", 6)):
 		return "Вишкіл уже найвищий."
 	if a.has("per_year") and int(actions_used.get(action_id, 0)) >= int(a["per_year"]):
-		return "Цього року вже зроблено: лише раз на рік." if int(a["per_year"]) == 1 else "Цього року вже зроблено %d рази: більше не можна." % int(a["per_year"])
-	if str(a.get("special", "")) == "union_council":
-		var missing: PackedStringArray = []
-		var cond := union_conditions()
-		var names := union_condition_names()
-		for k: String in cond:
-			if not cond[k]:
-				missing.append(str(names[k]))
-		if not missing.is_empty():
-			return "Рада не збереться: потрібно " + "; ".join(missing) + "."
+		return "Цього року вже зроблено: лише раз на рік."
 	match str(a.get("target", "")):
 		"power":
 			if not data.powers.has(target):
@@ -1518,14 +1487,9 @@ func do_action(action_id: String, target: String = "") -> bool:
 		"campaign_war":
 			label += ": " + str(data.powers.get(target, target))
 			event_queue.push_front(battle_event(_war_campaign_battle(target), "похід на %s" % _war_info(target).get("name", target)))
-		"sway":
+		"lure_colonel":
 			label += ": " + str(data.regiment(target).get("name", "")) + " полк"
-			var before := sway(target)
-			add_sway(target, sway_gain(a))
-			log_line("%s полк хилиться до нас: шкала «чий полк» %d → %d." % [data.regiment(target).get("name", target), before, sway(target)])
-			_sway_check()
-		"union_council":
-			_union_council()
+			_lure_colonel(target)
 		"ransom":
 			label += ": " + str(data.regiment(target).get("name", "")) + " полк"
 			add_stat(occupier(target), -5)
@@ -1633,65 +1597,30 @@ func income_breakdown() -> Dictionary:
 func _apply_split(other_bank_relations: float) -> void:
 	flags["split"] = true
 	pending_split = false
-	var tb := _tb()
 	for id: String in regiments:
 		if data.regiment(id).get("bank", "") != player_bank and regiments[id]["owner"] == PLAYER:
 			regiments[id]["owner"] = RIVAL
 			regiments[id]["rebel"] = false
-			# Вірність новому гетьманові: що відданіший нам був полковник, то хиткіший він у суперника.
-			var l := int(tb.get("rival_loyalty_from_ours", 110)) - int(regiments[id]["loyalty"])
-			regiments[id]["loyalty"] = clampi(l, int(tb.get("rival_loyalty_min", 35)), int(tb.get("rival_loyalty_max", 80)))
 	stats["other_bank"] = other_bank_relations
 	initial_rival_regiments = rival_regiment_count()
 	rival_army = float(data.rules.get("rival", {}).get("army", 20))
-	rival_money = float(_rs().get("start_money", 10))
-	captured_by_force = 0
-	_elect_rival()
-	var bank_name := "Лівобережжя" if player_bank == "right" else "Правобережжя"
-	log_line("[b]Розкол![/b] %s обрало гетьманом: %s (%s)." % [bank_name, rival_character.get("name", "?"), rival_strategy_name().to_lower()])
-
-
-## Обрати гетьмана іншого берега серед живих постатей і його стратегію.
-func _elect_rival(exclude: String = "") -> void:
 	var others: Array = []
-	var fallback: Array = []
 	for c: Dictionary in data.characters:
-		if c["id"] != character.get("id", "") and c["id"] != exclude and figure_alive(str(c["id"])):
-			fallback.append(c)
-			# Гетьманом обирають лише тих, хто за історією ще живий (смерть суперника — окремий переломний момент).
-			if int(data.figure(str(c["id"])).get("died", 9999)) >= year:
-				others.append(c)
-	if others.is_empty():
-		others = fallback
-	if others.is_empty():
-		return
+		if c["id"] != character.get("id", "") and figure_alive(str(c["id"])):
+			others.append(c)
 	rival_character = others[rng.randi_range(0, others.size() - 1)]
-	var by: Dictionary = _rs().get("by_character", {})
-	var strategies: Array = (_rs().get("strategies", {}) as Dictionary).keys()
-	rival_strategy = str(by.get(str(rival_character.get("id", "")), strategies[rng.randi_range(0, strategies.size() - 1)] if not strategies.is_empty() else ""))
+	var bank_name := "Лівобережжя" if player_bank == "right" else "Правобережжя"
+	log_line("[b]Розкол![/b] %s обрало гетьманом: %s." % [bank_name, rival_character.get("name", "?")])
 
 
-## Умови шляху «Перо і печатка» (ради про унію).
 func union_conditions() -> Dictionary:
 	var u: Dictionary = data.rules.get("union", {})
+	var protector := maxf(stat("moscow"), maxf(stat("poland"), stat("ottomans")))
 	return {
 		"relations": stat("other_bank") >= union_relations_needed(),
-		"authority": stat("authority") >= float(u.get("authority", 30)),
-		"protector": best_protector_relations() >= float(u.get("protector", 70)),
+		"authority": stat("authority") >= float(u.get("authority", 40)),
+		"army_or_protector": stat("army") >= rival_army * float(u.get("army_ratio", 1.3)) or protector >= float(u.get("protector", 70)),
 	}
-
-
-## Найкращі відносини з можливим протектором: Москвою, Короною чи Портою.
-func best_protector_relations() -> float:
-	return maxf(stat("moscow"), maxf(stat("poland"), stat("ottomans")))
-
-
-## Назви умов ради про унію для листів і причин недоступності.
-func union_condition_names() -> Dictionary:
-	var u: Dictionary = data.rules.get("union", {})
-	return {"relations": "відносини з іншим берегом ≥ %d (зараз %d)" % [roundi(union_relations_needed()), roundi(stat("other_bank"))],
-		"authority": "авторитет ≥ %d (зараз %d)" % [int(u.get("authority", 30)), roundi(stat("authority"))],
-		"protector": "Москва, Корона чи Порта ≥ %d (зараз %d)" % [int(u.get("protector", 70)), roundi(best_protector_relations())]}
 
 
 func _union_council() -> void:
@@ -1705,312 +1634,15 @@ func _union_council() -> void:
 	add_stat("authority", -float(u.get("authority", 40)))
 	var score := roll("2d6") + (stat("other_bank") - union_relations_needed()) / 5.0
 	if score >= float(u.get("council_target", 7)):
-		_unite("pen", "Рада обох берегів визнала вашу булаву.", 10)
+		flags["united"] = true
+		for id: String in regiments:
+			if regiments[id]["owner"] == RIVAL:
+				regiments[id]["owner"] = PLAYER
+		add_stat("unity", 10)
+		log_line("[b]Унія![/b] Рада обох берегів визнала вашу булаву. Гетьманщина знову єдина.")
 	else:
 		add_stat("other_bank", float(u.get("fail_relations", -5)))
 		log_line("Рада про унію розійшлася без згоди.")
-
-
-# ---------------------------------------------------------------- два береги (0.6)
-
-func _tb() -> Dictionary:
-	return data.rules.get("two_banks", {})
-
-
-func _rs() -> Dictionary:
-	return _tb().get("rival_side", {})
-
-
-## Розкол триває: два гетьмани, два береги.
-func split_active() -> bool:
-	return flags.has("split") and not flags.has("united")
-
-
-## Шкала «чий полк» 0–100: 100 — твердо наш, 0 — твердо за суперником.
-## Для нашого полку — вірність полковника, для полку суперника — 100 − вірність йому.
-## −1 — полк окупований або розколу немає (шкала не діє).
-func sway(id: String) -> int:
-	if not split_active() or not regiments.has(id) or occupier(id) != "":
-		return -1
-	var l := int(regiments[id]["loyalty"])
-	return 100 - l if regiments[id]["owner"] == RIVAL else l
-
-
-## Зсунути шкалу «чий полк»: delta > 0 — до нас, < 0 — до суперника.
-func add_sway(id: String, delta: float) -> void:
-	if sway(id) < 0:
-		return
-	var r: Dictionary = regiments[id]
-	var d := roundi(delta if r["owner"] == PLAYER else -delta)
-	r["loyalty"] = clampi(int(r["loyalty"]) + d, 0, 100)
-
-
-## Наслідок sway: {id полку | rival | own | all | left | right: зсув до нас}.
-func _apply_sway(spec: Variant) -> void:
-	if typeof(spec) != TYPE_DICTIONARY:
-		return
-	for k: String in (spec as Dictionary):
-		for id: String in regiments:
-			var owner := str(regiments[id]["owner"])
-			var hit := false
-			match k:
-				"rival":
-					hit = owner == RIVAL
-				"own":
-					hit = owner == PLAYER
-				"all":
-					hit = true
-				"left", "right":
-					hit = str(data.regiment(id).get("bank", "")) == k
-				_:
-					hit = id == k
-			if hit:
-				add_sway(id, float(spec[k]))
-	_sway_check()
-
-
-## Скільки шкали «чий полк» дає розпорядження (поле sway: base + stat/div).
-func sway_gain(a: Dictionary) -> float:
-	var sw: Dictionary = a.get("sway", {})
-	var gain := float(sw.get("base", 10))
-	if sw.has("stat"):
-		gain += floorf(stat(str(sw["stat"])) / float(sw.get("div", 10)))
-	return gain
-
-
-## Поріг переходу: полк іде від гетьмана, щойно вірність йому нижча за flip_below.
-func flip_below() -> int:
-	return int(_tb().get("flip_below", 25))
-
-
-## Полки, чия шкала перетнула 25 чи 75, переходять на інший бік; потім — перевірка шляхів унії.
-func _sway_check() -> void:
-	if not split_active():
-		return
-	var below := flip_below()
-	for id: String in regiments:
-		var r: Dictionary = regiments[id]
-		if occupier(id) != "" or id == capital_id or int(r["loyalty"]) >= below:
-			continue
-		var name := str(data.regiment(id).get("name", id))
-		if r["owner"] == PLAYER and not bool(r.get("rebel", false)):
-			r["owner"] = RIVAL
-			r["loyalty"] = 100 - int(r["loyalty"])
-			log_line("[b]Полк відпав![/b] %s полк присягнув гетьманові з-за Дніпра: шкала «чий полк» упала нижче %d." % [name, below])
-		elif r["owner"] == RIVAL:
-			r["owner"] = PLAYER
-			r["rebel"] = false
-			r["loyalty"] = 100 - int(r["loyalty"])
-			log_line("[b]Полк перейшов до нас![/b] %s полк відступився від гетьмана з-за Дніпра: шкала «чий полк» понад %d." % [name, 100 - below])
-	_check_union_paths()
-
-
-## Потрібно здобути походами для шляху «Булава і шабля».
-func sabre_need() -> int:
-	var share := float(((_tb().get("paths", {}) as Dictionary).get("sabre", {}) as Dictionary).get("share", 0.57))
-	return maxi(1, roundi(initial_rival_regiments * share))
-
-
-## Чотири шляхи до унії з поступом 0…1 (для інтерфейсу й перевірки).
-func union_paths() -> Array:
-	var paths: Dictionary = _tb().get("paths", {})
-	var out: Array = []
-	var m: Dictionary = paths.get("master", {})
-	var need_m := int(m.get("regiments", 12))
-	out.append({"id": "master", "name": str(m.get("name", "")), "desc": str(m.get("desc", "")).format({"need": need_m}),
-		"progress": clampf(float(controlled_count()) / need_m, 0.0, 1.0), "status": "%d з %d полків" % [controlled_count(), need_m]})
-	var sb: Dictionary = paths.get("sabre", {})
-	out.append({"id": "sabre", "name": str(sb.get("name", "")), "desc": str(sb.get("desc", "")).format({"need": sabre_need()}),
-		"progress": clampf(float(captured_by_force) / sabre_need(), 0.0, 1.0), "status": "здобуто %d з %d" % [captured_by_force, sabre_need()]})
-	var u: Dictionary = data.rules.get("union", {})
-	var parts := [minf(stat("other_bank") / maxf(union_relations_needed(), 1.0), 1.0),
-		minf(stat("authority") / maxf(float(u.get("authority", 30)), 1.0), 1.0),
-		minf(best_protector_relations() / maxf(float(u.get("protector", 70)), 1.0), 1.0)]
-	var pn: Dictionary = paths.get("pen", {})
-	var cond := union_conditions()
-	var met := 0
-	for k: String in cond:
-		if cond[k]:
-			met += 1
-	out.append({"id": "pen", "name": str(pn.get("name", "")), "desc": str(pn.get("desc", "")),
-		"progress": (float(parts[0]) + float(parts[1]) + float(parts[2])) / 3.0, "status": "умов %d з 3%s" % [met, " — скликайте раду" if met == 3 else ""]})
-	var bl: Dictionary = paths.get("black", {})
-	var need_b := float(bl.get("need", 70))
-	var need_s := int(bl.get("seasons", 1))
-	var low := minf(stat("cossacks"), minf(stat("commoners"), stat("sich")))
-	var bp := clampf(low / need_b, 0.0, 1.0) * 0.8 + 0.2 * clampf(float(black_seasons) / need_s, 0.0, 1.0)
-	if low >= need_b and black_seasons >= need_s:
-		bp = 1.0
-	elif bp >= 1.0:
-		bp = 0.99
-	out.append({"id": "black", "name": str(bl.get("name", "")), "desc": str(bl.get("desc", "")).format({"need": roundi(need_b)}),
-		"progress": bp, "status": "найслабше %d з %d, сезонів поспіль %d з %d" % [roundi(low), roundi(need_b), mini(black_seasons, need_s), need_s]})
-	return out
-
-
-## Шляхи, що ведуть до унії самі (усі, крім ради «Пера і печатки»).
-func _check_union_paths() -> void:
-	if not split_active():
-		return
-	if rival_regiment_count() == 0:
-		_unite("master", "У гетьмана з-за Дніпра не лишилося жодного полку.", 5)
-		return
-	for p: Dictionary in union_paths():
-		if float(p["progress"]) < 1.0:
-			continue
-		match str(p["id"]):
-			"master":
-				_unite("master", "Під вашою булавою вже більшість полків, і решта полковників з-за Дніпра сама приїхала присягати.", 5)
-				return
-			"sabre":
-				_unite("sabre", "Походи зламали силу суперника: його старшина розбіглася, а полки склали корогви.", 3)
-				return
-			"black":
-				add_stat("starshyna", float(((_tb().get("paths", {}) as Dictionary).get("black", {}) as Dictionary).get("starshyna", 0)))
-				_unite("black", "Козацтво, чернь і Запоріжжя обох берегів кличуть вас єдиним гетьманом. Старшина скрипить зубами.", 5)
-				return
-
-
-## Унія: решта полків суперника переходить до нас.
-func _unite(path: String, text: String, unity_bonus: float) -> void:
-	flags["united"] = true
-	union_path = path
-	for id: String in regiments:
-		if regiments[id]["owner"] == RIVAL:
-			regiments[id]["owner"] = PLAYER
-			regiments[id]["loyalty"] = clampi(100 - int(regiments[id]["loyalty"]), 35, 60)
-	add_stat("unity", unity_bonus)
-	var pname := str(((_tb().get("paths", {}) as Dictionary).get(path, {}) as Dictionary).get("name", path))
-	log_line("[b]Унія — шлях «%s»![/b] %s Гетьманщина знову єдина." % [pname, text])
-
-
-func rival_strategy_name() -> String:
-	return str(((_rs().get("strategies", {}) as Dictionary).get(rival_strategy, {}) as Dictionary).get("name", "?"))
-
-
-func rival_strategy_desc() -> String:
-	return str(((_rs().get("strategies", {}) as Dictionary).get(rival_strategy, {}) as Dictionary).get("desc", ""))
-
-
-## Наш полк, по який суперник іде найперше: найхиткіший (крім столиці й бунтівних).
-func _rival_target() -> String:
-	var best := ""
-	var best_sway := 101
-	for id: String in regiments:
-		if not is_controlled(id) or id == capital_id:
-			continue
-		var s := sway(id) + rng.randi_range(0, 6)
-		if s < best_sway:
-			best_sway = s
-			best = id
-	return best
-
-
-## Сезон суперника: скарбниця, повільне зміцнення своїх полків і одна дія за стратегією.
-func _rival_season() -> void:
-	rival_moves.clear()
-	var rs := _rs()
-	rival_money += rival_regiment_count() * float(rs.get("income", 0.7))
-	var drift := float(_tb().get("rival_drift_andrusovo" if flags.has("andrusovo") else "rival_drift", 1))
-	for id: String in regiments:
-		if regiments[id]["owner"] == RIVAL:
-			regiments[id]["loyalty"] = mini(int(regiments[id]["loyalty"]) + roundi(drift), 100)
-	var strat: Dictionary = (rs.get("strategies", {}) as Dictionary).get(rival_strategy, {})
-	if strat.is_empty() or rng.randf() >= float(strat.get("act_chance", 0.7)):
-		return
-	var costs: Dictionary = rs.get("costs", {})
-	var weights: Dictionary = strat.get("weights", {})
-	var target := _rival_target()
-	var options: Array = []
-	var total := 0
-	for k: String in weights:
-		if rival_money < float(costs.get(k, 0)):
-			continue
-		if k in ["agitate", "bribe", "campaign"] and target == "":
-			continue
-		if k == "campaign" and (pending_rival_attack != "" or not (rs.get("campaign_seasons", [1, 2]) as Array).has(season)
-				or rival_army < our_strength({"enemy_side": "rival"}) * float(rs.get("campaign_ratio", 1.1))):
-			continue
-		options.append(k)
-		total += int(weights[k])
-	if options.is_empty():
-		return
-	var pick := rng.randi_range(1, total)
-	var act := str(options[0])
-	for k: String in options:
-		pick -= int(weights[k])
-		if pick <= 0:
-			act = k
-			break
-	rival_money -= float(costs.get(act, 0))
-	var who := str(rival_character.get("name", "Суперник"))
-	var reg_name := str(data.regiment(target).get("name", ""))
-	var text := ""
-	match act:
-		"agitate", "bribe":
-			var r: Array = rs.get(act, [5, 9])
-			var before := sway(target)
-			add_sway(target, -rng.randi_range(int(r[0]), int(r[1])))
-			text = ("%s підбурює старшину %s полку" if act == "agitate" else "%s підкуповує сотників %s полку") % [who, reg_name]
-			text += ": шкала «чий полк» %d → %d." % [before, sway(target)]
-		"consolidate":
-			var weakest := ""
-			for id: String in regiments:
-				if regiments[id]["owner"] == RIVAL and (weakest == "" or int(regiments[id]["loyalty"]) < int(regiments[weakest]["loyalty"])):
-					weakest = id
-			if weakest == "":
-				return
-			var c: Array = rs.get("consolidate", [8, 12])
-			var before_c := sway(weakest)
-			add_sway(weakest, -rng.randi_range(int(c[0]), int(c[1])))
-			text = "%s роздає уряди й маєтності в %s полку: шкала «чий полк» %d → %d." % [who, data.regiment(weakest).get("name", ""), before_c, sway(weakest)]
-		"muster":
-			rival_army += 2.0
-			text = "%s збирає охочих: його військо вже близько %d тис." % [who, roundi(rival_army)]
-		"campaign":
-			pending_rival_attack = target
-			text = "%s готує похід на %s полк." % [who, reg_name]
-	rival_moves.append(text)
-	log_line("[i]З-за Дніпра:[/i] " + text)
-
-
-## Похід суперника на наш полк (лист наступного сезону).
-func _rival_attack_event(id: String) -> Dictionary:
-	var reg := data.regiment(id)
-	var b := {"enemy": "rival", "enemy_side": "rival", "target": id,
-		"win": {"morale": 3, "authority": 2, "sway": {id: 10}},
-		"draw": {"sway": {id: -8}},
-		"loss": {"unity": -3, "lose_regiment": id}}
-	return battle_event(b, "оборона: %s іде на %s полк" % [rival_character.get("name", "суперник"), reg.get("name", "")])
-
-
-## Смерть гетьмана з-за Дніпра — переломний момент: його полки хитаються, старшина обирає нового.
-func _rival_death_check() -> void:
-	if not split_active() or rival_character.is_empty():
-		return
-	var rid := str(rival_character.get("id", ""))
-	var f := data.figure(rid)
-	if not f.has("died") or year <= int(f["died"]):
-		return
-	flags["dead_" + rid] = true
-	var rd: Dictionary = _tb().get("rival_death", {})
-	var old_name := str(rival_character.get("name", "?"))
-	for id: String in regiments:
-		if regiments[id]["owner"] == RIVAL:
-			add_sway(id, float(rd.get("sway", 15)))
-	_elect_rival(rid)
-	rival_army *= 0.8
-	log_line("[b]Помер гетьман з-за Дніпра %s.[/b] Його полки хитаються; старшина обрала нового гетьмана: %s (%s)." % [old_name, rival_character.get("name", "?"), rival_strategy_name().to_lower()])
-	event_queue.append({
-		"id": "rival_death", "kind": "special", "title": "Помер гетьман з-за Дніпра",
-		"letter": {"from": "Старшина з-за Дніпра", "signature": "Сотник прикордонної сотні", "place": "З прикордоння", "seal": "starshyna"},
-		"text": "%s помер. Старшина іншого берега квапливо обрала гетьманом %s, але полки хитаються: шкала «чий полк» усіх полків суперника зсунулася до нас на %d. Можна скористатися нагодою." % [old_name, rival_character.get("name", "?"), int(rd.get("sway", 15))],
-		"options": [
-			{"text": "Розіслати універсали полкам з-за Дніпра (6 тис. зл.)", "requires": [["money", ">=", 6]], "effects": {"money": -6, "sway": {"rival": 8}}},
-			{"text": "Послати дари старшині, щоб новий гетьман сидів тихо (10 тис. зл.)", "requires": [["money", ">=", 10]], "effects": {"money": -10, "other_bank": 10}},
-			{"text": "Чекати, що буде далі", "effects": {}},
-		],
-	})
 
 
 # ---------------------------------------------------------------- кінець гри
@@ -2110,11 +1742,9 @@ func apply_effects(effects: Dictionary) -> void:
 					if regiments.has(id):
 						regiments[id]["ruin"] = clampi(int(regiments[id]["ruin"]) + int(effects[key][id]), 0, 3)
 			"lose_regiment":
-				_lose_regiment(str(effects[key]) if typeof(effects[key]) == TYPE_STRING else "")
+				_lose_regiment()
 			"gain_regiment":
 				_gain_regiment(str(effects[key]))
-			"sway":
-				_apply_sway(effects[key])
 			"loyalty":
 				for id: String in (effects[key] as Dictionary):
 					if regiments.has(id):
@@ -2135,17 +1765,15 @@ func apply_effects(effects: Dictionary) -> void:
 				add_stat(key, float(effects[key]))
 
 
-func _lose_regiment(which: String = "") -> void:
+func _lose_regiment() -> void:
 	var candidates: Array = []
 	for id: String in regiments:
 		if regiments[id]["owner"] == PLAYER and id != capital_id:
 			candidates.append(id)
 	if candidates.is_empty():
 		return
-	var id: String = which if candidates.has(which) else candidates[rng.randi_range(0, candidates.size() - 1)]
+	var id: String = candidates[rng.randi_range(0, candidates.size() - 1)]
 	regiments[id]["owner"] = RIVAL
-	regiments[id]["rebel"] = false
-	regiments[id]["loyalty"] = maxi(100 - int(regiments[id]["loyalty"]), 55)
 	log_line("%s полк перейшов під булаву гетьмана з-за Дніпра." % data.regiment(id).get("name", id))
 
 
@@ -2155,7 +1783,14 @@ func _gain_regiment(id: String) -> void:
 	regiments[id]["owner"] = PLAYER
 	regiments[id]["loyalty"] = mini(int(regiments[id]["loyalty"]), 50)
 	log_line("%s полк знову під нашою булавою." % data.regiment(id).get("name", id))
-	_check_union_paths()
+	var rival_left := rival_regiment_count()
+	if flags.has("split") and not flags.has("united") and rival_left * 2 < initial_rival_regiments:
+		flags["united"] = true
+		for rid: String in regiments:
+			if regiments[rid]["owner"] == RIVAL:
+				regiments[rid]["owner"] = PLAYER
+		add_stat("unity", 5)
+		log_line("[b]Суперник упав![/b] Решта полків з-за Дніпра визнала вашу булаву. Гетьманщина знову єдина.")
 
 
 ## Полки, що справді слухають гетьмана: свої й не бунтівні.
@@ -3126,9 +2761,25 @@ func _rival_turn() -> void:
 	}
 
 
-## Полк із низькою вірністю переходить до суперника (шкала «чий полк» нижче порогу).
-func _defect_check(_regiment_id: String) -> void:
-	_sway_check()
+## Полк із низькою вірністю може перейти до суперника.
+func _defect_check(regiment_id: String) -> void:
+	if not regiments.has(regiment_id) or regiments[regiment_id]["owner"] != PLAYER or regiment_id == capital_id:
+		return
+	var limit := int((data.diplomacy.get("rival_ai", {}) as Dictionary).get("defect_loyalty", 25))
+	if int(regiments[regiment_id]["loyalty"]) < limit and roll("1d6") <= 3:
+		regiments[regiment_id]["owner"] = RIVAL
+		regiments[regiment_id]["loyalty"] = 50
+		log_line("[b]Зрада![/b] %s полк перейшов під булаву гетьмана з-за Дніпра." % data.regiment(regiment_id).get("name", regiment_id))
+
+
+## Переманити полковника з-за Дніпра: 2d6 + відносини/10 + єдність/20 − вірність/20 ≥ 9.
+func _lure_colonel(regiment_id: String) -> void:
+	var score := roll("2d6") + stat("other_bank") / 10.0 + stat("unity") / 20.0 - float(regiments[regiment_id]["loyalty"]) / 20.0
+	if score >= 9.0:
+		_gain_regiment(regiment_id)
+	else:
+		add_stat("other_bank", -3)
+		log_line("Полковник відкинув наші листи й переслав їх своєму гетьманові.")
 
 
 ## Полки, на які цього року наступає ворог (для позначок на карті).
@@ -3138,8 +2789,6 @@ func threatened_regiments() -> Array:
 		var b: Dictionary = ev.get("battle", {})
 		if b.has("target"):
 			result.append(str(b["target"]))
-	if pending_rival_attack != "" and not result.has(pending_rival_attack):
-		result.append(pending_rival_attack)
 	return result
 
 
@@ -3173,11 +2822,7 @@ func describe_effects(effects: Dictionary, with_values: bool = true) -> PackedSt
 			"defect_check":
 				parts.append("%s полк може перейти до суперника, якщо вірність упаде нижче 25" % data.regiment(str(v)).get("name", v))
 			"lose_regiment":
-				parts.append("%s полк перейде до суперника" % data.regiment(str(v)).get("name", v) if typeof(v) == TYPE_STRING else "один полк перейде до суперника")
-			"sway":
-				var who := {"rival": "полки суперника", "own": "наші полки", "all": "усі полки", "left": "полки Лівобережжя", "right": "полки Правобережжя"}
-				for k: String in (v as Dictionary):
-					parts.append("шкала «чий полк»: %s %s" % [str(who.get(k, str(data.regiment(k).get("name", k)) + " полк")), _signed(float(v[k]))])
+				parts.append("один полк перейде до суперника")
 			"rebel_regiment":
 				parts.append("полк може збунтуватися" if str(v) == "random" else "%s полк збунтується" % data.regiment(str(v)).get("name", v))
 			"pacify":
