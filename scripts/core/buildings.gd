@@ -60,14 +60,17 @@ static func build_reason(game: RuinaGame, rid: String, tid: String) -> String:
 		return "Немає такої будови."
 	if not game.is_controlled(rid):
 		return "Полк не під вашою булавою."
+	if bool(t.get("no_fortress", false)) and bool(game.data.regiment(rid).get("fortress", false)):
+		return "У полку вже є фортеця."
 	if (in_regiment(game, rid) as Dictionary).has(tid):
 		return "Уже є в полку." if has_built(game, rid, tid) else "Уже будують."
 	if in_regiment(game, rid).size() >= int(r(game, "per_regiment", 2)):
-		return "У полку вже %d будови — більше не вміститься." % int(r(game, "per_regiment", 2))
+		var pr := int(r(game, "per_regiment", 2))
+		return "У полку вже %d %s — більше не вміститься." % [pr, RuinaGame.plural(pr, "будова", "будови", "будов")]
 	if int(game.regiments[rid]["ruin"]) > int(r(game, "max_ruin_to_build", 1)):
 		return "Полк надто розорений: спершу відбудуйте."
 	if t.has("max_state") and count_state(game, tid) >= int(t["max_state"]):
-		return "Таких будов у державі вже %d — більше не дозволить скарб." % int(t["max_state"])
+		return "Таких будов у державі вже %d — це межа." % int(t["max_state"])
 	if projects(game) >= int(r(game, "max_projects", 2)):
 		return "Водночас можна будувати не більше %d будов." % int(r(game, "max_projects", 2))
 	if game.stat("money") < float(t.get("cost", 0)):
@@ -96,7 +99,7 @@ static func season_tick(game: RuinaGame) -> void:
 			if int(b[tid]) > 0 and working(game, rid):
 				b[tid] = int(b[tid]) - 1
 				if int(b[tid]) == 0:
-					game.log_line("[b]Збудовано:[/b] %s у %s полку." % [str(type_info(game, tid).get("title", tid)).to_lower(), game.regiment_case(rid, "dat")])
+					game.log_line("[b]Збудовано[/b] в %s полку: %s." % [game.regiment_case(rid, "dat"), str(type_info(game, tid).get("title", tid)).to_lower()])
 
 
 ## Щорічні зміни від збудованого (RuinaGame.year_parts): одна стаття на тип.

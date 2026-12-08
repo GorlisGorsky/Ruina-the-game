@@ -341,7 +341,7 @@ func _build_orders(g: RuinaGame, bot: String, rng: RandomNumberGenerator) -> voi
 		return
 	if g.stat("money") < 30.0:
 		return
-	for tid: String in ["mills", "fair", "monastery", "school", "ramparts"]:
+	for tid: String in ["mills", "monastery", "fair", "school", "ramparts"]:
 		for rid: String in ids:
 			if Buildings.build(g, rid, tid):
 				return

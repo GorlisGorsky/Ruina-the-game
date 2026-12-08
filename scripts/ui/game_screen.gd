@@ -459,7 +459,7 @@ func _fill_building_buttons(id: String) -> void:
 		if reason.begins_with("Уже"):
 			continue
 		var b := Button.new()
-		b.text = "%s · %d тис. зл., %d тис. душ, %d %s\nщороку: %s" % [t["title"], int(t.get("cost", 0)), int(t.get("hands", 0)), int(t.get("seasons", 2)),
+		b.text = "%s · %d тис. зл., %d тис. робочих рук, %d %s\nщороку: %s" % [t["title"], int(t.get("cost", 0)), int(t.get("hands", 0)), int(t.get("seasons", 2)),
 			RuinaGame.plural(int(t.get("seasons", 2)), "сезон", "сезони", "сезонів"), Council.effects_text(game, t.get("per_year", {}))]
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL

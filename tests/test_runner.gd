@@ -1829,7 +1829,7 @@ func test_buildings() -> bool:
 	var pop0 := g.stat("population")
 	var pp0 := g.power_points
 	check(Buildings.build(g, "chyhyryn", "mills"), "почали будувати млини")
-	check(absf(g.stat("money") - 48.0) < 0.01 and g.stat("population") < pop0 and g.power_points == pp0, "млини: 12 тис. зл., робочі руки, без ОВ")
+	check(absf(g.stat("money") - 50.0) < 0.01 and g.stat("population") < pop0 and g.power_points == pp0, "млини: 10 тис. зл., робочі руки, без ОВ")
 	check(not Buildings.build(g, "chyhyryn", "mills"), "двічі те саме в полку — ні")
 	check(Buildings.build(g, "poltava", "fair"), "ярмарок у Полтаві")
 	check(Buildings.build_reason(g, "kyiv", "mills").contains("Водночас"), "не більше двох будов водночас")
