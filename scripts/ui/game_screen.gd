@@ -581,6 +581,7 @@ func _fill_internal() -> void:
 	t.append("[i]%s[/i]" % Grip.effects_text(game))
 	t.append(Grip.breakdown_text(game))
 	t.append("%s. %s." % [_line("legitimacy"), _line("glory")])
+	t.append("Вірність генеральної старшини: %d (у середньому; вакантний уряд рахується як %d). Урядники — праворуч." % [roundi(Council.avg_loyalty(game)), int(Council.r(game, "vacant_loyalty", 20))])
 	t.append("[i]Легітимність дають обрання на раді й затвердження царем чи королем, забирають порушені присяги й розігнані ради. Слава росте з перемог і взятих полків, падає з поразок і з часом забувається.[/i]")
 	t.append("")
 	t.append("[b]Стани[/b] (вага — вплив на єдність і булаву)")
@@ -770,6 +771,8 @@ func _mark(ok: bool) -> String:
 func _fill_actions(window: String) -> void:
 	var box: VBoxContainer = action_boxes[window]
 	_clear(box)
+	if window == "internal":
+		_fill_council(box)
 	_add_header(box, "Розпорядження")
 	if game.phase() == "events":
 		_add_text(box, "[i]Спершу дайте відповідь на листи року (вкладка «Карта»).[/i]", 20)
@@ -785,6 +788,91 @@ func _fill_actions(window: String) -> void:
 				_add_action_row(box, a)
 	if on_map:
 		_add_text(box, "[i]Дії з окремими полками — на вкладці «Карта»: торкніться полку.[/i]", 19)
+
+
+## Генеральна старшина: доручення без очок влади, нагорода, зміщення, призначення.
+func _fill_council(box: VBoxContainer) -> void:
+	_add_header(box, "Генеральна старшина")
+	_add_text(box, "[i]Доручення діють щосезону без очок влади. Вірність урядників тягнеться до настрою старшини й тримає булаву; нижче %d урядник саботує.[/i]" % int(Council.r(game, "sabotage_below", 30)), 19)
+	var orders := game.phase() == "orders"
+	for oid: String in Council.office_ids(game):
+		var card := VBoxContainer.new()
+		card.add_theme_constant_override("separation", 4)
+		var o := Council.officer(game, oid)
+		var title := Council.office_title(game, oid)
+		if o.is_empty():
+			_add_text(card, "[b]%s[/b] — [color=#8c1a10]уряд вакантний[/color]. [i]%s[/i]" % [title, Council.office(game, oid).get("about", "")], 21)
+			var why := Council.appoint_reason(game, oid)
+			var cands := Council.candidates(game, oid)
+			for i in cands.size():
+				var c: Dictionary = cands[i]
+				var tr := Council.trait_info(game, str(c.get("trait", "")))
+				var b := UiUtil.make_button("Призначити (%d ОВ): %s%s\n%s" % [int(Council.r(game, "appoint_pp", 1)), Council.officer_line(game, c),
+					" ★" if str(c.get("figure", "")) != "" else "", tr.get("text", "")])
+				b.disabled = not orders or why != ""
+				b.tooltip_text = why
+				b.pressed.connect(func() -> void: Council.appoint(game, oid, i))
+				card.add_child(b)
+			if why != "" and orders:
+				_add_text(card, "[color=#8c1a10]Недоступно. %s[/color]" % why, 19)
+		else:
+			var ld := Council.loyalty_delta(game, o)
+			var arrow := " ▲" if ld >= 0.3 else (" ▼" if ld <= -0.3 else "")
+			var tr := Council.trait_info(game, str(o.get("trait", "")))
+			var lines: PackedStringArray = ["[b]%s[/b] — %s%s" % [title, Council.officer_line(game, o), arrow]]
+			if str(tr.get("text", "")) != "":
+				lines.append("[i]%s[/i]" % tr["text"])
+			if Council.sabotaging(game, o):
+				lines.append("[color=#8c1a10]Невірний: доручення виконує абияк (×%s).[/color]" % str(Council.r(game, "sabotage_mult", 0.4)).replace(".", ","))
+			var lp: PackedStringArray = []
+			for p: Array in Council.loyalty_parts(game, o):
+				lp.append("%s %s" % [p[0], Council.signed1(float(p[1]))])
+			if not lp.is_empty():
+				lines.append("[i]Вірність за сезон: %s.[/i]" % "; ".join(lp))
+			_add_text(card, "\n".join(lines), 21)
+			var picker := OptionButton.new()
+			picker.custom_minimum_size = Vector2(0, 52)
+			picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			picker.fit_to_longest_item = false
+			var list := Council.tasks(game, oid)
+			var ids: Array = []
+			for t: Dictionary in list:
+				var probe := o.duplicate()
+				probe["task"] = t["id"]
+				var fx := Council.task_effects(game, probe)
+				var txt := "%s: %s" % [t["title"], Council.effects_text(game, fx)]
+				if str(t.get("text", "")) != "":
+					txt += ". " + str(t["text"])
+				picker.add_item(txt)
+				ids.append(str(t["id"]))
+			picker.select(maxi(0, ids.find(str(o.get("task", "")))))
+			var tw := Council.task_change_reason(game, oid)
+			picker.disabled = not orders or tw != ""
+			picker.tooltip_text = tw if tw != "" else "Доручення міняють раз на рік; у цьому сезоні можна передумати."
+			picker.item_selected.connect(func(idx: int) -> void: Council.set_task(game, oid, ids[idx]))
+			card.add_child(picker)
+			if tw != "" and orders:
+				_add_text(card, "[i]%s[/i]" % tw, 19)
+			var row := HBoxContainer.new()
+			var rw := Council.reward_reason(game, oid)
+			var rb := UiUtil.make_button("Нагородити (%d тис. зл.): вірність +%d" % [int(Council.r(game, "reward_money", 6)), int(Council.r(game, "reward_loyalty", 15))])
+			rb.disabled = not orders or rw != ""
+			rb.tooltip_text = rw if rw != "" else "Маєтність і гроші. Раз на рік, без очок влади."
+			rb.pressed.connect(func() -> void: Council.reward(game, oid))
+			row.add_child(rb)
+			var db := UiUtil.make_button("Змістити: %s" % UiUtil.effects_text(data, Council.dismiss_effects(game, oid)))
+			db.disabled = not orders
+			db.tooltip_text = "Уряд стане вакантним; змістений більше не повернеться."
+			db.pressed.connect(func() -> void:
+				if db.has_meta("armed"):
+					Council.dismiss(game, oid)
+				else:
+					db.set_meta("armed", true)
+					db.text = "Точно змістити %s? Торкніться ще раз" % o.get("name", ""))
+			row.add_child(db)
+			card.add_child(row)
+		card.add_child(HSeparator.new())
+		box.add_child(card)
 
 
 func _add_action_row(box: VBoxContainer, a: Dictionary, fixed_target: String = "", use_fixed: bool = false) -> void:

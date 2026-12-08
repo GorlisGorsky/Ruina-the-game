@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip", "test_council"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -1478,8 +1478,9 @@ func test_grip() -> bool:
 	check(fc.has("grip"), "булава є в прогнозі")
 	g.event_queue.clear()
 	var before := g.stat("grip")
+	var expect := g.forecast_change("grip", fc)
 	g.end_turn()
-	check(absf(g.stat("grip") - (before + delta)) < 0.01, "кінець сезону зсуває булаву як у прогнозі")
+	check(absf(g.stat("grip") - (before + expect)) < 0.01, "кінець сезону зсуває булаву як у прогнозі (%.2f → %.2f, чекали %+.2f)" % [before, g.stat("grip"), expect])
 	# Тверда рука: +1 очко навесні.
 	g.stats["grip"] = 80.0
 	g.season = 1
@@ -1557,3 +1558,136 @@ func test_grip() -> bool:
 	Grip.rival_check(r)
 	check(r.flags.has("united"), "скинутий суперник при високих терезах — Возз'єднання")
 	return true
+
+
+func test_council() -> bool:
+	var d := _data()
+	check(not d.starshyna.is_empty(), "старшина: дані читаються")
+	check(Council.office_ids(Session_dummy_game(d)).size() == 6, "шість урядів")
+	var g := RuinaGame.new(d)
+	g.start("vyhovsky", "chyhyryn", 11)
+	check(g.council.size() == 6, "на старті всі шість урядів обсаджені")
+	check(str(Council.officer(g, "pysar").get("name", "")) == "Іван Груша", "писар 1657 — Іван Груша (історичний)")
+	check(str(Council.officer(g, "obozny").get("name", "")) == "Тиміш Носач", "обозний 1657 — Тиміш Носач")
+	check(Council.office_title(g, "treasurer") == "Військовий скарбник", "до 1663 — військовий скарбник")
+	for oid: String in g.council:
+		var o: Dictionary = g.council[oid]
+		check(str(o.get("task", "")) != "" and not Council.task_info(g, oid, str(o["task"])).is_empty(), "%s має доручення" % oid)
+		check(str(o.get("character", "")) != "vyhovsky", "гетьман не сидить у власній старшині")
+	# Доручення входять у прогноз і застосовуються як прогнозовано.
+	g.event_queue.clear()
+	Council.set_task(g, "treasurer", "tolls")
+	var fc := g.forecast()
+	var has_task := false
+	for p: Array in fc.get("money", []):
+		if str(p[0]).contains("мита"):
+			has_task = true
+	check(has_task, "доручення скарбника видно в прогнозі скарбниці")
+	var m0 := g.stat("money")
+	var expect := g.forecast_change("money", fc)
+	g.end_turn()
+	check(absf(g.stat("money") - (m0 + expect)) < 0.6, "скарбниця змінилася як у прогнозі (%.1f → %.1f, чекали %+.1f)" % [m0, g.stat("money"), expect])
+	# Доручення міняють раз на рік; у тому самому сезоні можна передумати.
+	check(Council.set_task(g, "suddia", "audit_estates") and Council.set_task(g, "suddia", "land_disputes"), "у сезоні можна передумати")
+	g.event_queue.clear()
+	g.end_turn()
+	check(not Council.set_task(g, "suddia", "audit_estates") and Council.task_change_reason(g, "suddia") != "", "наступного сезону доручення не змінити")
+	# Невірний урядник саботує.
+	g.event_queue.clear()
+	var o := Council.officer(g, "treasurer")
+	o["loyalty"] = 80.0
+	var full := float(Council.task_effects(g, o).get("money", 0))
+	o["loyalty"] = 10.0
+	var sab := float(Council.task_effects(g, o).get("money", 0))
+	check(sab < full * 0.5, "саботаж: доручення невірного слабші (%.2f проти %.2f)" % [sab, full])
+	# Вірність — джерело булави.
+	for oid: String in g.council:
+		g.council[oid]["loyalty"] = 90.0
+	var hi := Grip.target(g)
+	for oid: String in g.council:
+		g.council[oid]["loyalty"] = 20.0
+	check(Grip.target(g) < hi - 15.0, "невірна старшина знижує ціль булави (%.0f → %.0f)" % [hi, Grip.target(g)])
+	check(Grip.breakdown_text(g).contains("вірність старшини"), "розклад булави називає вірність старшини")
+	# Нагорода: гроші, вірність, раз на рік.
+	g.stats["money"] = 30.0
+	check(Council.reward(g, "pysar"), "нагородили писаря")
+	check(absf(float(Council.officer(g, "pysar")["loyalty"]) - 35.0) < 0.01, "нагорода: вірність +15")
+	check(absf(g.stat("money") - 24.0) < 0.01, "нагорода коштує 6 тис. зл.")
+	check(not Council.reward(g, "pysar") and Council.reward_reason(g, "pysar") != "", "удруге за рік не нагородиш")
+	# Змістити й призначити.
+	var st0 := g.stat("starshyna")
+	var who := str(Council.officer(g, "suddia").get("id", ""))
+	check(Council.dismiss(g, "suddia"), "змістили суддю")
+	check(Council.officer(g, "suddia").is_empty() and g.stat("starshyna") < st0, "уряд вакантний, старшина ображена")
+	var c := Council.candidates(g, "suddia")
+	check(c.size() == 3, "три кандидати")
+	var ids := []
+	for x: Dictionary in c:
+		ids.append(str(x.get("id", "")))
+	check(not ids.has(who), "змістений не повертається в кандидати")
+	g.power_points = 0
+	check(not Council.appoint(g, "suddia", 0) and Council.appoint_reason(g, "suddia") != "", "без очка влади не призначиш")
+	g.power_points = 2
+	check(Council.appoint(g, "suddia", 1) and g.power_points == 1, "призначення коштує 1 ОВ")
+	check(str(Council.officer(g, "suddia").get("name", "")) == str(c[1].get("name", "")), "призначено обраного кандидата")
+	# Порожній уряд б'є по булаві.
+	g.council["khorunzhyi"]["loyalty"] = 60.0
+	var full_avg := Council.avg_loyalty(g)
+	g.council.erase("khorunzhyi")
+	check(Council.avg_loyalty(g) < full_avg, "вакансія знижує середню вірність")
+	# Відставка за строком.
+	var g2 := RuinaGame.new(d)
+	g2.start("vyhovsky", "chyhyryn", 12)
+	for i in 4 * 6:
+		g2.event_queue.clear()
+		g2.end_turn()
+		if g2.game_over:
+			break
+	check(not g2.game_over, "шість років без поразки для перевірки відставок")
+	var hrusha := false
+	for oid: String in g2.council:
+		if str(g2.council[oid].get("id", "")) == "hrusha":
+			hrusha = true
+	check(not hrusha, "Груша (писар до 1659) склав уряд до 1663")
+	# Розкол: суперник має трьох урядників, урядник з того берега йде до нього.
+	var s := RuinaGame.new(d)
+	s.start("somko", "pereiaslav", 7)
+	s.year = 1661
+	s.council["pysar"] = Council._historical(s, "pysar", false).filter(func(x: Dictionary) -> bool: return str(x.get("id", "")) == "teteria_pysar")[0]
+	s.council["pysar"]["office"] = "pysar"
+	s.council["pysar"]["task"] = "calm_banks"
+	s.pending_split = true
+	s.event_queue.clear()
+	s.begin_year()
+	s.choose_option(0)
+	check(s.flags.has("split"), "розкол для тесту старшини")
+	check(s.rival_council.size() == 3, "у суперника три уряди")
+	var tet_rival := str(s.rival_character.get("id", "")) == "teteria"
+	check(not s.council.has("pysar") or str(s.council["pysar"].get("id", "")) != "teteria_pysar", "Тетеря (правобережний) не лишився писарем лівобережного гетьмана")
+	check(tet_rival or str(s.rival_council.get("pysar", {}).get("id", "")) == "teteria_pysar", "Тетеря став писарем суперника")
+	s.event_queue.clear()
+	s.end_turn()
+	if s.council.has("pysar"):
+		check(not bool(Council.task_info(s, "pysar", str(s.council["pysar"]["task"])).get("only_before_split", false)), "після розколу доручення «мирити береги» знято")
+	for oid: String in s.rival_council:
+		s.rival_council[oid]["loyalty"] = 90.0
+	var rt_hi := Grip.rival_target(s)
+	for oid: String in s.rival_council:
+		s.rival_council[oid]["loyalty"] = 10.0
+	check(Grip.rival_target(s) < rt_hi - 10.0, "старшина суперника впливає на його булаву")
+	# Збереження зберігає старшину.
+	var st := g.to_save()
+	var g3 := RuinaGame.new(d)
+	g3.load_save(st)
+	check(str(Council.officer(g3, "pysar").get("name", "")) == str(Council.officer(g, "pysar").get("name", "")), "старшина переживає збереження")
+	st.erase("council")
+	st.erase("council_ready")
+	var g4 := RuinaGame.new(d)
+	g4.load_save(st)
+	check(g4.council.size() == 6, "старе збереження без старшини дістає раду")
+	return true
+
+
+func Session_dummy_game(d: GameData) -> RuinaGame:
+	var g := RuinaGame.new(d)
+	return g

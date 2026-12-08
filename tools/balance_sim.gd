@@ -74,6 +74,8 @@ func _run_bot(d: GameData, bot: String) -> void:
 			if min_grip < 15.0:
 				row["rada"] = int(row.get("rada", 0)) + 1
 			row["grip_end"] = float(row.get("grip_end", 0.0)) + g.stat("grip")
+			row["loyal_end"] = float(row.get("loyal_end", 0.0)) + Council.avg_loyalty(g)
+			row["vacant_end"] = int(row.get("vacant_end", 0)) + 6 - g.council.size()
 			if g.flags.has("united"):
 				row["union"] += 1
 			_count_path(g, key)
@@ -86,9 +88,11 @@ func _run_bot(d: GameData, bot: String) -> void:
 		_pct(total["union"], total["games"]), roundi(_avg(defeat_years))])
 	for cid: String in by_char:
 		var r: Dictionary = by_char[cid]
-		print("  %-18s перемога %5s  без єдності %5s  поразка %5s  возз. %5s  рада %5s  сила вл. ≈%d  %s" % [cid,
+		var n := maxf(float(r["games"]), 1.0)
+		print("  %-18s перемога %5s  без єдності %5s  поразка %5s  возз. %5s  рада %5s  булава ≈%d  вірність ≈%d  вакансій ≈%.1f  %s" % [cid,
 			_pct(r["win"], r["games"]), _pct(r["kept"], r["games"]), _pct(r["lost"], r["games"]), _pct(r["union"], r["games"]),
-			_pct(int(r.get("rada", 0)), r["games"]), roundi(float(r.get("grip_end", 0.0)) / maxf(float(r["games"]), 1.0)), str(r["causes"])])
+			_pct(int(r.get("rada", 0)), r["games"]), roundi(float(r.get("grip_end", 0.0)) / n), roundi(float(r.get("loyal_end", 0.0)) / n),
+			float(r.get("vacant_end", 0)) / n, str(r["causes"])])
 
 
 # ---------------------------------------------------------------- листи
@@ -221,6 +225,7 @@ func _score_option(g: RuinaGame, opt: Dictionary) -> float:
 # ---------------------------------------------------------------- розпорядження
 
 func _orders(g: RuinaGame, bot: String, rng: RandomNumberGenerator) -> void:
+	_council_orders(g, OS.get_environment("COUNCIL_BOT") if OS.get_environment("COUNCIL_BOT") != "" else bot, rng)
 	match bot:
 		"random":
 			for k in 6:
@@ -236,6 +241,50 @@ func _orders(g: RuinaGame, bot: String, rng: RandomNumberGenerator) -> void:
 			g.do_action("embassy", "poland")
 		"smart":
 			_smart_orders(g)
+
+
+## Генеральна старшина: random — випадкові доручення й нагороди; simple — лише заповнює вакансії;
+## smart — доручення за потребою, нагороди невірним, найкращий кандидат.
+func _council_orders(g: RuinaGame, bot: String, rng: RandomNumberGenerator) -> void:
+	for oid: String in Council.office_ids(g):
+		if Council.officer(g, oid).is_empty():
+			var c := Council.candidates(g, oid)
+			var best := 0
+			if bot == "smart":
+				for i in c.size():
+					if float(c[i]["skill"]) * 10.0 + float(c[i]["loyalty"]) > float(c[best]["skill"]) * 10.0 + float(c[best]["loyalty"]):
+						best = i
+			elif bot == "random":
+				best = rng.randi_range(0, c.size() - 1)
+			Council.appoint(g, oid, best)
+	if bot == "random":
+		for oid: String in g.council:
+			var ts := Council.tasks(g, oid)
+			if rng.randf() < 0.3 and not ts.is_empty():
+				Council.set_task(g, oid, str(ts[rng.randi_range(0, ts.size() - 1)]["id"]))
+			if rng.randf() < 0.1:
+				Council.reward(g, oid)
+			if rng.randf() < 0.01:
+				Council.dismiss(g, oid)
+		return
+	if bot != "smart":
+		return
+	var split := TwoBanks.active(g)
+	var want := {
+		"treasurer": "tolls" if g.stat("money") < 25 and g.stat("commoners") > 35 else ("merchants" if g.stat("money") < 10 else ("save" if g.stat("cossacks") > 50 else "tolls")),
+		"suddia": "judge_willful" if g.stat("commoners") < 40 else ("land_disputes" if g.stat("gentry") < 35 or g.stat("starshyna") < 40 else "audit_estates"),
+		"pysar": "hunt_plotters" if g.stat("grip") < 40 or Council.avg_loyalty(g) < 45 else ("watch_rival" if split else ("calm_banks" if not g.flags.has("split") else "correspondence")),
+		"obozny": "fortify" if g.stat("ruined_regiments") > 0 and g.stat("money") > 15 else ("train_camp" if g.stat("glory") < 45 else "cannons"),
+		"osaul": "drill" if g.stat("training") < float(g.data.rules.get("max_training", 6)) else "border",
+		"khorunzhyi": "guard" if g.stat("grip") < 45 and g.stat("money") > 10 else ("tame" if g.stat("unity") < 45 else "hire"),
+	}
+	var skip := OS.get_environment("SKIP_OFFICES").split(",")
+	for oid: String in want:
+		if not skip.has(oid):
+			Council.set_task(g, oid, str(want[oid]))
+	for oid: String in g.council:
+		if OS.get_environment("NOREWARD") == "" and float(g.council[oid]["loyalty"]) < 40.0 and g.stat("money") > 18.0:
+			Council.reward(g, oid)
 
 
 func _smart_orders(g: RuinaGame) -> void:

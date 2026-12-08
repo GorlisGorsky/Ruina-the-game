@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## Шкала не рахується з нуля щосезону, а тягнеться до цілі на rules.grip.pull частку
 ## різниці. Ціль складають п'ять джерел (rules.grip.sources, ваги разом 1,0):
-##   starshyna  — прихильність старшини (з 0.7.1 — вірність генеральної старшини);
+##   starshyna  — середня вірність генеральної старшини (Council.avg_loyalty);
 ##   estates    — зважений настрій усіх станів (rules.estate_weights);
 ##   legitimacy — stat legitimacy: обрання, затвердження царем чи королем, порушені присяги;
 ##   glory      — stat glory: перемоги й поразки, взяті й утрачені полки (повільно забувається);
@@ -37,7 +37,7 @@ static func sources(game: RuinaGame) -> Array:
 	var full := float(r(game, "treasury_full", 80))
 	var treasury := clampf(20.0 + 80.0 * game.stat("money") / full, 0.0, 100.0)
 	return [
-		["старшина", game.stat("starshyna"), float(w.get("starshyna", 0.3))],
+		["вірність старшини", Council.avg_loyalty(game), float(w.get("starshyna", 0.3))],
 		["стани", est, float(w.get("estates", 0.25))],
 		["легітимність", game.stat("legitimacy"), float(w.get("legitimacy", 0.15))],
 		["військова слава", game.stat("glory"), float(w.get("glory", 0.15))],
@@ -227,6 +227,7 @@ static func rival_target(game: RuinaGame) -> float:
 	t -= maxf(game.rival_dependency - 40.0, 0.0) * float(rv.get("dependency_k", 0.3))
 	t -= (game.stat("other_bank") - 50.0) * float(rv.get("scales_k", 0.4))
 	t += (game.rival_glory - 50.0) * float(rv.get("glory_k", 0.3))
+	t += Council.rival_grip_shift(game)
 	return clampf(t, 0.0, 100.0)
 
 

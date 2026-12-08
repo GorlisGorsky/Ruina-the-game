@@ -70,6 +70,12 @@ var rival_glory: float = 50.0
 var concession_seasons: int = 0
 ## Скільки разів відкуплялися від ради проти гетьмана (кожен наступний відкуп дорожчий).
 var rada_bribes: int = 0
+## Генеральна старшина (Council): уряд -> урядник; у суперника — три уряди.
+var council: Dictionary = {}
+var rival_council: Dictionary = {}
+## Змістені особи: на уряд не вертаються.
+var council_dismissed: Dictionary = {}
+var council_ready: bool = false
 ## Скільки сезонів після Возз'єднання вигнаний гетьман ще може повернутися.
 var fragile_seasons: int = 0
 var patron_switched: bool = false
@@ -145,6 +151,8 @@ func load_save(state: Dictionary) -> void:
 			set(n, state[n])
 	rng.seed = int(state.get("_rng_seed", 0))
 	rng.state = int(state.get("_rng_state", 0))
+	if not council_ready:
+		Council.seat_start(self)
 	changed.emit()
 
 
@@ -180,6 +188,7 @@ func start(character_id: String, capital: String, seed_value: int = -1) -> void:
 			per_year_bonus[base] = float(per_year_bonus.get(base, 0)) + float(capital_bonus[key])
 		else:
 			apply_effects({key: capital_bonus[key]})
+	Council.seat_start(self)
 	stats["grip"] = Grip.target(self)
 	_year_start()
 	log_line("[b]%d.[/b] %s бере булаву. Столиця — %s (%s полк)." % [year, character.get("name", "?"), capital_data.get("city", "?"), capital_data.get("name", "?")])
@@ -368,6 +377,7 @@ func end_turn() -> void:
 		for p: Array in parts[key]:
 			add_stat(key, float(p[1]))
 	Grip.season_tick(self, grip_delta)
+	Council.season_tick(self)
 	report.append("єдність %+d" % roundi(_sum_parts(parts.get("unity", []))))
 	report.append("скарбниця %+.1f" % _sum_parts(parts.get("money", [])))
 	if year_end and not active_wars().is_empty():
@@ -649,6 +659,7 @@ func season_parts() -> Dictionary:
 			var v := float(p[1]) * season_share(key, str(p[0]))
 			if absf(v) >= 0.01:
 				_part(out, key, str(p[0]), v)
+	Council.season_parts(self, out)
 	return out
 
 
