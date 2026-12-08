@@ -54,6 +54,9 @@ for fid, f in figures.items():
         CODE_FLAGS["dead_" + fid] = f["died"] + 1
 
 errors, warnings = [], []
+# Підстановки RuinaGame.fill / fill_regiment: назва полку й міста в різних відмінках.
+CAPITAL_PH = ("capital", "capital_loc", "capital_gen", "capital_regiment")
+REGIMENT_PH = ("regiment", "regiment_gen", "regiment_dat", "regiment_ins", "regiment_loc", "city_gen", "city_ins")
 err = lambda e, m: errors.append(f"[{e}] {m}")
 warn = lambda e, m: warnings.append(f"[{e}] {m}")
 
@@ -190,7 +193,7 @@ for ev in events:
             err(eid, f"у тексті згадано {figures[fid]['name']}, але постаті немає в figures")
     for s in texts:
         for ph in re.findall(r"\{(\w+)\}", s):
-            if ph not in ("capital", "capital_loc", "capital_regiment"):
+            if ph not in CAPITAL_PH:
                 err(eid, f"невідома підстановка {{{ph}}}")
 
     # --- варіанти
@@ -339,10 +342,10 @@ for c in news.get("cards", []):
         if fid not in c.get("figures", []) and rx.search(txt):
             err(cid, f"у тексті згадано {figures[fid]['name']}, але постаті немає в figures")
     for ph in re.findall(r"\{(\w+)\}", txt):
-        if ph in ("regiment", "regiment_loc"):
+        if ph in REGIMENT_PH:
             if c.get("target") != "regiment":
                 err(cid, f"{{{ph}}} без target: regiment")
-        elif ph not in ("capital", "capital_loc", "capital_regiment"):
+        elif ph not in CAPITAL_PH:
             err(cid, f"невідома підстановка {{{ph}}}")
     # тон і знак ефектів
     total = 0.0

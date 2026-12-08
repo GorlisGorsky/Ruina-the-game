@@ -478,7 +478,7 @@ func _regiment_card(id: String) -> String:
 func _show_overview() -> void:
 	_add_header(year_box, "Звіт канцелярії: %s (рік %d з %d)" % [game.date_label().to_lower(), mini(game.turn, game.max_turns), game.max_turns])
 	var lines: PackedStringArray = []
-	lines.append("Ясновельможний гетьмане! Листи цього сезону вирішено. Час розпорядитися державою.")
+	lines.append("Ясновельможний гетьмане! На всі листи цього сезону дано відповідь. Час розпорядитися державою.")
 	var sdesc: Array = data.rules.get("seasons", {}).get("desc", [])
 	if sdesc.size() == 4:
 		lines.append("[i]%s[/i]" % sdesc[game.season])
@@ -1059,4 +1059,4 @@ func _history_note() -> String:
 		return ""
 	if game.year > last:
 		return "Ви втримали булаву на %d р. довше, ніж він в історії." % (game.year - last)
-	return "Історія була до нього не ласкавіша."
+	return "Історія й до нього не була ласкавішою."

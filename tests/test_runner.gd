@@ -58,6 +58,12 @@ func test_start_values() -> bool:
 	check(g.phase() == "events", "перший рік починається з подій")
 	check(g.current_event().get("id", "") == "election_1657", "перша подія — обрання гетьмана")
 	check(g.fill("рада в {capital_loc}") == "рада в Чигирині", "подія називає столицю містом")
+	check(g.fill("з'їхалися до {capital_gen}") == "з'їхалися до Чигирина", "столиця в родовому відмінку")
+	check(g.fill_regiment("на {regiment_dat} полку, полковник {regiment_gen} полку, над {regiment_ins} полком", "bila_tserkva") == "на Білоцерківському полку, полковник Білоцерківського полку, над Білоцерківським полком", "назва полку відмінюється")
+	check(g.fill_regiment("біля {city_gen}, під {city_ins}, у {regiment_loc}", "bila_tserkva") == "біля Білої Церкви, під Білою Церквою, у Білій Церкві", "назва міста відмінюється")
+	check(RuinaGame.plural(1, "рік", "роки", "років") == "рік" and RuinaGame.plural(3, "рік", "роки", "років") == "роки" and RuinaGame.plural(12, "рік", "роки", "років") == "років" and RuinaGame.plural(22, "рік", "роки", "років") == "роки", "числівник узгоджено з іменником")
+	for r: Dictionary in g.data.regiments:
+		check(str(r.get("city_gen", "")) != "" and str(r.get("city_ins", "")) != "", "%s: є родовий і орудний відмінки міста" % r["id"])
 	var g2 := RuinaGame.new(_data())
 	g2.start("samoilovych", "nizhyn", 1)
 	check(is_equal_approx(float(g2.per_year_bonus.get("money", 0)), 8.0), "Самойлович +5 і Ніжин +3 грошей щороку")
