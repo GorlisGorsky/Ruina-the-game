@@ -360,7 +360,7 @@
       "patron": {
         "title": "Протекторат",
         "scales": 45,
-        "dependency": 45,
+        "dependency": 35,
         "rival_dependency": 40,
         "effects": {
           "money": 12,
@@ -398,7 +398,7 @@
       ]
     },
     "bank_actions_per_season": 1,
-    "council_at": 85,
+    "council_at": 80,
     "council_authority": 25,
     "council_target": 7,
     "reunion_at": 101,
@@ -414,13 +414,13 @@
     },
     "rival_dependency_per_year": {
       "war": 2,
-      "patron": 4,
+      "patron": 3,
       "scales": 1
     },
     "own_dependency_per_year": {
-      "war": 0,
-      "patron": 4,
-      "scales": 0
+      "war": 1,
+      "patron": 2,
+      "scales": 1
     },
     "rival_revolt_at": 90,
     "rival_revolt_chance": 0.12,
@@ -473,10 +473,10 @@
     "assert_relations": -10,
     "patron_switch_dependency": 35,
     "patron_switch_relations": -25,
-    "patron_claim_target": 12,
+    "patron_claim_target": 10,
     "patron_claim_dependency": 20,
     "patron_demand_season": 1,
-    "patron_demand_from": 25,
+    "patron_demand_from": 20,
     "battle_scales": {
       "win": 6,
       "rout": 10,
@@ -486,17 +486,17 @@
       "draw": 0
     },
     "force_reunion": {
-      "unity": -8,
+      "unity": -4,
       "cossacks": -4,
       "authority": 8
     },
     "force_reunion_patron_relations": -20,
     "capital_siege_score": 60,
     "fragile_seasons": 4,
-    "fragile_return_chance": 0.2,
+    "fragile_return_chance": 0.1,
     "fragile_return_army": 0.6,
     "lose_regiment_scales": -10,
-    "reversion_div": 4,
+    "reversion_div": 6,
     "rival_push": {
       "_note": "Щосезону суперник тягне терези: шанс і сила за його шляхом.",
       "war": [
@@ -513,8 +513,8 @@
       ]
     },
     "crisis_cooldown_years": 2,
-    "council_veto_dependency": 50,
-    "rival_revolt_reunite_at": 70,
+    "council_veto_dependency": 65,
+    "rival_revolt_reunite_at": 80,
     "civil_war_score_mult": 0.6
   }
 }

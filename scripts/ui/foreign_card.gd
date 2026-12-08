@@ -199,9 +199,9 @@ static func _other_bank_lines(game: RuinaGame, data: GameData, t: PackedStringAr
 	t.append("%s Рада обох берегів: терези ≥ %d, авторитет ≥ %d%s" % [_mark(council == ""), roundi(TwoBanks.council_at(game)),
 		int(TwoBanks.r(game, "council_authority", 25)), (" — бракує: " + council) if council != "" else " — можна скликати"])
 	if game.at_war("other_bank"):
-		t.append("%s Об'єднання силою: рахунок війни ≥ 85 %% (зараз %d %%) або взяти столицю суперника (від 60 %%)" % [_mark(game.war_score_of("other_bank") >= 85), game.war_score_of("other_bank")])
+		t.append("%s Возз'єднання силою: рахунок війни ≥ 85 %% (зараз %d %%) або взяти столицю суперника (від 60 %%)" % [_mark(game.war_score_of("other_bank") >= 85), game.war_score_of("other_bank")])
 	else:
-		t.append("• Об'єднання силою: оголосити суперника зрадником і виграти війну за булаву")
+		t.append("• Возз'єднання силою: оголосити суперника зрадником і виграти війну за булаву")
 	t.append("%s Договір покровителів: залежність ≥ 40 і відносини з покровителем ≥ 65 (дія на картці держави «%s»)" % [
 		_mark(game.stat("dependency") >= 40.0 and game.stat(p) >= 65.0), data.powers.get(p, p)])
 	t.append("• Повстання за Дніпром: коли залежність суперника сягне %d (зараз %d), там можуть повстати й покликати вас" % [

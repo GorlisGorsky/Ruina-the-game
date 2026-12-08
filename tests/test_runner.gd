@@ -196,7 +196,7 @@ func test_split_and_union() -> bool:
 	p.pending_split = true
 	p.begin_year()
 	p.choose_option(1)
-	check(p.split_path == "patron" and p.stat("dependency") >= 45.0, "протекторат: залежність 45")
+	check(p.split_path == "patron" and p.stat("dependency") >= 35.0, "протекторат: залежність 35")
 	check(TwoBanks.patron(p) == "poland", "правобережному покровитель — Корона")
 	check(float(p.treaty_allies_for("crimea")["by"].size()) > 0 and TwoBanks.patron_corps(p, "crimea") > 0.0, "корпус покровителя в боях")
 	check(TwoBanks.tax_mult(p) <= 1.0, "воєводи й гарнізони забирають податки")
@@ -984,7 +984,7 @@ func test_hetmans() -> bool:
 	dr.year = 1677
 	dr._check_goal()
 	check(dr.goal_state == "failed", "мета з терміном провалюється після by_year")
-	check(is_equal_approx(dr.union_relations_needed(), 75.0), "Дорошенкові для ради досить терезів 75")
+	check(is_equal_approx(dr.union_relations_needed(), 70.0), "Дорошенкові для ради досить терезів 70")
 	# Юрій: єдність падає на 1 повільніше.
 	var y := RuinaGame.new(d)
 	y.start("yurii_khmelnytsky", "chyhyryn", 1)

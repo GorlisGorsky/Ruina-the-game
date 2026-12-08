@@ -365,7 +365,7 @@ func _count_path(g: RuinaGame, key: String) -> void:
 		row["union"] += 1
 		for i in g.chronicle.size():
 			var line: String = g.chronicle[i]
-			if line.contains("Возз'єднання!") or line.contains("Об'єднання силою!"):
+			if line.contains("Возз'єднання!") or line.contains("Возз'єднання силою!"):
 				var kind := "сила" if line.contains("силою") else ("договір" if line.contains("договором") else ("повстання" if line.contains("Повсталі") else "рада"))
 				row["kinds"][kind] = int(row["kinds"].get(kind, 0)) + 1
 				for j in range(i, -1, -1):

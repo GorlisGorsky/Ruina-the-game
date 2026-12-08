@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## Розкол одразу забирає все, що стоїть за Дніпром: частку війська (за реєстровими
 ## козаками полків), 30 % скарбниці, людей і податки. Окремі полки берег не міняють:
-## інший берег стає вашим лише цілим — через Об'єднання силою чи Возз'єднання.
+## інший берег стає вашим лише цілим — через Возз'єднання силою чи Возз'єднання.
 ##
 ## Шкали:
 ##   «Терези» (stat other_bank, 0–100): 50 — рівновага, 100 — уся Україна хилиться до вас
@@ -17,11 +17,11 @@ extends RefCounted
 ##
 ## Шлях обирають у листі про розкол (game.split_path):
 ##   war    — «Оголосити зрадником»: одразу війна з іншим берегом (рахунок, бої, мир;
-##            рахунок ≥ 85 % або взята столиця — Об'єднання силою);
+##            рахунок ≥ 85 % або взята столиця — Возз'єднання силою);
 ##   patron — «Просити помочі покровителя»: корпус і гроші зараз, залежність +45,
 ##            щорічні вимоги; Возз'єднання через договір покровителів або бунт за Дніпром;
-##   scales — «Відкласти рішення»: велика дія з іншим берегом раз на сезон діє ×1,5;
-##            Возз'єднання радою обох берегів (терези ≥ 80) або само на 100.
+##   scales — «Відкласти рішення»: велика дія з іншим берегом раз на сезон діє ×1,25;
+##            Возз'єднання радою обох берегів (терези ≥ council_at) або повстанням за Дніпром.
 ## Шлях можна змінити пізніше: оголосити війну, укласти мир, показати самостійність.
 
 const PATHS := ["war", "patron", "scales"]
@@ -124,7 +124,7 @@ static func split_event(game: RuinaGame) -> Dictionary:
 	var war: Dictionary = paths.get("war", {})
 	opts.append({"text": "Оголосити суперника зрадником: війна за булаву", "special": "split", "path": "war",
 		"effects": _merge({"unity": -8}, war.get("effects", {})),
-		"hint": "Одразу війна з іншим берегом: рахунок, бої, мир. Рахунок ≥ 85 %% або взята столиця суперника — Об'єднання силою. Залежність %d." % int(war.get("dependency", 10))})
+		"hint": "Одразу війна з іншим берегом: рахунок, бої, мир. Рахунок ≥ 85 %% або взята столиця суперника — Возз'єднання силою. Залежність %d." % int(war.get("dependency", 10))})
 	var pat: Dictionary = paths.get("patron", {})
 	opts.append({"text": "Просити помочі в покровителя (%s)" % pname, "special": "split", "path": "patron",
 		"effects": _merge({"unity": -8, p: float(pat.get("patron_relations", 10))}, pat.get("effects", {})),
@@ -132,7 +132,7 @@ static func split_event(game: RuinaGame) -> Dictionary:
 	var sc: Dictionary = paths.get("scales", {})
 	opts.append({"text": "Відкласти рішення: схиляти берег листами й радами", "special": "split", "path": "scales",
 		"effects": _merge({"unity": -8}, sc.get("effects", {})),
-		"hint": "Без війни й без чужої помочі. Великі дії з іншим берегом діють ×1,25; терези ≥ 85 — рада про Возз'єднання."})
+		"hint": "Без війни й без чужої помочі. Великі дії з іншим берегом діють ×1,25; терези ≥ 80 — рада про Возз'єднання."})
 	for o: Dictionary in base.get("options", []):
 		if str(o.get("special", "")) != "split":
 			opts.append(o)  # протидія: відкласти розкол на рік
@@ -305,6 +305,7 @@ static func queue_events(game: RuinaGame) -> void:
 		game.fragile_seasons -= 1
 		if game.rng.randf() < float(r(game, "fragile_return_chance", 0.2)):
 			game.event_queue.append(_return_event(game))
+			game.fragile_seasons = 0
 		elif game.fragile_seasons == 0:
 			game.log_line("[b]Єдність закріплено.[/b] Обидва береги визнали одну булаву, і ніхто вже не кличе іншого гетьмана.")
 		return
@@ -362,7 +363,7 @@ static func _rival_revolt_event(game: RuinaGame) -> Dictionary:
 	var opts: Array = [
 		{"text": "Підтримати повсталих грошима (8 тис. зл.)", "requires": [["money", ">=", 8]], "effects": {"money": -8, "other_bank": add, rp: -10}, "special": "rival_revolt",
 			"hint": "Якщо терези після цього сягнуть %d, повсталі покличуть вас гетьманом обох берегів." % at},
-		{"text": "Лише стежити", "effects": {"other_bank": add * 0.5}, "special": "rival_revolt"},
+		{"text": "Лише стежити", "effects": {"other_bank": add * 0.5}},
 	]
 	game.rival_dependency = maxf(game.rival_dependency - 30.0, 20.0)
 	return {
@@ -392,7 +393,7 @@ static func _return_event(game: RuinaGame) -> Dictionary:
 
 # ---------------------------------------------------------------- Возз'єднання
 
-## Об'єднання (kind: force — силою, council — радою, treaty — договором, revolt — запрошенням).
+## Возз'єднання (kind: force — силою, council — радою, treaty — договором, revolt — запрошенням).
 static func reunite(game: RuinaGame, kind: String) -> void:
 	if not active(game):
 		return
@@ -409,7 +410,7 @@ static func reunite(game: RuinaGame, kind: String) -> void:
 	var text := "Рада обох берегів визнала вашу булаву. Гетьманщина знову єдина."
 	match kind:
 		"force":
-			title = "Об'єднання силою!"
+			title = "Возз'єднання силою!"
 			text = "Суперник склав булаву, і полки з-за Дніпра присягли вам. Та силою здобуте треба ще втримати."
 			game.apply_effects(r(game, "force_reunion", {}))
 			game.add_stat(game.rival_patron(), float(r(game, "force_reunion_patron_relations", -20)))
@@ -419,7 +420,7 @@ static func reunite(game: RuinaGame, kind: String) -> void:
 			game.add_stat("unity", 6)
 		"revolt":
 			text = "Повсталі за Дніпром прогнали свого гетьмана й покликали вас. Гетьманщина знову єдина."
-			game.add_stat("unity", 8)
+			game.add_stat("unity", 3)
 		_:
 			game.add_stat("unity", 10)
 	game.log_line("[b]%s[/b] %s" % [title, text])
@@ -608,7 +609,7 @@ static func peace_terms(game: RuinaGame, mode: String) -> Dictionary:
 	opts.append({"text": "Воювати далі" if mode == "offer" else "Відкликати послів", "effects": {"cossacks": 2} if mode == "offer" else {}, "special": "continue_war", "power": "other_bank"})
 	var intro := "Після наших перемог старшина з-за Дніпра шле послів." if mode == "offer" else "Наші посли прибули за Дніпро говорити про мир."
 	return {"id": "war_peace", "kind": "special", "title": "Перемовини з гетьманом з-за Дніпра", "requires_war": "other_bank", "letter": letter,
-		"text": intro + " Рахунок війни %+d %%: від 85 %% суперник складе булаву — Об'єднання; мир без Об'єднання переводить боротьбу на терези." % score, "options": opts}
+		"text": intro + " Рахунок війни %+d %%: від 85 %% суперник складе булаву — Возз'єднання; мир без Возз'єднання переводить боротьбу на терези." % score, "options": opts}
 
 
 ## Після миру з іншим берегом боротьба йде далі на терезах.
