@@ -242,6 +242,8 @@ func _orders(g: RuinaGame, bot: String, rng: RandomNumberGenerator) -> void:
 				g.do_action("embassy", "other_bank")
 			g.do_action("embassy", "poland")
 		"smart":
+			if OS.get_environment("NOCAMPAIGN") == "":
+				Campaign.bot_orders(g)
 			_smart_orders(g)
 
 

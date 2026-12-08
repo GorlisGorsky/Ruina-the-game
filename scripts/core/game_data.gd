@@ -29,6 +29,8 @@ var starshyna: Dictionary = {}
 var estates: Dictionary = {}
 ## Будови в полках (data/buildings.json).
 var buildings: Dictionary = {}
+## Кампанії: сусідство полків, ворожі армії, облоги, втома (data/war.json).
+var war: Dictionary = {}
 var errors: PackedStringArray = []
 
 
@@ -50,6 +52,7 @@ func load_all() -> bool:
 	starshyna = _read("starshyna.json")
 	estates = _read("estates.json")
 	buildings = _read("buildings.json")
+	war = _read("war.json")
 	for e in errors:
 		push_error(e)
 	return errors.is_empty()

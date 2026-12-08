@@ -1,0 +1,207 @@
+{
+  "_note": "Кампанії 0.8 (scripts/core/campaign.gd): ворожі армії на карті, облоги, гетьманське військо й загін, втома від війни. adjacent — сусідні полки (з меж на карті + переправа Канів—Переяслав). speed — на скільки полків військо йде за сезон. Числа — припущення, правити за бот-симуляцією (tools/balance_sim.gd).",
+  "powers": [
+    "moscow",
+    "poland",
+    "crimea",
+    "ottomans"
+  ],
+  "adjacent": {
+    "chyhyryn": [
+      "cherkasy",
+      "korsun",
+      "kropyvna",
+      "uman"
+    ],
+    "cherkasy": [
+      "chyhyryn",
+      "kaniv",
+      "korsun",
+      "kropyvna"
+    ],
+    "kaniv": [
+      "bila_tserkva",
+      "cherkasy",
+      "korsun",
+      "kyiv",
+      "pereiaslav"
+    ],
+    "korsun": [
+      "bila_tserkva",
+      "cherkasy",
+      "chyhyryn",
+      "kaniv",
+      "uman"
+    ],
+    "bila_tserkva": [
+      "kaniv",
+      "korsun",
+      "kyiv",
+      "uman",
+      "vinnytsia"
+    ],
+    "uman": [
+      "bila_tserkva",
+      "bratslav",
+      "chyhyryn",
+      "korsun",
+      "vinnytsia"
+    ],
+    "bratslav": [
+      "uman",
+      "vinnytsia"
+    ],
+    "vinnytsia": [
+      "bila_tserkva",
+      "bratslav",
+      "uman"
+    ],
+    "kyiv": [
+      "bila_tserkva",
+      "kaniv",
+      "nizhyn"
+    ],
+    "pereiaslav": [
+      "kaniv",
+      "kropyvna",
+      "nizhyn",
+      "pryluky"
+    ],
+    "kropyvna": [
+      "cherkasy",
+      "chyhyryn",
+      "myrhorod",
+      "pereiaslav",
+      "pryluky"
+    ],
+    "myrhorod": [
+      "kropyvna",
+      "poltava",
+      "pryluky"
+    ],
+    "poltava": [
+      "myrhorod"
+    ],
+    "pryluky": [
+      "kropyvna",
+      "myrhorod",
+      "nizhyn",
+      "pereiaslav"
+    ],
+    "nizhyn": [
+      "chernihiv",
+      "kyiv",
+      "pereiaslav",
+      "pryluky"
+    ],
+    "chernihiv": [
+      "nizhyn"
+    ]
+  },
+  "speed": {
+    "hetman": 2,
+    "detachment": 2,
+    "moscow": 1,
+    "poland": 2,
+    "crimea": 3,
+    "ottomans": 1
+  },
+  "winter_quarters": [
+    "moscow",
+    "ottomans"
+  ],
+  "winter_slow": {
+    "poland": 1
+  },
+  "army_names": {
+    "moscow": "Московське військо",
+    "poland": "Коронне військо",
+    "crimea": "Кримське військо",
+    "ottomans": "Турецьке військо"
+  },
+  "army_short": {
+    "moscow": "Москва",
+    "poland": "Корона",
+    "crimea": "Орда",
+    "ottomans": "Турки"
+  },
+  "spawn_mult": 1.0,
+  "respawn_mult": 0.8,
+  "withdraw_below": 5,
+  "garrison_share": 0.25,
+  "target": {
+    "capital": 30,
+    "fortress": 10,
+    "per_tax": 3,
+    "per_population": 0.05,
+    "per_step": -5,
+    "guarded": -60,
+    "guard_ratio": 0.9,
+    "random": 8
+  },
+  "siege": {
+    "base": 1,
+    "fortress": 1,
+    "ramparts": 1,
+    "ruin_on_fall": 1,
+    "score_on_fall": -10,
+    "surrender_unity": -2,
+    "ransom_base": 6,
+    "ransom_step": 4,
+    "sortie_mult": 1.15,
+    "attrition": 0.05
+  },
+  "detachment": {
+    "shares": [
+      0.25,
+      0.33,
+      0.5
+    ],
+    "offices": [
+      "osaul",
+      "obozny",
+      "khorunzhyi"
+    ],
+    "trait_mult": {
+      "voiak": 1.15
+    },
+    "no_commander_mult": 0.9,
+    "officer_mult": 1.0,
+    "min_strength": 2
+  },
+  "autobattle": {
+    "spread": 25,
+    "loss_k": 1.6
+  },
+  "weariness": {
+    "per_war": 1.5,
+    "per_besieged": 1.5,
+    "per_occupied": 1,
+    "peace": -5,
+    "per_loss": 0.8,
+    "enemy_per_season": 5,
+    "enemy_per_loss": 0.8,
+    "enemy_on_win": 5,
+    "enemy_on_loss": -3,
+    "tax_div": 300,
+    "unrest_from": 60,
+    "unrest": {
+      "cossacks": -0.6,
+      "commoners": -0.6
+    },
+    "offer_peace_from": 70,
+    "offer_peace_score": 0,
+    "beg_peace_from": 90,
+    "white_peace_from": 55,
+    "enemy_leverage": 0.25,
+    "our_leverage": 0.15,
+    "enemy_per_siege_season": 2
+  },
+  "letter": {
+    "from": "Генеральний обозний",
+    "signature": "Обозний генеральний",
+    "place": "З табору",
+    "seal": "starshyna"
+  },
+  "respawn_below_weariness": 50
+}
