@@ -401,6 +401,7 @@ func _refresh_map() -> void:
 	map_view.rival_name = "Гетьман %s" % str(game.rival_character.get("name", "")).get_slice(" ", 1) if TwoBanks.active(game) else ""
 	map_view.selected = _selected_regiment
 	map_view.threatened = game.threatened_regiments()
+	map_view.forces = Campaign.map_forces(game)
 	regiment_info.text = _regiment_card(_selected_regiment)
 	_fill_regiment_actions()
 
@@ -414,6 +415,7 @@ func _fill_regiment_actions() -> void:
 	var id := _selected_regiment
 	if id == "" or not game.regiments.has(id) or game.phase() != "orders":
 		return
+	_fill_army_buttons(id)
 	var kinds: Array = []
 	if game.occupier(id) != "":
 		kinds = ["occupied_regiment"]
@@ -454,6 +456,59 @@ func _fill_regiment_actions() -> void:
 			_regiment_actions.add_child(why)
 	if kinds == ["regiment"]:
 		_fill_building_buttons(id)
+
+
+## Накази війську з картки полку (без очок влади): вести гетьманське військо, загін.
+func _fill_army_buttons(id: String) -> void:
+	var head := Label.new()
+	head.text = "Військо (накази без очок влади):"
+	head.add_theme_font_size_override("font_size", 18)
+	_regiment_actions.add_child(head)
+	var rows: Array = []
+	if game.hetman_at != id:
+		var reason := Campaign.move_reason(game, "hetman", id)
+		var eta := Campaign.eta(game, "hetman", id) if reason == "" else 0
+		var label := "Вести гетьманське військо сюди (%s тис.)" % Campaign.tis(Campaign.hetman_strength(game))
+		if game.hetman_dest == id:
+			label = "Гетьманське військо вже йде сюди"
+			reason = "Наказ уже дано."
+		rows.append([label, "дійде за %d %s" % [eta, RuinaGame.plural(eta, "сезон", "сезони", "сезонів")] if reason == "" else "", reason,
+			func() -> void: Campaign.order_move(game, "hetman", id)])
+	else:
+		for share: float in Campaign.sub(game, "detachment", "shares", [0.33]):
+			if not game.detachment.is_empty():
+				break
+			var reason2 := Campaign.split_reason(game, share)
+			rows.append(["Виділити загін: %s тис. (%s)" % [Campaign.tis(game.stat("army") * share), Campaign.share_name(share)],
+				"веде %s; у бою діє сам, без вашого наказу" % Campaign.commander_name(game, Campaign.commander_office(game)), reason2,
+				func() -> void: Campaign.split_off(game, share)])
+	if not game.detachment.is_empty():
+		if str(game.detachment["at"]) != id:
+			var reason3 := Campaign.move_reason(game, "detachment", id)
+			var eta3 := Campaign.eta(game, "detachment", id) if reason3 == "" else 0
+			rows.append(["Послати загін сюди (%s тис.)" % Campaign.tis(Campaign.detachment_strength(game)),
+				"дійде за %d %s" % [eta3, RuinaGame.plural(eta3, "сезон", "сезони", "сезонів")] if reason3 == "" else "", reason3,
+				func() -> void: Campaign.order_move(game, "detachment", id)])
+		else:
+			rows.append(["Повернути загін до гетьмана", "загін іде до гетьмана й вливається у військо", "",
+				func() -> void: Campaign.recall_detachment(game)])
+	for row: Array in rows:
+		var b := Button.new()
+		b.text = str(row[0]) + (("\n" + str(row[1])) if str(row[1]) != "" else "")
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 48)
+		b.add_theme_font_size_override("font_size", 18)
+		b.disabled = str(row[2]) != ""
+		b.pressed.connect(row[3] as Callable)
+		_regiment_actions.add_child(b)
+		if str(row[2]) != "":
+			var why := Label.new()
+			why.text = "Недоступно. " + str(row[2])
+			why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			why.add_theme_font_size_override("font_size", 18)
+			why.add_theme_color_override("font_color", Color(0.55, 0.1, 0.06))
+			_regiment_actions.add_child(why)
 
 
 ## Будови полку: без очок влади, за гроші й робочі руки.
@@ -505,7 +560,9 @@ func _regiment_card(id: String) -> String:
 		lines.append("[color=#a01010][b]Під булавою гетьмана іншого берега[/b][/color]")
 	elif bool(state.get("rebel", false)):
 		lines.append("[color=#a01010][b]Бунтівний полк.[/b][/color] Не платить податків, не дає козаків, єдність −2 щороку. Замирити грошима чи силою; з часом може вщухнути сам або перейти до ворога.")
-	if game.threatened_regiments().has(id):
+	var camp := Campaign.regiment_lines(game, id)
+	lines.append_array(camp)
+	if camp.is_empty() and game.threatened_regiments().has(id):
 		lines.append("[color=#a01010][b]На полк наступає ворог![/b][/color]")
 	var ruin := int(state.get("ruin", 0))
 	lines.append("[b]Люд:[/b] %d тис.   [b]Податок:[/b] %d   [b]Реєстровців:[/b] %d" % [int(r["population"]), maxi(0, int(r["tax"]) - ruin), int(r["registered_cossacks"])])

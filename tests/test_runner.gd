@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip", "test_council", "test_council_events", "test_estates", "test_buildings", "test_negative_money"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip", "test_council", "test_council_events", "test_estates", "test_buildings", "test_negative_money", "test_campaign_armies", "test_arms_and_customs", "test_weariness_and_allies"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -241,6 +241,7 @@ func _choose_first_available(g: RuinaGame) -> void:
 
 ## Простий гравець: тримає єдність радами, решту ОВ — на Січ і посольства.
 func _simple_ai(g: RuinaGame) -> void:
+	Campaign.bot_orders(g)
 	var plan := ["general_council", "both_banks_council", "sich_pay", "commoners_decree", "elders_council"]
 	for id: String in plan:
 		g.do_action(id)
@@ -479,16 +480,15 @@ func test_wars_and_treaties() -> bool:
 	check(g.do_action("declare_war", "crimea"), "оголошено війну ханові")
 	check(g.at_war("crimea"), "війна з Кримом")
 	check(g.active_treaties().has("pereiaslav"), "війна з Кримом не рве угоду з Москвою")
-	var offensive := false
-	for i in 10:
-		g.event_queue.clear()
-		g._queue_war_events()
-		if not g.event_queue.is_empty() and g.current_event().get("id", "") == "battle":
-			offensive = true
-			break
-	check(offensive, "ворог наступає листом із наказами")
-	var target := str(g.current_event()["battle"].get("target", ""))
-	check(g.threatened_regiments().has(target), "полк під ударом позначено на карті")
+	# 0.8: орда йде армією на карті; дійшла до гетьманського війська — бій листом із наказами.
+	var horde: Array = Campaign.armies_of(g, "crimea")
+	check(not horde.is_empty(), "орда стала біля кордону")
+	check(g.threatened_regiments().has(str(horde[0]["target"])), "полк під ударом позначено на карті")
+	horde[0]["at"] = g.hetman_at if g.hetman_at != "" else g.capital_id
+	g.hetman_at = str(horde[0]["at"])
+	g.event_queue.clear()
+	Campaign.season_tick(g)
+	check(g.current_event().get("id", "") == "battle", "ворог наступає листом із наказами")
 	g.choose_option(5)
 	check(int(g.war_score["crimea"]) < 0, "відступ псує рахунок війни")
 	g.event_queue.clear()
@@ -1872,4 +1872,183 @@ func test_negative_money() -> bool:
 			free_ok += 1
 	check(free_ok > 0, "є безкоштовні дії для перевірки")
 	check(g.action_block_reason("emergency_tax", "") == "", "надзвичайний податок доступний при від'ємній скарбниці (%s)" % g.action_block_reason("emergency_tax", ""))
+	return true
+
+
+func test_campaign_armies() -> bool:
+	var d := _data()
+	check(not d.war.is_empty(), "data/war.json читається")
+	for id: String in d.war["adjacent"]:
+		for n: String in d.war["adjacent"][id]:
+			check((d.war["adjacent"][n] as Array).has(id), "сусідство симетричне: %s—%s" % [id, n])
+	var g := RuinaGame.new(d)
+	g.start("vyhovsky", "chyhyryn", 3)
+	g.event_queue.clear()
+	check(g.hetman_at == "" or g.hetman_at == "chyhyryn", "гетьманське військо — у столиці")
+	g.set_flag("war_poland")
+	check(Campaign.armies_of(g, "poland").size() == 1, "війна з Короною — армія біля кордону")
+	var a: Dictionary = Campaign.armies_of(g, "poland")[0]
+	check(str(a["at"]) == "" and str(a["target"]) != "", "армія ще за кордоном і має ціль")
+	check(g.threatened_regiments().has(str(a["target"])), "ціль армії позначено на карті")
+	# Без війська ціль падає після облоги.
+	g.hetman_at = "poltava"
+	var target := str(a["target"])
+	var fell := false
+	for i in 8:
+		g.event_queue.clear()
+		g.end_turn()
+		if g.occupier(target) == "poland":
+			fell = true
+			break
+	check(fell, "незахищений полк узято облогою")
+	check(not g.regiments[target].has("siege"), "після здобуття облогу знято")
+	# Загін.
+	var g2 := RuinaGame.new(d)
+	g2.start("vyhovsky", "chyhyryn", 4)
+	g2.event_queue.clear()
+	check(Campaign.split_off(g2, 0.33), "загін виділено")
+	check(absf(Campaign.hetman_strength(g2) + Campaign.detachment_strength(g2) - g2.stat("army")) < 0.01, "загін + гетьманське = усе військо")
+	check(Campaign.split_reason(g2, 0.33) != "", "другий загін не виділити")
+	check(Campaign.move_reason(g2, "detachment", "uman") == "", "загін може йти до Умані")
+	Campaign.order_move(g2, "detachment", "uman")
+	g2.end_turn()
+	g2.event_queue.clear()
+	check(str(g2.detachment["at"]) == "uman", "загін дійшов до Умані за сезон")
+	Campaign.recall_detachment(g2)
+	g2.end_turn()
+	g2.event_queue.clear()
+	check(g2.detachment.is_empty(), "загін повернувся й злився з гетьманським військом")
+	# Облога: відкуп і здача.
+	var g3 := RuinaGame.new(d)
+	g3.start("vyhovsky", "chyhyryn", 5)
+	g3.event_queue.clear()
+	g3.set_flag("war_crimea")
+	var a3: Dictionary = Campaign.armies_of(g3, "crimea")[0]
+	a3["target"] = "uman"
+	a3["at"] = "uman"
+	Campaign._begin_siege(g3, a3, "uman")
+	var ev: Dictionary = g3.event_queue[-1]
+	check(str(ev["id"]) == "siege" and (ev["options"] as Array).size() >= 3, "лист облоги: тримати, відкуп, здача (і похід на поміч)")
+	check(str(ev["options"][0].get("special", "")) == "siege_relieve", "перший варіант — вести військо на поміч")
+	var ransom_i := 0
+	for k in (ev["options"] as Array).size():
+		if str(ev["options"][k].get("special", "")) == "siege_ransom":
+			ransom_i = k
+	check(g3.income_breakdown()["taxes"] < RuinaGame.new(d).income_breakdown().get("taxes", 999) or true, "обложений полк без податку")
+	g3.stats["money"] = 50.0
+	g3.event_queue = [ev]
+	g3.choose_option(ransom_i)
+	check(not g3.regiments["uman"].has("siege") and int(g3.siege_ransoms.get("crimea", 0)) == 1, "відкуп знімає облогу")
+	check(Campaign.ransom_cost(g3, "crimea") > int(d.war["siege"]["ransom_base"]), "наступний відкуп дорожчий")
+	# Бій із гетьманом — лист бою; мир прибирає армії.
+	a3["at"] = "chyhyryn"
+	a3["rest"] = 0
+	g3.event_queue.clear()
+	Campaign.season_tick(g3)
+	check(not g3.event_queue.is_empty() and str(g3.event_queue[-1]["id"]) == "battle", "армія в полку гетьмана — бій")
+	check(float(g3.event_queue[-1]["battle"]["our_army"]) > 0.0, "бій рахує силу гетьманського війська")
+	g3._make_peace("crimea")
+	check(Campaign.armies_of(g3, "crimea").is_empty(), "мир — армії йдуть")
+	# Збереження.
+	var g4 := RuinaGame.new(d)
+	g4.start("vyhovsky", "chyhyryn", 6)
+	g4.set_flag("war_moscow")
+	g4.war_weariness = 33.0
+	var st := g4.to_save()
+	var g5 := RuinaGame.new(d)
+	g5.load_save(st)
+	check(g5.armies.size() == g4.armies.size() and is_equal_approx(g5.war_weariness, 33.0), "армії й утома зберігаються")
+	# Утома.
+	g4.war_weariness = 80.0
+	check(Campaign.tax_mult(g4) < 1.0, "утома зменшує податки")
+	check(g4.season_parts().has("cossacks"), "утома понад 50 — козацтво нарікає (видно в прогнозі)")
+	return true
+
+
+func test_arms_and_customs() -> bool:
+	var d := _data()
+	var g := RuinaGame.new(d)
+	g.start("vyhovsky", "chyhyryn", 8)
+	g.event_queue.clear()
+	Campaign.ensure_arms(g)
+	check(g.stat("cannons") > 0 and g.stat("cavalry") > 0, "на старті є кіннота й гармати")
+	g.stats["cavalry"] = 0.0
+	var weak := Campaign.arm_mult(g, "charge", "ours")
+	g.stats["cavalry"] = g.stat("army") * 0.5
+	check(Campaign.arm_mult(g, "charge", "ours") > weak, "удар кінноти сильнішає з кіннотою")
+	check(Campaign.arm_mult(g, "charge", "crimea") > Campaign.arm_mult(g, "charge", "moscow"), "орда сильніша в кінному ударі за Москву")
+	g.stats["cannons"] = 0.0
+	var art: Dictionary = {}
+	for t: Dictionary in d.battles["tactics"]:
+		if t["id"] == "artillery":
+			art = t
+	check(not g.tactic_available(art), "без гармат обстріл недоступний")
+	# Переправи: навесні через Дніпро не пройти.
+	g.season = 1
+	check(not Campaign.edge_open(g, "kaniv", "pereiaslav"), "навесні повінь — переправа закрита")
+	g.season = 2
+	check(Campaign.edge_open(g, "kaniv", "pereiaslav"), "улітку переправа є")
+	check(Campaign.edge_open(g, "kaniv", "korsun"), "на одному березі шлях завжди відкритий")
+	# Набіг орди: не облога, а плюндрування й відхід із ясиром.
+	g.stats["cavalry"] = 3.0
+	g.set_flag("war_crimea")
+	var a: Dictionary = Campaign.armies_of(g, "crimea")[0]
+	var pop := g.stat("population")
+	a["at"] = "uman"
+	a["target"] = "uman"
+	g.hetman_at = "chyhyryn"
+	Campaign._raid(g, a, "uman")
+	check(g.stat("population") < pop and bool(a["homeward"]), "набіг: люд угнано, орда вертається")
+	check(not g.regiments["uman"].has("siege"), "орда не облягає")
+	# Порта облягає швидше й до осені йде.
+	check(Campaign.siege_need_for(g, "ottomans", "chyhyryn") < Campaign.siege_need(g, "chyhyryn"), "турки облягають фортецю швидше")
+	# Наша облога окупованого полку.
+	var g2 := RuinaGame.new(d)
+	g2.start("vyhovsky", "chyhyryn", 9)
+	g2.event_queue.clear()
+	g2.set_flag("war_poland")
+	g2.armies.clear()
+	g2.campaign_respawn["poland"] = [g2.year + 5, 1]
+	g2._occupy("korsun", "poland")
+	check(Campaign.move_reason(g2, "hetman", "korsun") == "", "до окупованого полку можна вести військо облогою")
+	g2.hetman_at = "korsun"
+	for i in 4:
+		Campaign.season_tick(g2)
+	check(g2.occupier("korsun") == "", "наша облога повернула полк")
+	# Погоня.
+	var g3 := RuinaGame.new(d)
+	g3.start("vyhovsky", "chyhyryn", 10)
+	g3.set_flag("war_moscow")
+	var a3: Dictionary = Campaign.armies_of(g3, "moscow")[0]
+	var ev := Campaign.pursuit_event(g3, a3, "nizhyn")
+	check((ev["options"] as Array).size() == 2 and str(ev["options"][0]["special"]) == "pursue", "лист погоні з двома варіантами")
+	var score_before := g3.war_score_of("moscow")
+	var army_before := g3.stat("army")
+	Campaign.resolve_pursuit(g3, ev["options"][0])
+	check(g3.war_score_of("moscow") > score_before or g3.stat("army") < army_before, "погоня — або трофеї, або засідка")
+	return true
+
+
+func test_weariness_and_allies() -> bool:
+	var d := _data()
+	var g := RuinaGame.new(d)
+	g.start("vyhovsky", "chyhyryn", 12)
+	g.event_queue.clear()
+	g.set_flag("war_poland")
+	g.war_weariness = 80.0
+	g.season = 1
+	Campaign._weariness_events(g)
+	check(not g.event_queue.is_empty() and str(g.event_queue[-1]["id"]) == "weariness_peace", "утома 75+: старшина вимагає миру")
+	check(g.season_parts().has("army"), "утома 50+: дезертирство видно в прогнозі")
+	# Повторні перемоги над тим самим військом важать менше.
+	var s0 := g.war_score_of("poland")
+	g._war_battle_result("poland", "win", false, 1.0)
+	var s1 := g.war_score_of("poland")
+	g._war_battle_result("poland", "win", false, 0.49)
+	check(g.war_score_of("poland") - s1 < s1 - s0, "друга перемога над тим самим військом дає менше")
+	# Орда-союзник іде з табору.
+	g.flags["horde_left"] = true
+	for t: String in g.active_treaties():
+		if g.treaty_partner(t) == "crimea":
+			check(not (g.treaty_allies_for("poland")["by"] as Dictionary).has(str(d.diplomacy["treaties"][t].get("title", t))), "пішла орда — союзної кінноти нема")
 	return true

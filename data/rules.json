@@ -149,7 +149,10 @@
     "dependency": "Залежність від покровителя",
     "grip": "Булава",
     "legitimacy": "Легітимність",
-    "glory": "Військова слава"
+    "glory": "Військова слава",
+    "cavalry": "Кіннота, тис.",
+    "cannons": "Гармати",
+    "war_weariness": "Утома від війни"
   },
   "max_training": 6,
   "sich_battle": {
