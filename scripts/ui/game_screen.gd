@@ -382,6 +382,11 @@ func _refresh_map() -> void:
 		else:
 			owners[id] = "player"
 	map_view.owners = owners
+	var sways := {}
+	for id: String in game.regiments:
+		if id != game.capital_id and game.sway(id) >= 0:
+			sways[id] = game.sway(id)
+	map_view.sway = sways
 	map_view.capital = game.capital_id
 	map_view.selected = _selected_regiment
 	map_view.threatened = game.threatened_regiments()
@@ -418,7 +423,11 @@ func _fill_regiment_actions() -> void:
 			cost += ", %s зл." % _num(game.action_money(a))
 		var b := Button.new()
 		b.text = "%s · %s" % [a["name"], cost]
-		var effects_line := ", ".join(game.describe_effects(a.get("effects", {})))
+		var fx := game.describe_effects(a.get("effects", {}))
+		if str(a.get("special", "")) == "sway" and game.sway(id) >= 0:
+			var after := mini(100, game.sway(id) + roundi(game.sway_gain(a)))
+			fx.insert(0, "чий полк +%d (%d → %d%s)" % [roundi(game.sway_gain(a)), game.sway(id), after, ", перейде до нас" if after >= 100 - game.flip_below() else ""])
+		var effects_line := ", ".join(fx)
 		if effects_line != "":
 			b.text += "\n" + effects_line
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -461,11 +470,17 @@ func _regiment_card(id: String) -> String:
 		lines.append("[color=#a01010][b]Під булавою гетьмана іншого берега[/b][/color]")
 	elif bool(state.get("rebel", false)):
 		lines.append("[color=#a01010][b]Бунтівний полк.[/b][/color] Не платить податків, не дає козаків, єдність −2 щороку. Замирити грошима чи силою; з часом може вщухнути сам або перейти до ворога.")
+	var sw := game.sway(id)
+	if sw >= 0 and id != game.capital_id:
+		var mine: bool = state.get("owner", RuinaGame.PLAYER) == RuinaGame.PLAYER
+		var hint := ("відпаде до суперника, якщо впаде нижче %d" % game.flip_below()) if mine else ("перейде до нас, щойно сягне %d" % (100 - game.flip_below()))
+		lines.append("[b]Чий полк:[/b] %s %d з 100 — %s." % [UiUtil.progress_bar(sw / 100.0), sw, hint])
 	if game.threatened_regiments().has(id):
 		lines.append("[color=#a01010][b]На полк наступає ворог![/b][/color]")
 	var ruin := int(state.get("ruin", 0))
 	lines.append("[b]Люд:[/b] %d тис.   [b]Податок:[/b] %d   [b]Реєстровців:[/b] %d" % [int(r["population"]), maxi(0, int(r["tax"]) - ruin), int(r["registered_cossacks"])])
-	lines.append("[b]Лояльність полковника:[/b] %d   [b]Розорення:[/b] %s   [b]Фортеця:[/b] %s" % [
+	var loyal_label := "Вірність гетьманові з-за Дніпра" if state.get("owner", RuinaGame.PLAYER) == RuinaGame.RIVAL else "Лояльність полковника"
+	lines.append("[b]%s:[/b] %d   [b]Розорення:[/b] %s   [b]Фортеця:[/b] %s" % [loyal_label,
 		int(state.get("loyalty", 0)), str(ruin) if ruin > 0 else "немає", "є" if r["fortress"] else "немає"])
 	if str(r.get("feature", "")) != "":
 		lines.append("[i]%s[/i]" % r["feature"])
@@ -498,6 +513,13 @@ func _show_overview() -> void:
 		lines.append("[b][color=#a01010]Тривожні вісті:[/color][/b]")
 		for w in warnings:
 			lines.append("• " + w)
+	if game.split_active():
+		lines.append("")
+		lines.append("[b]Два береги.[/b] Гетьман з-за Дніпра: %s (%s), полків %d, військо ~%d тис." % [
+			game.rival_character.get("name", "?"), game.rival_strategy_name().to_lower(), game.rival_regiment_count(), roundi(game.rival_army)])
+		for m: String in game.rival_moves:
+			lines.append("[i]• %s[/i]" % m)
+		lines.append_array(ForeignCard.union_lines(game))
 	_add_text(year_box, "\n".join(lines))
 
 
@@ -519,6 +541,13 @@ func _warnings() -> PackedStringArray:
 		w.append("Окупованих полків: %d" % occ)
 	if reb > 0:
 		w.append("Бунтівних полків: %d" % reb)
+	var shaky: PackedStringArray = []
+	for id: String in game.regiments:
+		var sw := game.sway(id)
+		if sw >= 0 and game.is_controlled(id) and sw < 35:
+			shaky.append("%s (%d)" % [data.regiment(id).get("name", id), sw])
+	if not shaky.is_empty():
+		w.append("Хиткі полки, що можуть відпасти до суперника (нижче 25): " + ", ".join(shaky))
 	var min_regs := int(data.rules.get("defeat", {}).get("min_regiments", 3))
 	if game.controlled_count() <= min_regs + 1:
 		w.append("Під булавою лише %d полків: менше %d — кінець гри" % [game.controlled_count(), min_regs])

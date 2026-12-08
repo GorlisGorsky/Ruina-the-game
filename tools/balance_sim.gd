@@ -30,6 +30,9 @@ func _run_bot(d: GameData, bot: String) -> void:
 	var total := {"win": 0, "kept": 0, "lost": 0, "union": 0, "games": 0}
 	var by_char := {}
 	var defeat_years: Array = []
+	var paths := {}
+	var flips := {"до нас": 0, "відпало": 0, "походом": 0, "дій суперника": 0, "наших дій на полки": 0, "смертей суперника": 0}
+	var union_years: Array = []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12345
 	for c: Dictionary in d.characters:
@@ -45,6 +48,18 @@ func _run_bot(d: GameData, bot: String) -> void:
 				else:
 					_orders(g, bot, rng)
 					g.end_year()
+			for line: String in g.chronicle:
+				if line.contains("Полк перейшов до нас"):
+					flips["до нас"] += 1
+				elif line.contains("Полк відпав"):
+					flips["відпало"] += 1
+				elif line.contains("З-за Дніпра:"):
+					flips["дій суперника"] += 1
+				elif line.contains("хилиться до нас"):
+					flips["наших дій на полки"] += 1
+				elif line.contains("Помер гетьман з-за Дніпра"):
+					flips["смертей суперника"] += 1
+			flips["походом"] += g.captured_by_force
 			var key := "lost"
 			if g.victory:
 				key = "win"
@@ -58,6 +73,7 @@ func _run_bot(d: GameData, bot: String) -> void:
 			row["games"] += 1
 			if g.flags.has("united"):
 				row["union"] += 1
+				paths[g.union_path] = int(paths.get(g.union_path, 0)) + 1
 		by_char[c["id"]] = row
 		for k in ["win", "kept", "lost", "union", "games"]:
 			total[k] += row[k]
@@ -65,6 +81,8 @@ func _run_bot(d: GameData, bot: String) -> void:
 	print("  перемога %s · без єдності %s · поразка %s · унія %s · рік поразки ≈ %d" % [
 		_pct(total["win"], total["games"]), _pct(total["kept"], total["games"]), _pct(total["lost"], total["games"]),
 		_pct(total["union"], total["games"]), roundi(_avg(defeat_years))])
+	print("  шляхи до унії: %s" % str(paths))
+	print("  за партію в середньому: %s" % ", ".join(flips.keys().map(func(k: String) -> String: return "%s %.1f" % [k, flips[k] / float(total["games"])])))
 	for cid: String in by_char:
 		var r: Dictionary = by_char[cid]
 		print("  %-18s перемога %5s  без єдності %5s  поразка %5s  унія %5s  %s" % [cid,
@@ -209,12 +227,20 @@ func _smart_orders(g: RuinaGame) -> void:
 
 
 ## Черга бажаних розпоряджень цього моменту, від найнагальнішого.
+const FOCUS := {"vyhovsky": "pen", "teteria": "pen", "doroshenko": "pen", "bohun": "sabre", "sirko": "sabre",
+	"briukhovetsky": "black", "mnohohrishny": "black", "samoilovych": "master", "somko": "master", "yurii_khmelnytsky": "master"}
+
+
 func _smart_plan(g: RuinaGame) -> Array:
 	var plan: Array = []
 	var split := g.flags.has("split") and not g.flags.has("united")
 	for rid: String in g.regiments:
 		if bool(g.regiments[rid].get("rebel", false)):
 			plan.append(["pacify_regiment", rid])
+	if split:
+		for rid: String in g.regiments:
+			if g.is_controlled(rid) and rid != g.capital_id and g.sway(rid) >= 0 and g.sway(rid) < 35:
+				plan.append(["appoint_colonel", rid])
 	for w: String in g.active_wars():
 		if g.year - int(g.war_started.get(w, g.year)) >= 2:
 			plan.append(["peace_talks", w])
@@ -228,6 +254,46 @@ func _smart_plan(g: RuinaGame) -> Array:
 		plan.append(["emergency_tax", ""])
 	if g.stat("unity") < 45:
 		plan.append(["general_council", ""])
+	# Кожен гетьман іде своїм шляхом до унії (щоб перевірити всі чотири).
+	var focus := str(FOCUS.get(str(g.character.get("id", "")), "master"))
+	if split:
+		match focus:
+			"sabre":
+				var weakest := ""
+				for rid: String in g.regiments:
+					if g.regiments[rid]["owner"] == RuinaGame.RIVAL and not g.data.regiment(rid).get("fortress", false):
+						weakest = rid
+				if weakest != "" and g.our_strength({"enemy_side": "rival"}) >= g.rival_army * 1.1:
+					if g.power_points < 2 and g.season in [0, 1]:
+						return plan  # беремо очки влади на літній похід
+					plan.append(["campaign", weakest])
+				plan.append(["recruit", ""])
+				plan.append(["drill", ""])
+			"black":
+				for k: String in ["cossacks", "commoners", "sich"]:
+					if g.stat(k) < 75:
+						plan.append({"cossacks": ["general_council", ""], "commoners": ["commoners_decree", ""], "sich": ["sich_pay", ""]}[k])
+			"pen":
+				var prot := "moscow"
+				for p: String in ["moscow", "poland", "ottomans"]:
+					if g.stat(p) > g.stat(prot) and not g.at_war(p):
+						prot = p
+				if g.stat(prot) < 72:
+					plan.append(["embassy", prot])
+				if g.stat("other_bank") < 70:
+					plan.append(["embassy", "other_bank"])
+	if split:
+		# Полк суперника, що найближчий до переходу, — дотиснути першим.
+		var ripe := ""
+		for rid: String in g.regiments:
+			if g.regiments[rid]["owner"] == RuinaGame.RIVAL and (ripe == "" or g.sway(rid) > g.sway(ripe)):
+				ripe = rid
+		var sway_used := 0
+		for act: String in ["promise_liberties", "universal_commoners", "lure_colonel", "bribe_starshyna"]:
+			sway_used += int(g.actions_used.get(act, 0))
+		if ripe != "" and sway_used < (3 if focus == "master" else 1):
+			for act: String in ["promise_liberties", "universal_commoners", "lure_colonel", "bribe_starshyna"]:
+				plan.append([act, ripe])
 	var unique := str(g.character.get("unique_action", ""))
 	if unique != "":
 		plan.append([unique, ""])
@@ -239,12 +305,13 @@ func _smart_plan(g: RuinaGame) -> Array:
 			if not g.patron_won_over() and g.stat(g.rival_patron()) >= 45:
 				plan.append(["embassy", g.rival_patron()])
 			plan.append(["embassy", "other_bank"])
-		var targets: Array = []
+		# Хиткі наші полки — спершу втримати.
 		for rid: String in g.regiments:
-			if g.regiments[rid]["owner"] == RuinaGame.RIVAL:
-				targets.append(rid)
+			if g.is_controlled(rid) and rid != g.capital_id and g.sway(rid) >= 0 and g.sway(rid) < 38:
+				plan.append(["appoint_colonel", rid])
 		var cond := g.union_conditions()
-		if not cond["army_or_protector"]:
+		plan.append(["union_council", ""])
+		if not cond["protector"]:
 			var prot := "moscow"
 			for p: String in ["moscow", "poland", "ottomans"]:
 				if g.stat(p) > g.stat(prot) and not g.at_war(p):
@@ -253,11 +320,20 @@ func _smart_plan(g: RuinaGame) -> Array:
 				if str(g.data.diplomacy["treaties"][t].get("kind", "")) == "protectorate":
 					plan.append(["@sign", t])
 			plan.append(["embassy", prot])
-			plan.append(["recruit", ""])
-		if not targets.is_empty():
+		# Полк суперника, найближчий до переходу.
+		var best := ""
+		var targets: Array = []
+		for rid: String in g.regiments:
+			if g.regiments[rid]["owner"] == RuinaGame.RIVAL:
+				targets.append(rid)
+				if best == "" or g.sway(rid) > g.sway(best):
+					best = rid
+		if best != "":
 			if g.our_strength({"enemy_side": "rival"}) >= g.rival_army * 1.25:
 				plan.append(["campaign", targets[0]])
-			plan.append(["lure_colonel", targets[0]])
+			for act: String in ["promise_liberties", "universal_commoners", "lure_colonel", "bribe_starshyna"]:
+				plan.append([act, best])
+			plan.append(["recruit", ""])
 	if g.stat("sich") < 30:
 		plan.append(["sich_pay", ""])
 	var losing := false

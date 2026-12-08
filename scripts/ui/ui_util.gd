@@ -68,3 +68,9 @@ static func wrap_text(text: String, width: int = 80) -> String:
 				cur = word if cur == "" else cur + " " + word
 		out.append(cur)
 	return "\n".join(out)
+
+
+## Смужка поступу з десяти клітинок: ■■■■□□□□□□.
+static func progress_bar(p: float, cells: int = 10) -> String:
+	var n := clampi(roundi(clampf(p, 0.0, 1.0) * cells), 0, cells)
+	return "■".repeat(n) + "□".repeat(cells - n)

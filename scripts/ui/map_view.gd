@@ -42,6 +42,11 @@ var owners: Dictionary = {}:
 	set(v):
 		owners = v
 		queue_redraw()
+## Шкала «чий полк» (0–100) для смужки під містом; порожньо — розколу немає.
+var sway: Dictionary = {}:
+	set(v):
+		sway = v
+		queue_redraw()
 ## Стан полку в owners: player, rival, rebel (чорний прапор) або occupied:<держава> (прапор окупанта).
 ## Полки, на які цього року наступає ворог (позначка схрещених шабель).
 var threatened: Array = []:
@@ -156,6 +161,8 @@ func _draw() -> void:
 		draw_string(font, at, town, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 		if threatened.has(id):
 			_draw_sabres(pos + Vector2(0, -22) * k, k)
+		if sway.has(id):
+			_draw_sway(pos + Vector2(0, 12) * k, k, int(sway[id]))
 		var st := str(owners.get(id, "player"))
 		if st == "rebel":
 			_draw_flag(pos + Vector2(-14, -20) * k, k, Color("1a0f08"), "")
@@ -171,6 +178,20 @@ func _hatch_kind(id: String) -> String:
 	if st == "rival" or st.begins_with("occupied:"):
 		return "rival"
 	return "right" if _bank.get(id, "right") == "right" else "left"
+
+
+## Смужка «чий полк»: зелена частина — наша, червона — суперника; риски на 25 і 75.
+func _draw_sway(center: Vector2, k: float, value: int) -> void:
+	var w := 40.0 * k
+	var h := 6.0 * k
+	var rect := Rect2(center - Vector2(w / 2.0, 0), Vector2(w, h))
+	draw_rect(rect.grow(1.5 * k), PAPER)
+	draw_rect(rect, Color("8b1a10"))
+	draw_rect(Rect2(rect.position, Vector2(w * clampf(value / 100.0, 0.0, 1.0), h)), Color("2e6b3a"))
+	for m: float in [0.25, 0.75]:
+		var x := rect.position.x + w * m
+		draw_line(Vector2(x, rect.position.y - 1.5 * k), Vector2(x, rect.end.y + 1.5 * k), INK, maxf(1.0, k))
+	draw_rect(rect, INK, false, maxf(1.0, k))
 
 
 ## Столиця: вежа в колі й золота булава навскіс.
