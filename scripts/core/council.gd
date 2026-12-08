@@ -47,7 +47,17 @@ static func office_title(game: RuinaGame, id: String) -> String:
 	var o := office(game, id)
 	if o.has("title_before") and game.year < int(o.get("title_from", 0)):
 		return str(o["title_before"])
+	if o.has("title_after") and game.year > int(o.get("title_until", 9999)):
+		return str(o["title_after"])
 	return str(o.get("title", id))
+
+
+## Коротка назва: «Підскарбій» лише тоді, коли уряд так і звався.
+static func office_short(game: RuinaGame, id: String) -> String:
+	var t := office_title(game, id)
+	if t.begins_with("Генеральний підскарбій"):
+		return "Підскарбій"
+	return str(office(game, id).get("short", id))
 
 
 static func trait_info(game: RuinaGame, id: String) -> Dictionary:
@@ -123,7 +133,7 @@ static func season_parts(game: RuinaGame, parts: Dictionary) -> void:
 			continue
 		var t := task_info(game, oid, str(o.get("task", "")))
 		if not t.is_empty():
-			var label := "%s %s: %s" % [str(office(game, oid).get("short", oid)), short_name(o), str(t.get("title", "")).to_lower()]
+			var label := "%s %s: %s" % [office_short(game, oid), short_name(o), str(t.get("title", "")).to_lower()]
 			var fx := task_effects(game, o)
 			for key: String in fx:
 				var v := float(fx[key])
@@ -132,7 +142,7 @@ static func season_parts(game: RuinaGame, parts: Dictionary) -> void:
 				game._part(parts, key, label, v)
 		var tr := trait_info(game, str(o.get("trait", "")))
 		for key: String in (tr.get("effects", {}) as Dictionary):
-			game._part(parts, key, "%s %s (%s)" % [str(office(game, oid).get("short", oid)), short_name(o), str(tr.get("name", "")).to_lower()], float(tr["effects"][key]))
+			game._part(parts, key, "%s %s (%s)" % [office_short(game, oid), short_name(o), str(tr.get("name", "")).to_lower()], float(tr["effects"][key]))
 
 
 # ---------------------------------------------------------------- вірність
@@ -166,7 +176,7 @@ static func loyalty_parts(game: RuinaGame, o: Dictionary) -> Array:
 		out.append([str(tr.get("name", "")).to_lower(), tl])
 	var od := orient_delta(game, str(o.get("orient", "")))
 	if od != 0.0:
-		out.append(["зважає на " + orient_name(str(o.get("orient", ""))), od])
+		out.append([orient_reason(str(o.get("orient", ""))), od])
 	var hunt := 0.0
 	for oid: String in office_ids(game):
 		var h := officer(game, oid)
@@ -199,16 +209,29 @@ static func orient_name(orient: String) -> String:
 	return orient
 
 
+static func orient_reason(orient: String) -> String:
+	match orient:
+		"moscow":
+			return "стосунки з Москвою"
+		"poland":
+			return "стосунки з королем"
+		"ottomans":
+			return "стосунки з Портою"
+		"independent":
+			return "стан вольностей Війська"
+	return orient
+
+
 static func orient_label(orient: String) -> String:
 	match orient:
 		"moscow":
-			return "москвофіл"
+			return "прихильник царя"
 		"poland":
-			return "прихильник Речі Посполитої"
+			return "прихильник короля"
 		"ottomans":
 			return "прихильник Порти"
 		"independent":
-			return "самостійник"
+			return "оборонець вольностей"
 	return ""
 
 
@@ -246,7 +269,7 @@ static func season_tick(game: RuinaGame) -> void:
 		_rival_tick(game)
 
 
-## Обозний щоосени відбудовує найрозоренішій полк на один ступінь.
+## Обозний щоосени зменшує розорення найрозоренішого полку на ступінь.
 static func _repair_one(game: RuinaGame, o: Dictionary) -> void:
 	var best := ""
 	for id: String in game.regiments:
@@ -256,7 +279,7 @@ static func _repair_one(game: RuinaGame, o: Dictionary) -> void:
 	if best == "":
 		return
 	game.regiments[best]["ruin"] = int(game.regiments[best]["ruin"]) - 1
-	game.log_line("Обозний %s відбудував укріплення: %s полк менше розорений." % [short_name(o), game.data.regiment(best).get("name", best)])
+	game.log_line("Обозний %s відновив укріплення: %s полк потроху підводиться з руїни." % [short_name(o), game.data.regiment(best).get("name", best)])
 
 
 ## Хто йде з уряду: гетьманує за Дніпром, помер, скінчився строк.
@@ -396,7 +419,7 @@ static func candidates(game: RuinaGame, oid: String) -> Array:
 
 # ---------------------------------------------------------------- розпорядження гравця
 
-## Доручення міняють раз на рік (rules.task_change_years); у тому самому сезоні можна передумати.
+## Доручення змінюють раз на рік (rules.task_change_years); у тому самому сезоні можна передумати.
 static func task_change_reason(game: RuinaGame, oid: String) -> String:
 	var o := officer(game, oid)
 	if o.is_empty():
@@ -407,7 +430,7 @@ static func task_change_reason(game: RuinaGame, oid: String) -> String:
 	var wait := int(r(game, "task_change_seasons", 4))
 	var left := y + wait - (game.year * 4 + game.season)
 	if left > 0:
-		return "Доручення вже міняли: наступне — через %d %s." % [left, RuinaGame.plural(left, "сезон", "сезони", "сезонів")]
+		return "Доручення вже змінено; наступна зміна — через %d %s." % [left, RuinaGame.plural(left, "сезон", "сезони", "сезонів")]
 	return ""
 
 
@@ -431,10 +454,10 @@ static func reward_reason(game: RuinaGame, oid: String) -> String:
 	if o.is_empty():
 		return "Уряд вакантний."
 	if int(o.get("rewarded", 0)) == game.year:
-		return "Цього року вже нагороджено."
+		return "Цього року його вже нагороджено."
 	var cost := float(r(game, "reward_money", 6))
 	if game.stat("money") < cost:
-		return "Потрібно %d тис. зл., у скарбниці %d." % [roundi(cost), floori(game.stat("money"))]
+		return "Потрібно %d тис. зл., а в скарбниці лише %d." % [roundi(cost), floori(game.stat("money"))]
 	return ""
 
 
@@ -447,7 +470,7 @@ static func reward(game: RuinaGame, oid: String) -> bool:
 	game.add_stat("starshyna", float(r(game, "reward_starshyna", 1)))
 	o["loyalty"] = clampf(float(o.get("loyalty", 50)) + float(r(game, "reward_loyalty", 15)), 0.0, 100.0)
 	o["rewarded"] = game.year
-	game.log_line("%s %s дістав маєтність і гроші: вірність %d." % [office_title(game, oid), o.get("name", ""), roundi(float(o["loyalty"]))])
+	game.log_line("%s %s отримав маєтність і гроші; вірність тепер %d." % [office_title(game, oid), o.get("name", ""), roundi(float(o["loyalty"]))])
 	game.changed.emit()
 	return true
 
@@ -478,7 +501,7 @@ static func appoint_reason(game: RuinaGame, oid: String) -> String:
 		return "Уряд не вакантний."
 	var pp := int(r(game, "appoint_pp", 1))
 	if game.power_points < pp:
-		return "Потрібне %d очко влади." % pp
+		return "Потрібно %d %s влади." % [pp, RuinaGame.plural(pp, "очко", "очки", "очок")]
 	return ""
 
 
@@ -507,7 +530,7 @@ static func seat_rival(game: RuinaGame) -> void:
 		var f := _figure(game, str(o.get("figure", "")))
 		if str(f.get("bank", "")) == other:
 			game.council.erase(oid)
-			game.log_line("%s %s пішов за Дніпро до гетьмана %s. Уряд вакантний." % [office_title(game, oid), o.get("name", ""), game.rival_character.get("name", "")])
+			game.log_line("%s %s перейшов за Дніпро, до гетьмана того берега (%s). Уряд вакантний." % [office_title(game, oid), o.get("name", ""), game.rival_character.get("name", "")])
 			if (r(game, "rival_offices", []) as Array).has(oid):
 				game.rival_council[oid] = o
 	for oid: String in r(game, "rival_offices", ["pysar", "obozny", "osaul"]):

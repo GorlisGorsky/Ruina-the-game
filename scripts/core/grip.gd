@@ -37,7 +37,7 @@ static func sources(game: RuinaGame) -> Array:
 	var full := float(r(game, "treasury_full", 80))
 	var treasury := clampf(20.0 + 80.0 * game.stat("money") / full, 0.0, 100.0)
 	return [
-		["вірність старшини", Council.avg_loyalty(game), float(w.get("starshyna", 0.3))],
+		["вірність урядників", Council.avg_loyalty(game), float(w.get("starshyna", 0.3))],
 		["стани", est, float(w.get("estates", 0.25))],
 		["легітимність", game.stat("legitimacy"), float(w.get("legitimacy", 0.15))],
 		["військова слава", game.stat("glory"), float(w.get("glory", 0.15))],

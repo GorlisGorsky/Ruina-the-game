@@ -1607,12 +1607,12 @@ func test_council() -> bool:
 	for oid: String in g.council:
 		g.council[oid]["loyalty"] = 20.0
 	check(Grip.target(g) < hi - 15.0, "невірна старшина знижує ціль булави (%.0f → %.0f)" % [hi, Grip.target(g)])
-	check(Grip.breakdown_text(g).contains("вірність старшини"), "розклад булави називає вірність старшини")
+	check(Grip.breakdown_text(g).contains("вірність урядників"), "розклад булави називає вірність старшини")
 	# Нагорода: гроші, вірність, раз на рік.
 	g.stats["money"] = 30.0
 	check(Council.reward(g, "pysar"), "нагородили писаря")
-	check(absf(float(Council.officer(g, "pysar")["loyalty"]) - 35.0) < 0.01, "нагорода: вірність +15")
-	check(absf(g.stat("money") - 24.0) < 0.01, "нагорода коштує 6 тис. зл.")
+	check(absf(float(Council.officer(g, "pysar")["loyalty"]) - 40.0) < 0.01, "нагорода: вірність +20")
+	check(absf(g.stat("money") - 25.0) < 0.01, "нагорода коштує 5 тис. зл.")
 	check(not Council.reward(g, "pysar") and Council.reward_reason(g, "pysar") != "", "удруге за рік не нагородиш")
 	# Змістити й призначити.
 	var st0 := g.stat("starshyna")

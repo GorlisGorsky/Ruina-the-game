@@ -581,7 +581,7 @@ func _fill_internal() -> void:
 	t.append("[i]%s[/i]" % Grip.effects_text(game))
 	t.append(Grip.breakdown_text(game))
 	t.append("%s. %s." % [_line("legitimacy"), _line("glory")])
-	t.append("Вірність генеральної старшини: %d (у середньому; вакантний уряд рахується як %d). Урядники — праворуч." % [roundi(Council.avg_loyalty(game)), int(Council.r(game, "vacant_loyalty", 20))])
+	t.append("Вірність генеральної старшини: %d (у середньому; вакантний уряд зараховується як %d). Урядники — праворуч." % [roundi(Council.avg_loyalty(game)), int(Council.r(game, "vacant_loyalty", 20))])
 	t.append("[i]Легітимність дають обрання на раді й затвердження царем чи королем, забирають порушені присяги й розігнані ради. Слава росте з перемог і взятих полків, падає з поразок і з часом забувається.[/i]")
 	t.append("")
 	t.append("[b]Стани[/b] (вага — вплив на єдність і булаву)")
@@ -793,7 +793,8 @@ func _fill_actions(window: String) -> void:
 ## Генеральна старшина: доручення без очок влади, нагорода, зміщення, призначення.
 func _fill_council(box: VBoxContainer) -> void:
 	_add_header(box, "Генеральна старшина")
-	_add_text(box, "[i]Доручення діють щосезону без очок влади. Вірність урядників тягнеться до настрою старшини й тримає булаву; нижче %d урядник саботує.[/i]" % int(Council.r(game, "sabotage_below", 30)), 19)
+	_add_text(box, "[i]Доручення діють щосезону без очок влади. Вірність урядників тягнеться до настрою старшини й тримає булаву; урядник із вірністю нижче %d саботує доручення.[/i]\nСередня вірність урядників %d → у цілі булави %s." % [int(Council.r(game, "sabotage_below", 30)), roundi(Council.avg_loyalty(game)),
+		Council.signed1((Council.avg_loyalty(game) - 50.0) * float((Grip.r(game, "sources", {}) as Dictionary).get("starshyna", 0.3)))], 19)
 	var orders := game.phase() == "orders"
 	for oid: String in Council.office_ids(game):
 		var card := VBoxContainer.new()
@@ -819,7 +820,9 @@ func _fill_council(box: VBoxContainer) -> void:
 			var ld := Council.loyalty_delta(game, o)
 			var arrow := " ▲" if ld >= 0.3 else (" ▼" if ld <= -0.3 else "")
 			var tr := Council.trait_info(game, str(o.get("trait", "")))
-			var lines: PackedStringArray = ["[b]%s[/b] — %s%s" % [title, Council.officer_line(game, o), arrow]]
+			var term := int(o.get("to", 0))
+			var lines: PackedStringArray = ["[b]%s[/b] — %s%s%s" % [title, Council.officer_line(game, o), arrow,
+				(", на уряді до %d р." % term) if term > 0 else ""]]
 			if str(tr.get("text", "")) != "":
 				lines.append("[i]%s[/i]" % tr["text"])
 			if Council.sabotaging(game, o):
@@ -848,7 +851,7 @@ func _fill_council(box: VBoxContainer) -> void:
 			picker.select(maxi(0, ids.find(str(o.get("task", "")))))
 			var tw := Council.task_change_reason(game, oid)
 			picker.disabled = not orders or tw != ""
-			picker.tooltip_text = tw if tw != "" else "Доручення міняють раз на рік; у цьому сезоні можна передумати."
+			picker.tooltip_text = tw if tw != "" else "Доручення змінюють раз на рік; у цьому сезоні ще можна передумати."
 			picker.item_selected.connect(func(idx: int) -> void: Council.set_task(game, oid, ids[idx]))
 			card.add_child(picker)
 			if tw != "" and orders:
@@ -868,7 +871,7 @@ func _fill_council(box: VBoxContainer) -> void:
 					Council.dismiss(game, oid)
 				else:
 					db.set_meta("armed", true)
-					db.text = "Точно змістити %s? Торкніться ще раз" % o.get("name", ""))
+					db.text = "Справді змістити? (%s) Торкніться ще раз" % o.get("name", ""))
 			row.add_child(db)
 			card.add_child(row)
 		card.add_child(HSeparator.new())

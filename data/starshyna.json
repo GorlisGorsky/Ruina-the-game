@@ -1,16 +1,16 @@
 {
-  "_note": "Генеральна старшина (scripts/core/council.gd). offices — уряди: title (title_before — назва до року title_from), tasks — доручення: effects за сезон при вправності 3 (множник 0,4 + 0,2 × вправність), only_split / only_before_split. traits — риси: mult (множник доручень цього уряду або всіх, якщо offices порожній), loyalty (за сезон), effects (за сезон). figures — історичні постаті: office, from–to (роки на уряді, ± available_slack), bank (left/right/«» — будь-який), skill 1–5, loyalty, trait, orient (moscow/poland/ottomans/independent), character — id гетьмана, якщо це та сама особа (тоді не з'являється, коли він гравець чи суперник). names — для вигаданих кандидатів. Роки й уряди звіряти з: Кривошея В. «Українська козацька старшина. Абетка генеральної старшини 1648–1783».",
+  "_note": "Генеральна старшина (scripts/core/council.gd). offices — уряди: title (title_before — назва до року title_from), tasks — доручення: effects за сезон при вправності 3 (множник 0,4 + 0,2 × вправність), only_split / only_before_split. traits — риси: mult (множник доручень цього уряду або всіх, якщо offices порожній), loyalty (за сезон), effects (за сезон). figures — історичні постаті: office, from–to (роки на уряді, ± available_slack), bank (left/right/«» — будь-який), skill 1–5, loyalty, trait, orient (moscow/poland/ottomans/independent), character — id гетьмана, якщо це та сама особа (тоді не з'являється, коли він гравець чи суперник). names — для вигаданих кандидатів. Роки й уряди звіряти з: Кривошея В. «Українська козацька старшина. Абетка генеральної старшини 1648–1783». Генеральний підскарбій у XVII ст. — лише Ракушка (1663–1668); «військовий скарбник» до й після — ігрова умовність (скарбом розпоряджався гетьман).",
   "available_slack": 2,
   "rules": {
-    "loyalty_pull": 0.05,
+    "loyalty_pull": 0.03,
     "orient_bonus": 0.6,
     "orient_penalty": 0.8,
     "sabotage_below": 30,
     "sabotage_mult": 0.4,
     "vacant_loyalty": 20,
-    "reward_money": 6,
-    "reward_loyalty": 15,
-    "reward_starshyna": 1,
+    "reward_money": 5,
+    "reward_loyalty": 20,
+    "reward_starshyna": 2,
     "appoint_pp": 1,
     "dismiss_starshyna": -4,
     "dismiss_grip": -2,
@@ -42,12 +42,12 @@
         },
         {
           "id": "fortify",
-          "title": "Лагодити фортеці",
+          "title": "Відновлювати укріплення",
           "effects": {
             "money": -1.0
           },
           "special": "repair",
-          "text": "Щороку відбудовує один розорений полк."
+          "text": "Щоосені зменшує розорення одного полку на ступінь."
         },
         {
           "id": "train_camp",
@@ -85,10 +85,10 @@
         },
         {
           "id": "audit_estates",
-          "title": "Ревізувати маєтності",
+          "title": "Перевіряти права на маєтності",
           "effects": {
-            "money": 1.5,
-            "starshyna": -0.8
+            "money": 1.2,
+            "starshyna": -1.2
           }
         }
       ]
@@ -127,10 +127,10 @@
           "title": "Шукати змовників",
           "effects": {
             "grip": 0.3,
-            "starshyna": -0.4
+            "starshyna": -0.2
           },
           "special": "loyalty_all",
-          "text": "Вірність усієї старшини +0,5 за сезон."
+          "text": "Вірність усієї старшини зростає щосезону."
         }
       ]
     },
@@ -155,20 +155,22 @@
           "title": "Позичати в купців",
           "effects": {
             "money": 2.5,
-            "authority": -0.6,
-            "gentry": -0.4
+            "authority": -1.0,
+            "gentry": -0.8
           }
         },
         {
           "id": "save",
           "title": "Скупо видавати платню",
           "effects": {
-            "money": 1.5,
+            "money": 2.0,
             "cossacks": -0.5,
-            "morale": -0.3
+            "morale": -0.2
           }
         }
-      ]
+      ],
+      "title_after": "Військовий скарбник",
+      "title_until": 1668
     },
     {
       "id": "osaul",
@@ -178,7 +180,7 @@
       "tasks": [
         {
           "id": "drill",
-          "title": "Муштрувати полки",
+          "title": "Вправляти полки",
           "effects": {
             "morale": 0.8,
             "training": 0.1,
@@ -187,7 +189,7 @@
         },
         {
           "id": "deserters",
-          "title": "Ловити дезертирів",
+          "title": "Ловити втікачів із війська",
           "effects": {
             "army": 0.4,
             "cossacks": -0.6
@@ -208,7 +210,7 @@
       "id": "khorunzhyi",
       "title": "Генеральний хорунжий",
       "short": "Хорунжий",
-      "about": "Корогва, надвірне військо, найманці.",
+      "about": "Військова корогва, надвірні корогви, доручення гетьмана.",
       "tasks": [
         {
           "id": "guard",
@@ -270,34 +272,34 @@
       "offices": [],
       "mult": 1.0,
       "effects": {
-        "money": -0.5
+        "money": -0.3
       },
-      "loyalty": 0.3,
-      "text": "Краде: скарбниця −0,5 за сезон, зате тримається посади."
+      "loyalty": 0.2,
+      "text": "Краде: скарбниця −0,3 за сезон, зате тримається уряду."
     },
     "marnoslavnyi": {
       "name": "Марнославний",
       "offices": [],
       "mult": 1.1,
-      "loyalty": -0.8,
-      "text": "Доручення ×1,1, але вірність тане, якщо булава нижче 60.",
+      "loyalty": -0.5,
+      "text": "Доручення ×1,1, але вірність −0,5 за сезон, коли булава нижча за 60.",
       "loyalty_if_grip_below": 60
     },
     "oberezhnyi": {
       "name": "Обережний",
       "offices": [],
       "mult": 0.9,
-      "loyalty": 0.5,
-      "text": "Доручення ×0,9, вірність +0,5 за сезон."
+      "loyalty": 0.3,
+      "text": "Доручення ×0,9, вірність +0,3 за сезон."
     },
     "svavilnyi": {
       "name": "Свавільний",
       "offices": [],
-      "mult": 1.0,
+      "mult": 1.15,
       "effects": {
         "commoners": -0.3
       },
-      "text": "Чернь −0,3 за сезон."
+      "text": "Доручення ×1,15, але чернь −0,3 за сезон."
     },
     "pobozhnyi": {
       "name": "Побожний",
@@ -318,14 +320,14 @@
       "dismiss": {
         "cossacks": -8
       },
-      "text": "Козацтво +0,3 за сезон; змістити — козацтво −8."
+      "text": "Козацтво +0,3 за сезон; якщо змістити — козацтво −8."
     },
     "virnyi": {
       "name": "Вірний",
       "offices": [],
       "mult": 1.0,
-      "loyalty": 1.0,
-      "text": "Вірність +1 за сезон."
+      "loyalty": 0.6,
+      "text": "Вірність +0,6 за сезон."
     },
     "intryhan": {
       "name": "Інтриган",
@@ -333,8 +335,8 @@
         "pysar"
       ],
       "mult": 1.3,
-      "loyalty": -0.6,
-      "text": "Доручення писаря ×1,3, вірність −0,6 за сезон."
+      "loyalty": -0.4,
+      "text": "Доручення писаря ×1,3, вірність −0,4 за сезон."
     }
   },
   "figures": [
@@ -384,7 +386,7 @@
       "skill": 3,
       "loyalty": 65,
       "trait": "uchenyi",
-      "orient": "poland"
+      "orient": "independent"
     },
     {
       "id": "holukhovsky",
@@ -392,7 +394,7 @@
       "office": "pysar",
       "from": 1659,
       "to": 1660,
-      "bank": "right",
+      "bank": "",
       "skill": 3,
       "loyalty": 55,
       "trait": "oberezhnyi",
@@ -462,19 +464,6 @@
       "same_as": "zabila_suddia"
     },
     {
-      "id": "mnohohrishny_osaul",
-      "name": "Дем'ян Многогрішний",
-      "office": "osaul",
-      "from": 1664,
-      "to": 1668,
-      "bank": "left",
-      "skill": 3,
-      "loyalty": 50,
-      "trait": "voiak",
-      "orient": "independent",
-      "character": "mnohohrishny"
-    },
-    {
       "id": "lyzohub",
       "name": "Яків Лизогуб",
       "office": "osaul",
@@ -484,7 +473,7 @@
       "skill": 3,
       "loyalty": 60,
       "trait": "voiak",
-      "orient": "ottomans"
+      "orient": "independent"
     },
     {
       "id": "samoilovych_suddia",
@@ -527,7 +516,7 @@
       "id": "mazepa_right",
       "name": "Іван Мазепа",
       "office": "pysar",
-      "from": 1669,
+      "from": 1672,
       "to": 1674,
       "bank": "right",
       "skill": 5,
@@ -551,14 +540,15 @@
     {
       "id": "vuiakhevych",
       "name": "Михайло Вуяхевич",
-      "office": "pysar",
-      "from": 1677,
+      "office": "suddia",
+      "from": 1683,
       "to": 1687,
       "bank": "left",
       "skill": 4,
       "loyalty": 55,
       "trait": "uchenyi",
-      "orient": "moscow"
+      "orient": "moscow",
+      "same_as": "vuiakhevych_right"
     },
     {
       "id": "polubotok",
@@ -569,8 +559,69 @@
       "bank": "left",
       "skill": 3,
       "loyalty": 60,
-      "trait": "ulyublenets",
-      "orient": "independent"
+      "trait": "virnyi",
+      "orient": "moscow"
+    },
+    {
+      "id": "savych",
+      "name": "Сава Прокопович",
+      "office": "pysar",
+      "from": 1672,
+      "to": 1687,
+      "bank": "left",
+      "skill": 4,
+      "loyalty": 60,
+      "trait": "uchenyi",
+      "orient": "moscow"
+    },
+    {
+      "id": "vuiakhevych_right",
+      "name": "Михайло Вуяхевич",
+      "office": "pysar",
+      "from": 1669,
+      "to": 1676,
+      "bank": "right",
+      "skill": 4,
+      "loyalty": 55,
+      "trait": "uchenyi",
+      "orient": "ottomans"
+    },
+    {
+      "id": "krekhovetsky",
+      "name": "Іван Креховецький",
+      "office": "suddia",
+      "from": 1663,
+      "to": 1665,
+      "bank": "right",
+      "skill": 3,
+      "loyalty": 55,
+      "trait": "uchenyi",
+      "orient": "poland"
+    },
+    {
+      "id": "myklashevsky",
+      "name": "Михайло Миклашевський",
+      "office": "khorunzhyi",
+      "from": 1682,
+      "to": 1683,
+      "bank": "left",
+      "skill": 3,
+      "loyalty": 60,
+      "trait": "voiak",
+      "orient": "moscow"
+    },
+    {
+      "id": "myklashevsky_osaul",
+      "name": "Михайло Миклашевський",
+      "office": "osaul",
+      "from": 1683,
+      "to": 1687,
+      "bank": "left",
+      "skill": 3,
+      "loyalty": 60,
+      "trait": "voiak",
+      "orient": "moscow",
+      "same_as": "myklashevsky"
     }
   ],
   "names": {
@@ -592,7 +643,7 @@
       "Данило",
       "Гнат",
       "Тарас",
-      "Олексій"
+      "Олекса"
     ],
     "last": [
       "Лобода",
@@ -602,7 +653,7 @@
       "Кандиба",
       "Лисенко",
       "Шарай",
-      "Гуляйполе",
+      "Гуляницький",
       "Вербицький",
       "Мазур",
       "Рубан",

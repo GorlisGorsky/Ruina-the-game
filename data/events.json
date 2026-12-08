@@ -4727,7 +4727,7 @@
         "seal": "moscow"
       },
       "once": true,
-      "mandatory": false,
+      "mandatory": true,
       "friendly": [
         "moscow"
       ],
