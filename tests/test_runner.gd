@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip", "test_council", "test_council_events", "test_estates", "test_buildings"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip", "test_council", "test_council_events", "test_estates", "test_buildings", "test_negative_money"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -1854,4 +1854,22 @@ func test_buildings() -> bool:
 		var before: int = g.regiments["poltava"]["ruin"]
 		g._lose_regiment()
 		check(int(g.regiments["poltava"]["ruin"]) == before, "полк із валами плюндрують в останню чергу")
+	return true
+
+
+func test_negative_money() -> bool:
+	var d := _data()
+	var g := RuinaGame.new(d)
+	g.start("vyhovsky", "chyhyryn", 51)
+	g.event_queue.clear()
+	g.stats["money"] = -3.0
+	g.power_points = 3
+	var free_ok := 0
+	for a: Dictionary in d.actions:
+		if g.action_money(a) <= 0.0 and g.action_visible(a):
+			var r := g.action_block_reason(str(a["id"]), "")
+			check(not r.begins_with("Бракує грошей"), "безкоштовна дія %s не блокується боргом (%s)" % [a["id"], r])
+			free_ok += 1
+	check(free_ok > 0, "є безкоштовні дії для перевірки")
+	check(g.action_block_reason("emergency_tax", "") == "", "надзвичайний податок доступний при від'ємній скарбниці (%s)" % g.action_block_reason("emergency_tax", ""))
 	return true

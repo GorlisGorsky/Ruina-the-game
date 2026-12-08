@@ -1375,7 +1375,7 @@ func action_block_reason(action_id: String, target: String = "") -> String:
 		return "Невідоме розпорядження."
 	if power_points < action_pp(a):
 		return "Бракує очок влади: треба %d, лишилось %d. Нові очки — наступного сезону." % [action_pp(a), power_points]
-	if stat("money") < action_money(a):
+	if action_money(a) > 0.0 and stat("money") < action_money(a):
 		return "Бракує грошей: треба %d тис. зл., у скарбниці %d." % [ceili(action_money(a)), floori(stat("money"))]
 	for c: Array in a.get("requires", []):
 		if not _condition(c):
@@ -2425,7 +2425,7 @@ func treaty_sign_reason(t: String) -> String:
 		return "Під час війни договорів не укладають: спершу мир."
 	if power_points < int(sign.get("pp", 1)):
 		return "Бракує очок влади: треба %d, лишилось %d." % [int(sign.get("pp", 1)), power_points]
-	if stat("money") < float(sign.get("money", 0)):
+	if float(sign.get("money", 0)) > 0.0 and stat("money") < float(sign.get("money", 0)):
 		return "Бракує грошей: треба %d тис. зл." % int(sign.get("money", 0))
 	if stat("authority") < float(sign.get("authority", 0)):
 		return "Бракує авторитету: треба %d, є %d." % [int(sign.get("authority", 0)), roundi(stat("authority"))]
