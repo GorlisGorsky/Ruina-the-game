@@ -147,7 +147,7 @@ func test_split_and_union() -> bool:
 	g.choose_option(scales_i)
 	check(g.flags.has("split") and g.split_path == "scales", "розкол стався, шлях «Терези»")
 	check(str(g.rival_character.get("id", "")) == named, "гетьманом став той, кого названо в листі")
-	check(TwoBanks.rival_capital(g) == "nizhyn" and not TwoBanks.rival_trait(g).is_empty(), "у суперника резиденція й вдача")
+	check(str(d.regiment(TwoBanks.rival_capital(g)).get("bank", "")) == "left" and not TwoBanks.rival_trait(g).is_empty(), "у суперника резиденція й вдача")
 	check(g.own_regiment_count() == 9, "Київ — правий берег: 9 полків")
 	check(g.stat("army") < 14.0 and g.stat("army") > 8.0, "за Дніпро пішла частка війська (%.1f)" % g.stat("army"))
 	check(g.stat("money") <= 28.5, "скарбниця втратила 30 %% (%.1f)" % g.stat("money"))
@@ -1433,6 +1433,8 @@ func test_news_deck() -> bool:
 							g.stats[powers[rng.randi_range(0, 3)]] = float(rng.randi_range(0, 100))
 						for k: String in ["unity", "starshyna", "cossacks"]:
 							g.stats[k] = maxf(g.stat(k), 35.0)
+						# Тут міряємо саму колоду: сила влади й після сезону лишається звичайною (без множника лихих звісток).
+						g.stats["grip"] = clampf(g.stat("grip"), 58.0, 66.0)
 						g.stats["dependency"] = minf(g.stat("dependency"), 80.0)
 						if g.flags.has("split"):
 							g.stats["other_bank"] = maxf(g.stat("other_bank"), 10.0)
@@ -1461,6 +1463,14 @@ func test_grip() -> bool:
 	for s: Array in Grip.sources(g):
 		w += float(s[2])
 	check(is_equal_approx(w, 1.0), "ваги джерел сили влади разом 1,0")
+	var calm := Grip.target(g)
+	var money0 := g.stat("money")
+	g.regiments[g.regiments.keys()[0]]["rebel"] = true
+	g.stats["money"] = 0.0
+	check(Grip.target(g) < calm - 10.0, "бунтівний полк і порожня скарбниця знижують ціль сили влади (%.0f → %.0f)" % [calm, Grip.target(g)])
+	check(Grip.breakdown_text(g).contains("бунтівні полки"), "негаразди видно в розкладі сили влади")
+	g.regiments[g.regiments.keys()[0]]["rebel"] = false
+	g.stats["money"] = money0
 	g.stats["grip"] = 80.0
 	var delta := Grip.season_delta(g)
 	check(delta < 0.0 and is_equal_approx(delta, (Grip.target(g) - 80.0) * 0.2), "сила влади тягнеться до цілі на 20 %%")
@@ -1494,6 +1504,7 @@ func test_grip() -> bool:
 	g.stats["money"] = 50.0
 	g.choose_option(0)
 	check(not g.game_over and g.stat("grip") >= 24.0, "відкуп піднімає силу влади (%.0f)" % g.stat("grip"))
+	check(is_equal_approx(Grip.bribe_cost(g), 30.0), "наступний відкуп дорожчий (%.0f)" % Grip.bribe_cost(g))
 	# Поступка: два сезони без очок влади.
 	g.stats["grip"] = 10.0
 	g.event_queue = [Grip._rada_event(g)]

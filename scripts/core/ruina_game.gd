@@ -68,6 +68,8 @@ var rival_grip: float = 50.0
 var rival_glory: float = 50.0
 ## Скільки сезонів ще без очок влади після поступки раді (Grip).
 var concession_seasons: int = 0
+## Скільки разів відкуплялися від ради проти гетьмана (кожен наступний відкуп дорожчий).
+var rada_bribes: int = 0
 ## Скільки сезонів після Возз'єднання вигнаний гетьман ще може повернутися.
 var fragile_seasons: int = 0
 var patron_switched: bool = false
@@ -762,7 +764,7 @@ func deposition_warning() -> String:
 	var g := stat("grip")
 	var rada := float(Grip.r(self, "rada_below", 15))
 	if g < rada:
-		return "Сила влади %d: старшина скликає раду проти гетьмана. Підніміть силу влади вище %d: гроші, перемоги, ласка старшини й станів." % [roundi(g), int(rada)]
+		return "Сила влади %d: старшина скликає раду проти гетьмана. Підніміть її вище %d — грошима, перемогами, прихильністю старшини й станів." % [roundi(g), int(rada)]
 	if g < rada + 10.0:
 		return "Сила влади %d і падає до %d: нижче %d старшина скличе раду проти гетьмана." % [roundi(g), roundi(Grip.target(self)), int(rada)] if Grip.target(self) < g else "Сила влади лише %d: нижче %d старшина скличе раду проти гетьмана." % [roundi(g), int(rada)]
 	return ""
@@ -883,7 +885,7 @@ func choose_option(index: int) -> void:
 			TwoBanks.after_rival_revolt(self)
 		"bank_lost":
 			_lose("Булаву втрачено", "Рада вашого берега покликала гетьманом %s. Обидва береги тепер слухають його." % rival_character.get("name", "суперника"))
-		"grip_force", "grip_concede", "grip_gamble":
+		"grip_force", "grip_concede", "grip_gamble", "grip_bribe":
 			Grip.resolve(self, str(opt.get("special", "")))
 		"deposition_risk":
 			if roll("1d6") == 1:

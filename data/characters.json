@@ -272,7 +272,8 @@
       "bonuses": {
         "unity": 5,
         "starshyna": -10,
-        "commoners": 5
+        "commoners": 5,
+        "legitimacy": 5
       },
       "per_year": {},
       "tension_per_year": 0,
@@ -367,7 +368,7 @@
       "bonuses": {
         "commoners": 10,
         "moscow": -10,
-        "legitimacy": -20
+        "legitimacy": -15
       },
       "per_year": {
         "money": -3
@@ -415,7 +416,7 @@
       "bonuses": {
         "starshyna": -10,
         "sich": 20,
-        "legitimacy": -15
+        "legitimacy": -20
       },
       "per_year": {},
       "tension_per_year": 0,

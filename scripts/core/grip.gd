@@ -9,6 +9,8 @@ extends RefCounted
 ##   legitimacy — stat legitimacy: обрання, затвердження царем чи королем, порушені присяги;
 ##   glory      — stat glory: перемоги й поразки, взяті й утрачені полки (повільно забувається);
 ##   treasury   — скарбниця: порожня — 20, повна (treasury_full) — 100.
+## Понад джерела ціль зсувають вдача гетьмана (rules.grip.hetman) і негаразди (rules.grip.crisis):
+## програні війни, бунтівні й окуповані полки, низька єдність, розлючені стани, порожня скарбниця.
 ## Пороги (rules.grip.levels): тверда рука дає очки влади, хитка й безвладдя — лихі
 ## звістки й листи; нижче rada_below щосезону лист «Рада проти гетьмана».
 ## У суперника за Дніпром своя сила влади (game.rival_grip), див. rival_target.
@@ -43,10 +45,47 @@ static func sources(game: RuinaGame) -> Array:
 	]
 
 
+## Вдача гетьмана й негаразди, що тиснуть на ціль понад п'ять джерел (rules.grip.hetman, rules.grip.crisis):
+## [[назва, зсув цілі], …]. Усі залежать від поточного стану, тож прогноз точний.
+static func pressures(game: RuinaGame) -> Array:
+	var out: Array = []
+	var hm := float((r(game, "hetman", {}) as Dictionary).get(str(game.character.get("id", "")), 0))
+	if hm != 0.0:
+		out.append(["вдача гетьмана", hm])
+	var c: Dictionary = r(game, "crisis", {})
+	var losing := 0
+	for w: String in game.active_wars():
+		if game.war_score_of(w) < 0:
+			losing += 1
+	if losing > 0:
+		out.append(["програна війна", -float(c.get("losing_war", 6)) * losing])
+	var rebels := game._count_where("rebel")
+	if rebels > 0:
+		out.append(["бунтівні полки", -float(c.get("rebel_regiment", 6)) * rebels])
+	var occ := game._count_where("occupied")
+	if occ > 0:
+		out.append(["окуповані полки", -minf(float(c.get("occupied_regiment", 3)) * occ, float(c.get("occupied_max", 12)))])
+	var ub := float(c.get("unity_below", 40))
+	if game.stat("unity") < ub:
+		out.append(["Руїна (низька єдність)", -(ub - game.stat("unity")) * float(c.get("unity_k", 0.4))])
+	var eb := float(c.get("estate_below", 25))
+	var angry := 0.0
+	for e: String in game.data.rules.get("estate_weights", {}):
+		if game.stat(e) < eb:
+			angry += (eb - game.stat(e)) * float(c.get("estate_k", 0.3))
+	if angry > 0.0:
+		out.append(["розлючені стани", -angry])
+	if game.stat("money") < float(c.get("broke_below", 5)):
+		out.append(["платні не плачено", -float(c.get("broke", 6))])
+	return out
+
+
 static func target(game: RuinaGame) -> float:
 	var t := 0.0
 	for s: Array in sources(game):
 		t += float(s[1]) * float(s[2])
+	for p: Array in pressures(game):
+		t += float(p[1])
 	return clampf(t, 0.0, 100.0)
 
 
@@ -89,8 +128,11 @@ static func bonus_pp(game: RuinaGame) -> int:
 static func breakdown_text(game: RuinaGame) -> String:
 	var lines: PackedStringArray = []
 	for s: Array in sources(game):
-		lines.append("%s %d × %d %%" % [s[0], roundi(float(s[1])), roundi(float(s[2]) * 100.0)])
-	return "Сила влади %d (%s), тягнеться до %d: %s." % [roundi(game.stat("grip")), level_name(game).to_lower(),
+		lines.append("%s %d (вага %d %%)" % [s[0], roundi(float(s[1])), roundi(float(s[2]) * 100.0)])
+	for p: Array in pressures(game):
+		var v := roundi(float(p[1]))
+		lines.append("%s %s%d" % [p[0], "+" if v >= 0 else "−", absi(v)])
+	return "Сила влади %d (%s), за сезон наближається до %d. Складники: %s." % [roundi(game.stat("grip")), level_name(game).to_lower(),
 		roundi(target(game)), "; ".join(lines)]
 
 
@@ -116,27 +158,34 @@ static func queue_events(game: RuinaGame) -> void:
 ## Лист «Рада проти гетьмана»: три виходи й ризик утратити булаву.
 static func _rada_event(game: RuinaGame) -> Dictionary:
 	var rd: Dictionary = r(game, "rada", {})
-	var bribe := float(rd.get("bribe_money", 20))
+	var bribe := bribe_cost(game)
 	return {
 		"id": "grip_rada", "kind": "special", "title": "Рада проти гетьмана",
 		"letter": {"from": "Генеральний осавул", "signature": "Осавул генеральний", "place": "Писано в {capital_loc}", "seal": "secret"},
-		"text": "Ясновельможний гетьмане! Полковники й значне товариство з'їжджаються на раду, і кличуть її не на вашу честь: кажуть, що булава у ваших руках ослабла й держава гине. Сила влади впала до %d. Якщо не вдіяти нічого, раду скличуть, а з неї гетьманом можна й не вийти." % roundi(game.stat("grip")),
-		"history": "Гетьманів Руїни частіше скидала власна старшина, ніж вороги: Брюховецького вбили на раді 1668 року, Многогрішного 1672-го старшина заарештувала й видала Москві, Самойловича 1687-го скинули доносом на Коломацькій раді.",
+		"text": "Ясновельможний гетьмане! Полковники й значне товариство з'їжджаються на раду й кличуть її не на вашу честь: кажуть, що булава в руці вашої милості ослабла й держава гине. Сила влади впала до %d. Якщо не вдіяти нічого, раду скличуть, а з неї гетьманом можна й не вийти." % roundi(game.stat("grip")),
+		"history": "Гетьманів Руїни частіше скидала власна старшина, ніж вороги: Брюховецького 1668 року вбили власні козаки під Опішнею, Многогрішного 1672-го старшина заарештувала й видала Москві, Самойловича 1687-го скинули доносом старшини, а на Коломацькій раді гетьманом обрали Мазепу.",
 		"options": [
 			{"text": "Відкупитися: маєтності й гроші полковникам (%d тис. зл.)" % roundi(bribe),
 				"requires": [["money", ">=", bribe]],
-				"effects": {"money": -bribe, "starshyna": 8, "commoners": -4, "grip": float(rd.get("bribe_grip", 14))}},
-			{"text": "Розігнати раду надвірними корогвами",
+				"effects": {"money": -bribe, "starshyna": 8, "commoners": -4, "grip": float(rd.get("bribe_grip", 14))}, "special": "grip_bribe",
+				"hint": "Кожен наступний відкуп дорожчий у %s раза." % str(rd.get("bribe_growth", 1.5)).replace(".", ",")},
+			{"text": "Розігнати раду надвірним військом",
 				"effects": {"legitimacy": -10, "cossacks": -5, "unity": -3}, "special": "grip_force",
-				"hint": "Удача залежить від війська й моралі: успіх — сила влади +%d; невдача — втрата булави." % int(rd.get("force_grip", 16))},
-			{"text": "Поступитися: присягнути на права станів",
+				"hint": "Успіх залежить від війська й моралі (зараз %d %%): удасться — сила влади +%d; ні — втрата булави." % [roundi(force_chance(game) * 100.0), int(rd.get("force_grip", 16))]},
+			{"text": "Поступитися: присягнути на права й вольності",
 				"effects": {"starshyna": 6, "cossacks": 6, "legitimacy": 6, "authority": -4, "grip": float(rd.get("concede_grip", 10))}, "special": "grip_concede",
-				"hint": "Наступні два сезони без очок влади: справами правитиме старшина."},
+				"hint": "Сезонів без очок влади: %d — справами правитиме старшина." % int(rd.get("concede_seasons", 2))},
 			{"text": "Покластися на вірних людей",
 				"effects": {}, "special": "grip_gamble",
 				"hint": "Один шанс із двох, що рада вас скине."},
 		],
 	}
+
+
+## Ціна відкупу: кожен наступний дорожчий (rada.bribe_growth).
+static func bribe_cost(game: RuinaGame) -> float:
+	var rd: Dictionary = r(game, "rada", {})
+	return roundf(float(rd.get("bribe_money", 20)) * pow(float(rd.get("bribe_growth", 1.5)), game.rada_bribes))
 
 
 ## Шанс розігнати раду силою.
@@ -152,9 +201,11 @@ static func resolve(game: RuinaGame, special: String) -> void:
 		"grip_force":
 			if game.rng.randf() < force_chance(game):
 				game.add_stat("grip", float(rd.get("force_grip", 16)))
-				game.log_line("Надвірні корогви розігнали раду. Полковники роз'їхалися, та образу затаїли.")
+				game.log_line("Надвірне військо розігнало раду. Полковники роз'їхалися, та образу затаїли.")
 			else:
-				game._lose("Булаву втрачено", "Корогви не встояли проти полків, і рада, скликана проти гетьмана, обрала іншого.")
+				game._lose("Булаву втрачено", "Надвірне військо не встояло проти полків, і рада, скликана проти гетьмана, обрала іншого.")
+		"grip_bribe":
+			game.rada_bribes += 1
 		"grip_concede":
 			game.concession_seasons = int(rd.get("concede_seasons", 2))
 			game.power_points = 0
@@ -204,7 +255,7 @@ static func rival_check(game: RuinaGame) -> void:
 		return
 	var old := str(game.rival_character.get("name", "Суперник"))
 	if game.stat("other_bank") >= float(rv.get("overthrow_reunite_at", 60)):
-		game.log_line("[b]За Дніпром скинули %s[/b], і тамтешня старшина кличе вашу милість під одну булаву." % old)
+		game.log_line("[b]%s утратив булаву:[/b] тамтешня старшина кличе вашу милість під одну булаву." % old)
 		TwoBanks.reunite(game, "revolt")
 		return
 	game.flags["gone_" + str(game.rival_character.get("id", ""))] = true
@@ -215,4 +266,4 @@ static func rival_check(game: RuinaGame) -> void:
 	game.rival_grip = float(rv.get("new_grip", 45))
 	game.rival_glory = 50.0
 	game.add_stat("other_bank", float(rv.get("overthrow_scales", 8)))
-	game.log_line("[b]За Дніпром скинули гетьмана %s.[/b] Новий гетьман тамтешнього берега — %s." % [old, game.rival_character.get("name", "?")])
+	game.log_line("[b]За Дніпром скинуто гетьмана: %s утратив булаву.[/b] Новий гетьман тамтешнього берега — %s." % [old, game.rival_character.get("name", "?")])

@@ -236,7 +236,11 @@ static func rival_capital(game: RuinaGame) -> String:
 	if not active(game):
 		return ""
 	var bank := "left" if game.player_bank == "right" else "right"
-	return str((r(game, "rival_capitals", {}) as Dictionary).get(bank, ""))
+	var caps: Dictionary = r(game, "rival_capitals", {})
+	var own := str(caps.get(str(game.rival_character.get("id", "")), ""))
+	if own != "" and str(game.data.regiment(own).get("bank", "")) == bank:
+		return own
+	return str(caps.get(bank, ""))
 
 
 ## Хто такий суперник і чого від нього чекати: для листа про розкол і картки берега.
@@ -245,11 +249,12 @@ static func rival_intro(game: RuinaGame, c: Dictionary) -> String:
 	var other := "Лівобережжя" if game.player_bank == "right" else "Правобережжя"
 	var path := rival_path_for(game, str(c.get("id", "")))
 	var how := {"war": "Шукатиме булави шаблею: чекайте походу, щойно стане сильнішим.",
-		"patron": "Шукатиме помочі в покровителя й дедалі глибше залазитиме в залежність.",
-		"scales": "Схилятиме ваші полки листами й радами, без великої війни."}
+		"patron": "Шукатиме помочі в покровителя й дедалі глибше загрузатиме в залежності.",
+		"scales": "Схилятиме ваші полки на свій бік листами й радами, без великої війни."}
 	var t := "Гетьман %s тепер — [b]%s[/b]" % [other, c.get("name", "?")]
 	if tr.has("title"):
-		t += ", %s" % str(tr["title"]).to_lower()
+		var tt := str(tr["title"])
+		t += ", %s" % (tt.left(1).to_lower() + tt.substr(1))
 	t += ". " + str(tr.get("text", "")) + " " + str(how.get(path, ""))
 	return t.strip_edges()
 
