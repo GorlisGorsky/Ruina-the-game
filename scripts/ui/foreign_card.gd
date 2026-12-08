@@ -181,11 +181,8 @@ static func _allies_text(screen: Node, game: RuinaGame, pid: String) -> String:
 
 
 static func _other_bank_lines(game: RuinaGame, data: GameData, t: PackedStringArray) -> void:
-	t.append("Гетьман: %s — [b]%s[/b]: %s" % [game.rival_character.get("name", "?"), game.rival_strategy_name(), game.rival_strategy_desc()])
-	t.append("Полків: %d. Військо ~%d тис. Скарбниця ~%d тис. зл. Покровитель — %s." % [
-		game.rival_regiment_count(), roundi(game.rival_army), roundi(game.rival_money), data.powers.get(game.rival_patron(), "")])
-	if not game.rival_moves.is_empty():
-		t.append("[i]Цього сезону: %s[/i]" % " ".join(game.rival_moves))
+	t.append("Гетьман: %s. Військо ~%d тис. Покровитель — %s." % [
+		game.rival_character.get("name", "?"), roundi(game.rival_army), data.powers.get(game.rival_patron(), "")])
 	var patron := game.rival_patron()
 	var need := int((data.diplomacy.get("rival_ai", {}) as Dictionary).get("patron_friend", 60))
 	if game.patron_won_over():
@@ -193,24 +190,13 @@ static func _other_bank_lines(game: RuinaGame, data: GameData, t: PackedStringAr
 	else:
 		t.append("Якщо відносини з державою «%s» сягнуть %d, суперник утратить її підтримку й берег перестане віддалятися (зараз %d)." % [
 			data.powers.get(patron, patron), need, roundi(game.stat(patron))])
-	t.append_array(union_lines(game))
 	var cond := game.union_conditions()
-	var names := game.union_condition_names()
-	t.append("[b]Рада про унію («Перо і печатка»):[/b]")
-	for k: String in cond:
-		t.append("%s %s" % [_mark(cond[k]), names[k]])
-
-
-## Чотири шляхи до унії зі смужками поступу (картка іншого берега й огляд).
-static func union_lines(game: RuinaGame) -> PackedStringArray:
-	var t: PackedStringArray = []
-	t.append("[b]Шляхи до унії[/b] [i](досить одного)[/i]:")
-	for p: Dictionary in game.union_paths():
-		var pr := float(p["progress"])
-		var col := GREEN if pr >= 1.0 else (OCHRE if pr >= 0.6 else RED)
-		t.append("[color=%s]%s[/color] [b]%s[/b] — %s. [i]%s[/i]" % [col, UiUtil.progress_bar(pr), p["name"], p["status"], p["desc"]])
-	t.append("[i]Шкала «чий полк» видно на карті під кожним містом: від 75 полк суперника переходить до нас, нижче 25 наш полк відпадає.[/i]")
-	return t
+	var u: Dictionary = data.rules.get("union", {})
+	t.append("[b]Умови унії:[/b]")
+	t.append("%s відносини з іншим берегом ≥ %d (зараз %d)" % [_mark(cond["relations"]), roundi(game.union_relations_needed()), roundi(game.stat("other_bank"))])
+	t.append("%s авторитет ≥ %d (зараз %d)" % [_mark(cond["authority"]), int(u.get("authority", 30)), roundi(game.stat("authority"))])
+	t.append("%s військо ≥ %s суперника або протектор ≥ %d" % [_mark(cond["army_or_protector"]), str(u.get("army_ratio", 1.2)).replace(".", ","), int(u.get("protector", 70))])
+	t.append("Далі — чекати нагоди (смерть, полон чи скинення суперника).")
 
 
 static func _mark(ok: bool) -> String:

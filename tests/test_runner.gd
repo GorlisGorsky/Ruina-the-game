@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_two_banks"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -133,14 +133,13 @@ func test_split_and_union() -> bool:
 	# Умови унії виконано — рада має шанс
 	g.stats["other_bank"] = 100.0
 	g.stats["authority"] = 60.0
-	g.stats["moscow"] = 80.0
+	g.stats["army"] = 40.0
 	var united := false
 	for i in 20:
 		if g.flags.has("united"):
 			break
 		g.stats["other_bank"] = 100.0
 		g.stats["authority"] = 60.0
-		g.stats["moscow"] = 80.0
 		g.event_queue = [g.data.event("union_chance")]
 		g.choose_option(0)
 	united = g.flags.has("united")
@@ -514,9 +513,7 @@ func test_rival_turn() -> bool:
 	# Переманити полковника
 	g.power_points = 5
 	g.stats["money"] = 50.0
-	var before := g.sway(own)
-	check(g.do_action("lure_colonel", own), "переманити полковника можна")
-	check(g.sway(own) > before, "шкала «чий полк» зросла після переманювання (%d → %d)" % [before, g.sway(own)])
+	check(g.do_action("lure_colonel", own), "спроба переманити полковника")
 	return true
 
 
@@ -784,9 +781,6 @@ func test_event_consistency() -> bool:
 							g.stats[powers[rng.randi_range(0, 3)]] = float(rng.randi_range(0, 100))
 						for k: String in ["unity", "starshyna", "cossacks"]:
 							g.stats[k] = maxf(g.stat(k), 35.0)
-						for rid: String in g.regiments:
-							if g.regiments[rid]["owner"] == RuinaGame.PLAYER:
-								g.regiments[rid]["loyalty"] = maxi(int(g.regiments[rid]["loyalty"]), 40)
 						g.end_year()
 					var treaties := 0
 					for t: String in allegiance:
@@ -1379,162 +1373,4 @@ func test_news_deck() -> bool:
 			never.append(card["id"])
 	print("Жодного разу не витягнуто: %s" % ", ".join(never))
 	check(never.size() <= d.news.get("cards", []).size() / 20, "майже вся колода виходить у грі (не вийшло: %d)" % never.size())
-	return true
-
-
-## 0.6 «Два береги»: шкала «чий полк», дії на полки суперника, суперник як сторона, шляхи до унії.
-func _split_game(character_id: String, capital: String, seed_value: int) -> RuinaGame:
-	var g := RuinaGame.new(_data())
-	g.start(character_id, capital, seed_value)
-	_resolve_events(g)
-	g.pending_split = true
-	g.begin_year()
-	g.choose_option(0)
-	_resolve_events(g)
-	return g
-
-
-func test_two_banks() -> bool:
-	var g := _split_game("vyhovsky", "chyhyryn", 61)
-	check(g.split_active(), "розкол триває")
-	check(g.rival_strategy != "" and g.rival_strategy_name() != "?", "у суперника є стратегія (%s)" % g.rival_strategy)
-	var rival_reg := ""
-	var own_reg := ""
-	for id: String in g.regiments:
-		var sw := g.sway(id)
-		if g.regiments[id]["owner"] == RuinaGame.RIVAL:
-			rival_reg = id
-			check(sw >= 20 and sw <= 65, "полк суперника стартує посередині шкали (%s: %d)" % [id, sw])
-		elif id != g.capital_id:
-			own_reg = id
-	check(g.sway(g.capital_id) >= 0, "шкала є й для столиці")
-	# Дії на полк суперника: кожна б'є по своєму стану.
-	var hits := {"lure_colonel": "starshyna", "universal_commoners": "gentry", "bribe_starshyna": "cossacks", "promise_liberties": "commoners"}
-	for act: String in hits:
-		g.power_points = 5
-		g.stats["money"] = 50.0
-		g.regiments[rival_reg]["loyalty"] = 70
-		var st := g.stat(hits[act])
-		var before := g.sway(rival_reg)
-		check(g.do_action(act, rival_reg), "%s доступне" % act)
-		check(g.sway(rival_reg) > before, "%s зсуває шкалу до нас (%d → %d)" % [act, before, g.sway(rival_reg)])
-		check(g.stat(hits[act]) < st, "%s коштує стану «%s»" % [act, hits[act]])
-		check(g.describe_effects({"sway": {rival_reg: 5}}).size() == 1, "наслідок sway описано")
-	# Перехід на 75: полк стає нашим, шкала безперервна.
-	g.regiments[rival_reg]["loyalty"] = 30
-	g.power_points = 5
-	g.stats["money"] = 50.0
-	g.actions_used.clear()
-	g.do_action("bribe_starshyna", rival_reg)
-	check(g.regiments[rival_reg]["owner"] == RuinaGame.PLAYER, "від 75 полк суперника переходить до нас")
-	check(g.sway(rival_reg) >= 75, "після переходу шкала лишається ≥ 75 (%d)" % g.sway(rival_reg))
-	# Перехід нижче 25: наш полк відпадає.
-	g.regiments[own_reg]["loyalty"] = 30
-	g.apply_effects({"sway": {own_reg: -10}})
-	check(g.regiments[own_reg]["owner"] == RuinaGame.RIVAL, "нижче 25 наш полк відпадає до суперника")
-	check(g.sway(own_reg) < 25, "відпалий полк лишається на боці суперника (%d)" % g.sway(own_reg))
-	# Столиця не відпадає ніколи.
-	g.regiments[g.capital_id]["loyalty"] = 0
-	g._sway_check()
-	check(g.regiments[g.capital_id]["owner"] == RuinaGame.PLAYER, "столиця не відпадає")
-	g.regiments[g.capital_id]["loyalty"] = 60
-	# Суперник діє щосезону й платить зі скарбниці.
-	var moves := 0
-	for i in 30:
-		var money_before := g.rival_money
-		g._rival_season()
-		if not g.rival_moves.is_empty():
-			moves += 1
-			check(g.rival_money <= money_before + g.rival_regiment_count() * 0.7 + 0.01, "дія суперника коштує грошей")
-	check(moves >= 10, "суперник діє в більшості сезонів (%d з 30)" % moves)
-	# Похід суперника: лист бою наступного сезону.
-	g.pending_rival_attack = own_reg if g.is_controlled(own_reg) else ""
-	if g.pending_rival_attack == "":
-		for id: String in g.regiments:
-			if g.is_controlled(id) and id != g.capital_id:
-				g.pending_rival_attack = id
-	var target := g.pending_rival_attack
-	check(g.threatened_regiments().has(target), "полк, на який іде суперник, позначено на карті")
-	g.event_queue.clear()
-	g.begin_season()
-	var found := false
-	for ev: Dictionary in g.event_queue:
-		if (ev.get("battle", {}) as Dictionary).get("target", "") == target:
-			found = true
-	check(found, "похід суперника приходить листом-боєм")
-	_resolve_events(g)
-	# Шляхи до унії: чотири, з поступом.
-	var paths := g.union_paths()
-	check(paths.size() == 4, "чотири шляхи до унії")
-	for p: Dictionary in paths:
-		check(float(p["progress"]) >= 0.0 and float(p["progress"]) <= 1.0 and str(p["name"]) != "", "шлях %s має назву й поступ" % p["id"])
-	# Господар: 12 полків.
-	var g2 := _split_game("samoilovych", "poltava", 62)
-	var n := g2.controlled_count()
-	for id: String in g2.regiments:
-		if n >= 12:
-			break
-		if g2.regiments[id]["owner"] == RuinaGame.RIVAL:
-			g2.regiments[id]["loyalty"] = 10
-			n += 1
-	g2._sway_check()
-	check(g2.flags.has("united") and g2.union_path == "master", "шлях «Господар»: 12 полків — унія")
-	check(g2.own_regiment_count() == 16, "після унії всі полки наші")
-	# Булава і шабля: здобуті походами.
-	var g3 := _split_game("bohun", "chyhyryn", 63)
-	g3.captured_by_force = g3.sabre_need() - 1
-	var tgt := ""
-	for id: String in g3.regiments:
-		if g3.regiments[id]["owner"] == RuinaGame.RIVAL:
-			tgt = id
-	g3.captured_by_force += 1
-	g3._gain_regiment(tgt)
-	check(g3.flags.has("united") and g3.union_path == "sabre", "шлях «Булава і шабля» (%d з 7)" % g3.sabre_need())
-	# Гетьман черні.
-	var g4 := _split_game("briukhovetsky", "pereiaslav", 64)
-	for k: String in ["cossacks", "commoners", "sich"]:
-		g4.stats[k] = 85.0
-	g4._sway_check()
-	check(not g4.flags.has("united"), "«Гетьман черні» — не одразу, а після року поспіль")
-	g4.black_seasons = 4
-	g4._sway_check()
-	check(g4.flags.has("united") and g4.union_path == "black", "шлях «Гетьман черні»")
-	# Перо і печатка: рада — розпорядження з картки іншого берега.
-	var g5 := _split_game("teteria", "chyhyryn", 65)
-	g5.power_points = 5
-	g5.stats["money"] = 50.0
-	check(g5.action_block_reason("union_council").contains("не збереться"), "рада не збирається без умов")
-	var ok := false
-	for i in 20:
-		g5.stats["other_bank"] = 100.0
-		g5.stats["authority"] = 60.0
-		g5.stats["poland"] = 80.0
-		g5.power_points = 5
-		g5.actions_used.clear()
-		g5.do_action("union_council")
-		if g5.flags.has("united"):
-			ok = true
-			break
-	check(ok and g5.union_path == "pen", "шлях «Перо і печатка»: рада про унію")
-	# Смерть суперника — переломний момент.
-	var g6 := _split_game("doroshenko", "chyhyryn", 66)
-	g6.rival_character = g6.data.character("briukhovetsky")
-	g6.year = 1669
-	var rr := ""
-	for id: String in g6.regiments:
-		if g6.regiments[id]["owner"] == RuinaGame.RIVAL:
-			rr = id
-	g6.regiments[rr]["loyalty"] = 70
-	var sw_before := g6.sway(rr)
-	g6.event_queue.clear()
-	g6._rival_death_check()
-	check(g6.flags.has("dead_briukhovetsky"), "суперник помер")
-	check(g6.rival_character.get("id", "") != "briukhovetsky", "обрано нового гетьмана з-за Дніпра")
-	check(g6.sway(rr) > sw_before, "після смерті суперника його полки хиляться до нас")
-	check(not g6.event_queue.is_empty() and g6.event_queue[-1]["id"] == "rival_death", "лист про смерть суперника")
-	# Збереження зберігає стан суперника.
-	var saved := g6.to_save()
-	var g7 := RuinaGame.new(_data())
-	g7.load_save(saved)
-	check(g7.rival_strategy == g6.rival_strategy and is_equal_approx(g7.rival_money, g6.rival_money), "збереження зберігає суперника")
 	return true
