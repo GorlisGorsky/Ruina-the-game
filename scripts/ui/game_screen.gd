@@ -75,6 +75,7 @@ func _ready() -> void:
 		game = RuinaGame.new(data)
 		game.start("vyhovsky", "chyhyryn")
 		Session.game = game
+	_build_council_tab()
 	var tab_list: Array = data.windows.get("tabs", [])
 	for i in mini(tab_list.size(), tabs.get_tab_count()):
 		tabs.set_tab_title(i, str(tab_list[i].get("title", "")))
@@ -266,6 +267,7 @@ func _refresh() -> void:
 	var phase := game.phase()
 	_fill_year_tab(phase)
 	_fill_internal()
+	_fill_council_tab()
 	_fill_foreign()
 	_fill_military()
 	_fill_economy()
@@ -522,6 +524,9 @@ func _show_overview() -> void:
 	var tab_list: Array = data.windows.get("tabs", [])
 	for i in range(1, tab_list.size()):
 		var id: String = tab_list[i]["id"]
+		if id == "council":
+			lines.append("• %s — урядники й доручення, без очок влади" % tab_list[i]["title"])
+			continue
 		lines.append("• %s — доступно %d" % [tab_list[i]["title"], _available_count(id)])
 	lines.append("")
 	lines.append("[b]Прогноз на кінець сезону[/b] [i](якщо нічого не робити)[/i]:")
@@ -612,7 +617,7 @@ func _fill_internal() -> void:
 	t.append("[i]%s[/i]" % Grip.effects_text(game))
 	t.append(Grip.breakdown_text(game))
 	t.append("%s. %s." % [_line("legitimacy"), _line("glory")])
-	t.append("Вірність генеральної старшини: %d (у середньому; вакантний уряд зараховується як %d). Урядники — праворуч." % [roundi(Council.avg_loyalty(game)), int(Council.r(game, "vacant_loyalty", 20))])
+	t.append("Вірність генеральної старшини: %d (у середньому; вакантний уряд зараховується як %d). Урядники — у вкладці «Старшинська рада»." % [roundi(Council.avg_loyalty(game)), int(Council.r(game, "vacant_loyalty", 20))])
 	t.append("[i]Легітимність дають обрання на раді й затвердження царем чи королем, забирають порушені присяги й розігнані ради. Слава росте з перемог і взятих полків, падає з поразок і з часом забувається.[/i]")
 	t.append("")
 	t.append("[b]Стани[/b] (вага — вплив на єдність і булаву)")
@@ -813,7 +818,6 @@ func _fill_actions(window: String) -> void:
 	var box: VBoxContainer = action_boxes[window]
 	_clear(box)
 	if window == "internal":
-		_fill_council(box)
 		_fill_estates(box)
 	_add_header(box, "Розпорядження")
 	if game.phase() == "events":
@@ -832,11 +836,76 @@ func _fill_actions(window: String) -> void:
 		_add_text(box, "[i]Дії з окремими полками — на вкладці «Карта»: торкніться полку.[/i]", 19)
 
 
-## Генеральна старшина: доручення без очок влади, нагорода, зміщення, призначення.
+## Вкладка «Старшинська рада» (третя): ліворуч огляд, праворуч урядники.
+var _council_info: RichTextLabel
+var _council_box: VBoxContainer
+
+
+func _build_council_tab() -> void:
+	var src: Control = tabs.get_node("Internal")
+	var tab := HBoxContainer.new()
+	tab.name = "Council"
+	tab.add_theme_constant_override("separation", 8)
+	var info_panel := PanelContainer.new()
+	info_panel.custom_minimum_size = Vector2(340, 0)
+	info_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var info_scroll := ScrollContainer.new()
+	info_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_council_info = RichTextLabel.new()
+	_council_info.bbcode_enabled = true
+	_council_info.fit_content = true
+	_council_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_council_info.add_theme_font_size_override("normal_font_size", 21)
+	_council_info.add_theme_font_size_override("bold_font_size", 21)
+	_council_info.add_theme_font_size_override("italics_font_size", 20)
+	info_scroll.add_child(_council_info)
+	info_panel.add_child(info_scroll)
+	tab.add_child(info_panel)
+	var act_panel := PanelContainer.new()
+	act_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	act_panel.size_flags_stretch_ratio = 1.3
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_council_box = VBoxContainer.new()
+	_council_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_council_box.add_theme_constant_override("separation", 8)
+	scroll.add_child(_council_box)
+	act_panel.add_child(scroll)
+	tab.add_child(act_panel)
+	tabs.add_child(tab)
+	tabs.move_child(tab, src.get_index() + 1)
+
+
+func _fill_council_tab() -> void:
+	var t: PackedStringArray = []
+	var avg := Council.avg_loyalty(game)
+	var w := float((Grip.r(game, "sources", {}) as Dictionary).get("starshyna", 0.3))
+	t.append("[b]Генеральна старшина[/b]")
+	t.append("Середня вірність урядників: %d → у цілі булави %s (вага %d %%; вакантний уряд зараховується як %d)." % [roundi(avg), Council.signed1((avg - 50.0) * w), roundi(w * 100.0), int(Council.r(game, "vacant_loyalty", 20))])
+	t.append("Настрій стану «старшина»: %d — до нього тягнеться вірність урядників." % roundi(game.stat("starshyna")))
+	t.append("")
+	t.append("[b]Як це працює[/b]")
+	t.append("• Доручення діють щосезону без очок влади й видні в прогнозі; змінюють їх раз на рік.")
+	t.append("• Нагорода — %d тис. зл., вірність +%d, раз на рік. Зміщення — старшина %s, булава %s." % [int(Council.r(game, "reward_money", 5)), int(Council.r(game, "reward_loyalty", 20)),
+		UiUtil.signed(float(Council.r(game, "dismiss_starshyna", -4))), UiUtil.signed(float(Council.r(game, "dismiss_grip", -2)))])
+	t.append("• Вакантний уряд обсаджують за %d очко влади з трьох кандидатів; ★ — історична постать." % int(Council.r(game, "appoint_pp", 1)))
+	t.append("• Урядник із вірністю нижче %d саботує доручення, а нижче %d кілька сезонів поспіль — іде на змову." % [int(Council.r(game, "sabotage_below", 30)), int(CouncilEvents.er(game, "plot_below", 20))])
+	if game.council_debt > 0.0:
+		t.append("")
+		t.append("[b]Борг купцям:[/b] %d тис. зл.; щосезону сплачуєте %s тис. зл." % [roundi(game.council_debt), Council.signed1(CouncilEvents.debt_payment(game)).trim_prefix("+")])
+	if TwoBanks.active(game) and not game.rival_council.is_empty():
+		t.append("")
+		t.append("[b]Старшина суперника[/b] (гетьман %s): середня вірність %d → його булава %s." % [game.rival_character.get("name", ""), roundi(Council.rival_avg_loyalty(game)), Council.signed1(Council.rival_grip_shift(game))])
+	_council_info.text = "\n".join(t)
+	_clear(_council_box)
+	_fill_council(_council_box)
+
+
+## Урядники: доручення без очок влади, нагорода, зміщення, призначення; старшина суперника.
 func _fill_council(box: VBoxContainer) -> void:
 	_add_header(box, "Генеральна старшина")
-	_add_text(box, "[i]Доручення діють щосезону без очок влади. Вірність урядників тягнеться до настрою старшини й тримає булаву; урядник із вірністю нижче %d саботує доручення.[/i]\nСередня вірність урядників %d → у цілі булави %s." % [int(Council.r(game, "sabotage_below", 30)), roundi(Council.avg_loyalty(game)),
-		Council.signed1((Council.avg_loyalty(game) - 50.0) * float((Grip.r(game, "sources", {}) as Dictionary).get("starshyna", 0.3)))], 19)
+	if game.phase() == "events":
+		_add_text(box, "[i]Спершу дайте відповідь на листи сезону (вкладка «Карта»).[/i]", 20)
 	var orders := game.phase() == "orders"
 	for oid: String in Council.office_ids(game):
 		var card := VBoxContainer.new()

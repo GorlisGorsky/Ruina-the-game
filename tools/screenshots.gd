@@ -48,7 +48,7 @@ func _run() -> void:
 	screen._toggle_info_panel()
 	await _shot("06d-rozklad")
 	screen._toggle_info_panel()
-	screen.tabs.current_tab = 4
+	screen.tabs.current_tab = 5
 	var mv := InputEventMouseMotion.new()
 	var c: Vector2 = screen.resources_label.get_global_rect().get_center()
 	mv.position = c
@@ -61,7 +61,7 @@ func _run() -> void:
 	screen.year_scroll.scroll_vertical = 0
 	screen.tabs.current_tab = 1
 	await _shot("07a-vnutrishnia")
-	screen.tabs.current_tab = 2
+	screen.tabs.current_tab = 3
 	await _shot("07-zovnishnia")
 	screen._on_power_pressed("poland")
 	await _shot("07b-korona")
@@ -100,11 +100,11 @@ func _run() -> void:
 	await _shot("12e-umovy-myru")
 	game.event_queue.clear()
 	screen._refresh()
-	screen.tabs.current_tab = 2
+	screen.tabs.current_tab = 3
 	screen._on_power_pressed("crimea")
 	await _shot("12f-krym-viina")
 	screen._on_power_pressed("hetmanate")
-	screen.tabs.current_tab = 5
+	screen.tabs.current_tab = 6
 	await _shot("08-litopys")
 	# Кілька років уперед — до наступних листів.
 	screen.tabs.current_tab = 0
@@ -132,7 +132,7 @@ func _run() -> void:
 		if game.game_over:
 			break
 		game.end_year()
-	screen.tabs.current_tab = 5
+	screen.tabs.current_tab = 6
 	await _shot("10-litopys-grafik")
 	screen.tabs.current_tab = 0
 	screen._letter_hidden = true
