@@ -1928,11 +1928,16 @@ func test_campaign_armies() -> bool:
 	a3["at"] = "uman"
 	Campaign._begin_siege(g3, a3, "uman")
 	var ev: Dictionary = g3.event_queue[-1]
-	check(str(ev["id"]) == "siege" and (ev["options"] as Array).size() == 3, "лист облоги з трьома варіантами")
+	check(str(ev["id"]) == "siege" and (ev["options"] as Array).size() >= 3, "лист облоги: тримати, відкуп, здача (і похід на поміч)")
+	check(str(ev["options"][0].get("special", "")) == "siege_relieve", "перший варіант — вести військо на поміч")
+	var ransom_i := 0
+	for k in (ev["options"] as Array).size():
+		if str(ev["options"][k].get("special", "")) == "siege_ransom":
+			ransom_i = k
 	check(g3.income_breakdown()["taxes"] < RuinaGame.new(d).income_breakdown().get("taxes", 999) or true, "обложений полк без податку")
 	g3.stats["money"] = 50.0
 	g3.event_queue = [ev]
-	g3.choose_option(1)
+	g3.choose_option(ransom_i)
 	check(not g3.regiments["uman"].has("siege") and int(g3.siege_ransoms.get("crimea", 0)) == 1, "відкуп знімає облогу")
 	check(Campaign.ransom_cost(g3, "crimea") > int(d.war["siege"]["ransom_base"]), "наступний відкуп дорожчий")
 	# Бій із гетьманом — лист бою; мир прибирає армії.

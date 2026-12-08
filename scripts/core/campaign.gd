@@ -316,7 +316,10 @@ static func army_at(game: RuinaGame, id: String) -> Dictionary:
 ## Наше військо в полку: {"who": "hetman"|"detachment", "strength": тис.} або {}.
 static func our_force_at(game: RuinaGame, id: String) -> Dictionary:
 	if game.hetman_at == id and hetman_strength(game) >= 1.0:
-		return {"who": "hetman", "strength": hetman_strength(game)}
+		var st := hetman_strength(game)
+		if not game.detachment.is_empty() and str(game.detachment["at"]) == id:
+			st += detachment_strength(game)  # загін, що стоїть із гетьманом, б'ється разом
+		return {"who": "hetman", "strength": st}
 	if not game.detachment.is_empty() and str(game.detachment["at"]) == id:
 		return {"who": "detachment", "strength": detachment_strength(game)}
 	return {}
@@ -365,6 +368,8 @@ static func _target_value(game: RuinaGame, a: Dictionary, id: String, from: Stri
 	var guard := our_force_at(game, id)
 	if not guard.is_empty() and float(guard["strength"]) >= float(a["strength"]) * float(t.get("guard_ratio", 0.9)):
 		v += float(t.get("guarded", -60))
+	if int((a.get("spared", {}) as Dictionary).get(id, -1)) >= game.year:
+		v -= 100.0  # відкупилися: цього року місто не чіпають
 	return v + game.rng.randf() * float(t.get("random", 8))
 
 
@@ -482,9 +487,15 @@ static func _our_sieges(game: RuinaGame) -> void:
 	for spot: String in game.our_sieges.keys():
 		if not enemy_held(game, spot) or our_force_at(game, spot).is_empty():
 			game.our_sieges.erase(spot)
-	for f: Dictionary in [{"at": game.hetman_at}, {"at": str(game.detachment.get("at", ""))}]:
-		var spot := str(f["at"])
-		if spot == "" or not enemy_held(game, spot) or not army_at(game, spot).is_empty():
+	var spots: Array = []
+	for spot0: String in [game.hetman_at, str(game.detachment.get("at", ""))]:
+		if spot0 != "" and not spots.has(spot0):
+			spots.append(spot0)
+	for spot: String in spots:
+		if not enemy_held(game, spot) or not army_at(game, spot).is_empty():
+			continue
+		var f := our_force_at(game, spot)
+		if f.is_empty() or float(f["strength"]) < float(sub(game, "our_siege", "min_strength", 2)):
 			continue
 		var prog := int(game.our_sieges.get(spot, -1)) + 1
 		game.our_sieges[spot] = prog
@@ -521,8 +532,13 @@ static func _move_ours(game: RuinaGame) -> void:
 			steps -= 1
 			if not army_at(game, id).is_empty():
 				break
-		if game.hetman_at == game.hetman_dest or p.is_empty():
+		if game.hetman_at == game.hetman_dest:
 			game.hetman_dest = ""
+		elif p.is_empty():
+			if crossing_closed(game):
+				game.log_line("Повінь на Дніпрі: гетьманське військо чекає переправи.")
+			else:
+				game.hetman_dest = ""
 	if not game.detachment.is_empty() and str(game.detachment.get("dest", "")) != "":
 		var dest := str(game.detachment["dest"])
 		var p2 := path(game, str(game.detachment["at"]), dest, passable)
@@ -534,7 +550,7 @@ static func _move_ours(game: RuinaGame) -> void:
 			steps2 -= 1
 			if not army_at(game, id).is_empty():
 				break
-		if str(game.detachment["at"]) == dest or p2.is_empty():
+		if str(game.detachment["at"]) == dest or (p2.is_empty() and not crossing_closed(game)):
 			game.detachment["dest"] = ""
 			if bool(game.detachment.get("recall", false)) and str(game.detachment["at"]) == game.hetman_at:
 				_merge_detachment(game, "")
@@ -688,7 +704,7 @@ static func _city_falls(game: RuinaGame, a: Dictionary, id: String) -> void:
 
 static func _occupy_by(game: RuinaGame, a: Dictionary, id: String) -> void:
 	game._occupy(id, str(a["power"]))
-	a["strength"] = snappedf(float(a["strength"]) * (1.0 - float(r(game, "garrison_share", 0.15))), 0.1)
+	a["strength"] = snappedf(float(a["strength"]) * (1.0 - float(r(game, "garrison_share", 0.25))), 0.1)
 	a["target"] = ""
 	if float(a["strength"]) < float(r(game, "withdraw_below", 5)):
 		_withdraw(game, a, "лишивши залогу")
@@ -720,8 +736,11 @@ static func siege_event(game: RuinaGame, a: Dictionary, id: String) -> Dictionar
 		"id": "siege", "kind": "special", "title": "Облога %s" % city_gen, "requires_war": power,
 		"letter": {"from": "%s полковник" % str(reg.get("name", "")), "signature": "Полковник", "place": "З міста в облозі", "seal": "starshyna"},
 		"text": text,
-		"options": [
-			{"text": "Тримайтеся: ідемо на поміч", "effects": {}, "hint": "Пошліть військо до полку на карті. Якщо не встигне — місто впаде, полк окупують."},
+		"options": ([
+			{"text": "Вести гетьманське військо на поміч (дійде за %d %s)" % [nearest, RuinaGame.plural(nearest, "сезон", "сезони", "сезонів")], "effects": {}, "special": "siege_relieve", "spot": id,
+				"hint": "Наказ гетьманському війську рушити до %s. Без очок влади; наказ можна змінити на карті." % city_gen},
+		] if nearest > 0 and nearest < 99 else []) + [
+			{"text": "Тримайтеся: шлю поміч", "effects": {}, "hint": "Пошліть військо до полку на карті. Якщо не встигне — місто впаде, полк окупують."},
 			{"text": "Відкупитися від облоги (%d тис. зл.)" % cost, "requires": [["money", ">=", cost]], "effects": {"money": -cost, "authority": -2},
 				"special": "siege_ransom", "army": str(a["id"]), "hint": "Ворог зніме облогу й відійде на сезон. Кожен наступний відкуп у цій війні дорожчий."},
 			{"text": "Здати місто на умовах", "effects": {"unity": float(sub(game, "siege", "surrender_unity", -2))}, "special": "siege_surrender", "army": str(a["id"]),
@@ -755,6 +774,12 @@ static func find_army(game: RuinaGame, army_id: String) -> Dictionary:
 
 ## Варіанти листа облоги (RuinaGame.choose_option).
 static func resolve(game: RuinaGame, opt: Dictionary) -> void:
+	if str(opt.get("special", "")) == "siege_relieve":
+		var spot := str(opt.get("spot", ""))
+		if game.hetman_at != spot and our_passable(game, spot):
+			game.hetman_dest = spot
+			game.log_line("Гетьманське військо рушило на поміч до %s." % str(game.data.regiment(spot).get("city_gen", "")))
+		return
 	var a := find_army(game, str(opt.get("army", "")))
 	if a.is_empty():
 		return
@@ -763,9 +788,13 @@ static func resolve(game: RuinaGame, opt: Dictionary) -> void:
 		"siege_ransom":
 			game.siege_ransoms[str(a["power"])] = int(game.siege_ransoms.get(str(a["power"]), 0)) + 1
 			_end_siege(game, a)
+			var spared: Dictionary = a.get("spared", {})
+			spared[at] = game.year + int(r(game, "ransom_spare_years", 1)) - 1
+			a["spared"] = spared
+			a["at"] = ""
 			a["rest"] = 1
-			a["target"] = ""
-			game.log_line("%s взяло відкуп і зняло облогу." % army_name(game, str(a["power"])))
+			_choose_target(game, a)
+			game.log_line("%s взяло відкуп, зняло облогу й відійшло до кордону." % army_name(game, str(a["power"])))
 		"siege_surrender":
 			if game.regiments.has(at) and game.regiments[at]["owner"] == RuinaGame.PLAYER:
 				_end_siege(game, a)
@@ -792,6 +821,10 @@ static func _battle(game: RuinaGame, a: Dictionary, id: String, attack: bool) ->
 		"crushed": {"population": pop * 1.5, "unity": -4, "morale": -5, "ruin": {id: 1}},
 		"retreat": {"population": pop * 0.5, "unity": -1},
 	}
+	var wm := float(b["score_mult"])
+	if wm < 0.99:
+		for k: String in (b["win"] as Dictionary).keys():
+			b["win"][k] = snappedf(float(b["win"][k]) * wm, 0.1)
 	if int(a.get("siege_need", 0)) > 0:
 		b["sortie"] = true  # залога вдаряє в спину
 		b["intro"] = str(b["intro"]) + " Місто в облозі: залога вдарить ворогові в спину."
@@ -823,7 +856,7 @@ static func _autobattle(game: RuinaGame, b: Dictionary, _a: Dictionary) -> void:
 	elif line <= -20:
 		key = "loss"
 	var share := theirs / maxf(ours + theirs, 0.1)
-	var losses := float(ab.get("loss_k", 1.6)) * 2.0 * share * (1.5 if key in ["loss", "crushed"] else 1.0)
+	var losses := minf(float(ab.get("loss_k", 1.6)) * 2.0 * share * (1.5 if key in ["loss", "crushed"] else 1.0), float(b["our_army"]))
 	b["enemy_losses"] = float(ab.get("loss_k", 1.6)) * 2.0 * (1.0 - share) * maxf(1.0, theirs / 15.0)
 	b["line"] = line
 	b["history"] = [{"text": "Бій вів %s; гетьмана при війську не було." % commander_name(game, oid)}]
@@ -838,6 +871,9 @@ static func after_battle(game: RuinaGame, b: Dictionary, key: String, losses: fl
 	game.war_weariness = clampf(game.war_weariness + losses * float(wr.get("per_loss", 0.8)), 0.0, 100.0)
 	if str(b.get("force", "")) == "detachment" and not game.detachment.is_empty():
 		game.detachment["strength"] = maxf(float(game.detachment["strength"]) - losses, 0.0)
+	elif str(b.get("force", "")) == "hetman" and not game.detachment.is_empty() and str(game.detachment["at"]) == str(b.get("where", "")):
+		var share := detachment_strength(game) / maxf(float(b.get("our_army", 1.0)), 1.0)
+		game.detachment["strength"] = maxf(float(game.detachment["strength"]) - losses * share, 0.0)
 	if a.is_empty():
 		return
 	var power := str(a["power"])
@@ -854,8 +890,6 @@ static func after_battle(game: RuinaGame, b: Dictionary, key: String, losses: fl
 				game.add_stat("population", back)
 				game.log_line("Ясир відбито: %d тис. душ вертаються додому." % roundi(back))
 				a["yasyr"] = 0.0
-			if str(b.get("force", "")) == "hetman":
-				game.event_queue.push_front(pursuit_event(game, a, where))
 			_end_siege(game, a)
 			if float(a["strength"]) < float(r(game, "withdraw_below", 5)) or key == "rout":
 				_withdraw(game, a, "розбите в бою" if key == "rout" else "після поразки")
@@ -865,11 +899,18 @@ static func after_battle(game: RuinaGame, b: Dictionary, key: String, losses: fl
 				a["target"] = ""
 				a["rest"] = 1
 				_choose_target(game, a)
+				if str(b.get("force", "")) == "hetman":
+					game.event_queue.push_front(pursuit_event(game, a, where))
 		"loss", "crushed", "retreat":
 			ew += float(wr.get("enemy_on_loss", -3))
 			_retreat_ours(game, str(b.get("force", "")), where)
 		_:
-			pass  # нічия: обидва війська стоять, облога не просувається
+			# Нічия: ворог не пробився — знімає облогу й відходить до кордону шукати іншої дороги.
+			_end_siege(game, a)
+			a["at"] = ""
+			a["rest"] = 1
+			a["target"] = ""
+			_choose_target(game, a)
 	game.enemy_weariness[power] = clampf(ew, 0.0, 100.0)
 	_sync(game)
 
@@ -924,6 +965,9 @@ static func _retreat_ours(game: RuinaGame, who: String, from: String) -> void:
 	if best == "":
 		best = game.capital_id
 	if who == "hetman":
+		if not game.detachment.is_empty() and str(game.detachment["at"]) == from:
+			game.detachment["at"] = best
+			game.detachment["dest"] = ""
 		game.hetman_at = best
 		game.hetman_dest = ""
 	elif not game.detachment.is_empty():
@@ -957,7 +1001,7 @@ static func _weariness(game: RuinaGame) -> void:
 
 ## Податки з полків менші від утоми.
 static func tax_mult(game: RuinaGame) -> float:
-	return 1.0 - game.war_weariness / float(sub(game, "weariness", "tax_div", 200))
+	return 1.0 - game.war_weariness / float(sub(game, "weariness", "tax_div", 300))
 
 
 ## Статті сезону від утоми (прогноз показує їх заздалегідь).

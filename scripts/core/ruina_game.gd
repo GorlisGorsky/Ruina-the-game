@@ -935,7 +935,7 @@ func choose_option(index: int) -> void:
 			_make_peace(str(opt.get("power", "")), bool(opt.get("return_land", true)), str(opt.get("terms", "")))
 		"continue_war":
 			set_timed_flag("peace_refused_" + str(opt.get("power", "")), 2)
-		"siege_ransom", "siege_surrender":
+		"siege_ransom", "siege_surrender", "siege_relieve":
 			Campaign.resolve(self, opt)
 		"pursue":
 			Campaign.resolve_pursuit(self, opt)

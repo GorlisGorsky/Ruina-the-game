@@ -174,7 +174,7 @@
     "loss_k": 1.6
   },
   "weariness": {
-    "per_war": 1.5,
+    "per_war": 1.2,
     "per_besieged": 1.5,
     "per_occupied": 1,
     "peace": -5,
@@ -184,7 +184,7 @@
     "enemy_on_win": 5,
     "enemy_on_loss": -3,
     "tax_div": 300,
-    "unrest_from": 60,
+    "unrest_from": 65,
     "unrest": {
       "cossacks": -0.6,
       "commoners": -0.6
@@ -196,7 +196,7 @@
     "enemy_leverage": 0.25,
     "our_leverage": 0.15,
     "enemy_per_siege_season": 2,
-    "desert_from": 50,
+    "desert_from": 60,
     "desert_share": 0.02,
     "demand_peace_from": 75,
     "demand_refuse": {
@@ -306,7 +306,8 @@
     "base": 1,
     "fortress": 1,
     "cannons_bonus_from": 6,
-    "score": 15
+    "score": 10,
+    "min_strength": 2
   },
   "pursuit": {
     "enemy_losses_share": 0.35,
@@ -324,5 +325,6 @@
       "morale": -3
     }
   },
-  "repeat_win_mult": 0.7
+  "repeat_win_mult": 0.7,
+  "ransom_spare_years": 1
 }
