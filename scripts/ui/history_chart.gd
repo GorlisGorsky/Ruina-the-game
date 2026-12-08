@@ -1,11 +1,12 @@
 class_name HistoryChart
 extends Control
-## Графік партії в «Літописі»: єдність, скарбниця, напруга між берегами
+## Графік партії в «Літописі»: єдність, скарбниця, сила влади, напруга між берегами
 ## й відносини з іншим берегом по роках (RuinaGame.history).
 
 const SERIES := [
 	{"key": "unity", "name": "Єдність", "color": Color("8b1a10")},
 	{"key": "money", "name": "Скарбниця", "color": Color("b8860b")},
+	{"key": "grip", "name": "Сила влади", "color": Color("2f6b1f")},
 	{"key": "tension", "name": "Напруга", "color": Color("5a5a5a")},
 	{"key": "other_bank", "name": "Терези берегів", "color": Color("1f5e7b")},
 ]

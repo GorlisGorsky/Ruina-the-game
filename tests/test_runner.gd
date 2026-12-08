@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -141,8 +141,13 @@ func test_split_and_union() -> bool:
 	for i in opts.size():
 		if str(opts[i].get("path", "")) == "scales":
 			scales_i = i
+	var named := g.split_rival_id
+	check(["somko", "briukhovetsky", "mnohohrishny", "samoilovych", "sirko"].has(named), "лівий берег обрав лівобережного гетьмана (%s)" % named)
+	check(str(g.current_event().get("text", "")).contains(str(d.character(named).get("name", "?"))), "лист про розкол називає суперника")
 	g.choose_option(scales_i)
 	check(g.flags.has("split") and g.split_path == "scales", "розкол стався, шлях «Терези»")
+	check(str(g.rival_character.get("id", "")) == named, "гетьманом став той, кого названо в листі")
+	check(str(d.regiment(TwoBanks.rival_capital(g)).get("bank", "")) == "left" and not TwoBanks.rival_trait(g).is_empty(), "у суперника резиденція й вдача")
 	check(g.own_regiment_count() == 9, "Київ — правий берег: 9 полків")
 	check(g.stat("army") < 14.0 and g.stat("army") > 8.0, "за Дніпро пішла частка війська (%.1f)" % g.stat("army"))
 	check(g.stat("money") <= 28.5, "скарбниця втратила 30 %% (%.1f)" % g.stat("money"))
@@ -933,22 +938,19 @@ func test_forecast() -> bool:
 	check(checked > 50, "прогноз перевірено на %d роках" % checked)
 	var g2 := RuinaGame.new(d)
 	g2.start("vyhovsky", "chyhyryn", 1)
-	g2.stats["starshyna"] = 8.0
-	check(g2.deposition_warning().contains("два роки"), "попередження про скинення при старшині < 10")
-	g2.low_estate_years = 1
-	check(g2.deposition_warning().begins_with("Останнє попередження"), "останнє попередження на другий рік")
+	g2.stats["grip"] = 10.0
+	check(g2.deposition_warning().contains("раду проти гетьмана"), "попередження про раду при силі влади < 15")
+	g2.stats["grip"] = 20.0
+	check(g2.deposition_warning().contains("нижче 15"), "попередження, коли сила влади близько до ради")
 	g2.stats["starshyna"] = 15.0
-	g2.low_estate_years = 0
-	check(g2.deposition_warning().contains("ремствує"), "старшина ремствує при < 20")
 	g2.event_queue.clear()
 	g2.begin_year()
 	var ids: Array = []
 	for ev: Dictionary in g2.event_queue:
 		ids.append(ev.get("id", ""))
 	check(ids.has("starshyna_grumble"), "лист «Старшина ремствує» при старшині < 20")
-	g2.stats["starshyna"] = 50.0
-	g2.stats["cossacks"] = 50.0
-	check(g2.deposition_warning() == "", "немає попередження, коли стани спокійні")
+	g2.stats["grip"] = 60.0
+	check(g2.deposition_warning() == "", "немає попередження, коли сила влади певна")
 	return true
 
 
@@ -1431,6 +1433,8 @@ func test_news_deck() -> bool:
 							g.stats[powers[rng.randi_range(0, 3)]] = float(rng.randi_range(0, 100))
 						for k: String in ["unity", "starshyna", "cossacks"]:
 							g.stats[k] = maxf(g.stat(k), 35.0)
+						# Тут міряємо саму колоду: сила влади й після сезону лишається звичайною (без множника лихих звісток).
+						g.stats["grip"] = clampf(g.stat("grip"), 58.0, 66.0)
 						g.stats["dependency"] = minf(g.stat("dependency"), 80.0)
 						if g.flags.has("split"):
 							g.stats["other_bank"] = maxf(g.stat("other_bank"), 10.0)
@@ -1446,4 +1450,110 @@ func test_news_deck() -> bool:
 			never.append(card["id"])
 	print("Жодного разу не витягнуто: %s" % ", ".join(never))
 	check(never.size() <= d.news.get("cards", []).size() / 20, "майже вся колода виходить у грі (не вийшло: %d)" % never.size())
+	return true
+
+
+## 0.7.0: сила влади — ціль, зсув, пороги, рада проти гетьмана, суперник.
+func test_grip() -> bool:
+	var d := _data()
+	var g := RuinaGame.new(d)
+	g.start("vyhovsky", "chyhyryn", 3)
+	check(g.stat("grip") > 40.0 and g.stat("grip") < 70.0, "сила влади на старті звичайна (%.0f)" % g.stat("grip"))
+	var w := 0.0
+	for s: Array in Grip.sources(g):
+		w += float(s[2])
+	check(is_equal_approx(w, 1.0), "ваги джерел сили влади разом 1,0")
+	var calm := Grip.target(g)
+	var money0 := g.stat("money")
+	g.regiments[g.regiments.keys()[0]]["rebel"] = true
+	g.stats["money"] = 0.0
+	check(Grip.target(g) < calm - 10.0, "бунтівний полк і порожня скарбниця знижують ціль сили влади (%.0f → %.0f)" % [calm, Grip.target(g)])
+	check(Grip.breakdown_text(g).contains("бунтівні полки"), "негаразди видно в розкладі сили влади")
+	g.regiments[g.regiments.keys()[0]]["rebel"] = false
+	g.stats["money"] = money0
+	g.stats["grip"] = 80.0
+	var delta := Grip.season_delta(g)
+	check(delta < 0.0 and is_equal_approx(delta, (Grip.target(g) - 80.0) * 0.2), "сила влади тягнеться до цілі на 20 %%")
+	var fc := g.forecast()
+	check(fc.has("grip"), "сила влади є в прогнозі")
+	g.event_queue.clear()
+	var before := g.stat("grip")
+	g.end_turn()
+	check(absf(g.stat("grip") - (before + delta)) < 0.01, "кінець сезону зсуває силу влади як у прогнозі")
+	# Тверда рука: +1 очко навесні.
+	g.stats["grip"] = 80.0
+	g.season = 1
+	var pp_firm := g.season_power_points()
+	g.stats["grip"] = 50.0
+	check(pp_firm == g.season_power_points() + 1, "тверда рука дає +1 очко влади навесні")
+	check(Grip.bad_news_mult(g) == 1.0, "звичайна влада — звичайна частка лихих звісток")
+	g.stats["grip"] = 20.0
+	check(Grip.bad_news_mult(g) > 1.0, "безвладдя — лихих звісток більше")
+	# Рада проти гетьмана.
+	g.stats["grip"] = 10.0
+	g.event_queue.clear()
+	g.begin_season()
+	var rada := {}
+	for ev: Dictionary in g.event_queue:
+		if ev.get("id", "") == "grip_rada":
+			rada = ev
+	check(not rada.is_empty(), "сила влади < 15 — лист «Рада проти гетьмана»")
+	check((rada.get("options", []) as Array).size() == 4, "у листі ради чотири варіанти")
+	# Відкуп.
+	g.event_queue = [rada]
+	g.stats["money"] = 50.0
+	g.choose_option(0)
+	check(not g.game_over and g.stat("grip") >= 24.0, "відкуп піднімає силу влади (%.0f)" % g.stat("grip"))
+	check(is_equal_approx(Grip.bribe_cost(g), 30.0), "наступний відкуп дорожчий (%.0f)" % Grip.bribe_cost(g))
+	# Поступка: два сезони без очок влади.
+	g.stats["grip"] = 10.0
+	g.event_queue = [Grip._rada_event(g)]
+	g.choose_option(2)
+	check(g.concession_seasons == 2 and g.power_points == 0, "поступка: старшина править, очок влади немає")
+	g.event_queue.clear()
+	g.begin_season()
+	check(g.power_points == 0, "після поступки сезон без очок влади")
+	# Покластися на долю: за кілька спроб булаву втрачають.
+	var lost := 0
+	for i in 20:
+		var h := RuinaGame.new(d)
+		h.start("vyhovsky", "chyhyryn", 100 + i)
+		h.stats["grip"] = 10.0
+		h.event_queue = [Grip._rada_event(h)]
+		h.choose_option(3)
+		if h.game_over:
+			lost += 1
+	check(lost > 3 and lost < 17, "«покластися на вірних» — один шанс із двох (%d з 20)" % lost)
+	# Слава: перемога й втрата полку.
+	var k := RuinaGame.new(d)
+	k.start("vyhovsky", "chyhyryn", 5)
+	var gl := k.stat("glory")
+	k._lose_regiment()
+	check(k.stat("glory") < gl, "сплюндрований полк — слава падає")
+	# Суперник: слабкий тягне терези до нас, нижче 15 його скидають.
+	var r := RuinaGame.new(d)
+	r.start("vyhovsky", "chyhyryn", 7)
+	r.pending_split = true
+	r.event_queue.clear()
+	r.begin_year()
+	var opts: Array = r.current_event()["options"]
+	for i in opts.size():
+		if str(opts[i].get("path", "")) == "scales":
+			r.choose_option(i)
+			break
+	check(r.rival_grip > 30.0, "у суперника своя сила влади (%.0f)" % r.rival_grip)
+	r.rival_grip = 20.0
+	var ob := r.stat("other_bank")
+	Grip.rival_season(r)
+	check(r.stat("other_bank") > ob, "слабкий суперник — терези хиляться до нас")
+	check(Grip.rival_action_mult(r) > 1.0 or r.rival_grip >= 30.0, "проти слабкого суперника дії сильніші")
+	var old_id := str(r.rival_character.get("id", ""))
+	r.rival_grip = 5.0
+	r.stats["other_bank"] = 40.0
+	Grip.rival_check(r)
+	check(str(r.rival_character.get("id", "")) != old_id and r.rival_grip >= 40.0, "суперника скинули, обрали іншого")
+	r.rival_grip = 5.0
+	r.stats["other_bank"] = 70.0
+	Grip.rival_check(r)
+	check(r.flags.has("united"), "скинутий суперник при високих терезах — Возз'єднання")
 	return true

@@ -187,6 +187,11 @@ static func _other_bank_lines(game: RuinaGame, data: GameData, t: PackedStringAr
 	var corps := TwoBanks.rival_corps(game)
 	t.append("Гетьман: %s (шлях: «%s»). Військо ~%d тис.%s" % [game.rival_character.get("name", "?"),
 		TwoBanks.path_title(game, game.rival_path), roundi(game.rival_army), (" + корпус покровителя %d тис." % roundi(corps)) if corps > 0.0 else ""])
+	t.append("Сила влади суперника: %d (%s).%s" % [roundi(game.rival_grip), Grip.level_name(game, game.rival_grip).to_lower(),
+		" Його влада слабне: терези самі хиляться до вас, а ваші дії на тому березі сильніші." if game.rival_grip < float((Grip.r(game, "rival", {}) as Dictionary).get("weak_below", 30)) else ""])
+	var tr := TwoBanks.rival_trait(game)
+	if not tr.is_empty():
+		t.append("[b]%s.[/b] %s [i]%s[/i]" % [tr.get("title", ""), tr.get("text", ""), tr.get("advice", "")])
 	t.append("[b]Терези:[/b] %s" % TwoBanks.scales_text(game))
 	t.append("[code]%s[/code]" % TwoBanks.scales_bar(game))
 	var p := TwoBanks.patron(game)

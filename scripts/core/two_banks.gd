@@ -117,7 +117,8 @@ static func split_event(game: RuinaGame) -> Dictionary:
 	var p := patron(game)
 	var pname := str(game.data.powers.get(p, p))
 	var paths: Dictionary = rules(game).get("paths", {})
-	base["text"] = str(base.get("text", "")) + ("\n\nЗа Дніпром лишаються полки (%d): з ними підуть %d тис. козаків із %d, %d тис. зл. зі скарбниці й податки %s. " % [
+	var rc := pick_rival(game)
+	base["text"] = str(base.get("text", "")) + "\n\n" + rival_intro(game, rc) + ("\n\nЗа Дніпром лишаються полки (%d): з ними підуть %d тис. козаків із %d, %d тис. зл. зі скарбниці й податки %s. " % [
 		int(shock["regiments"]), roundi(shock["army"]), roundi(game.stat("army")), roundi(shock["money"]), other.trim_suffix("я") + "я"]) + \
 		"Що робити з гетьманом, якого обрало %s?" % other
 	var opts: Array = []
@@ -185,11 +186,8 @@ static func apply_split(game: RuinaGame, path: String) -> void:
 	game.add_stat("population", -float(shock["population"]))
 	game.rival_army = maxf(float(shock["army"]), float(r(game, "min_rival_army", 8)))
 	game.patron = "moscow" if game.player_bank == "left" else "poland"
-	var others: Array = []
-	for c: Dictionary in game.data.characters:
-		if c["id"] != game.character.get("id", "") and game.figure_alive(str(c["id"])):
-			others.append(c)
-	game.rival_character = others[game.rng.randi_range(0, others.size() - 1)]
+	game.rival_character = pick_rival(game)
+	var tr := rival_trait(game)
 	game.rival_path = rival_path_for(game, str(game.rival_character.get("id", "")))
 	var bank_name := "Лівобережжя" if game.player_bank == "right" else "Правобережжя"
 	game.log_line("[b]Розкол![/b] %s обрало гетьманом: %s. За Дніпро пішли %d тис. козаків і %d тис. зл. скарбниці." % [
@@ -198,7 +196,67 @@ static func apply_split(game: RuinaGame, path: String) -> void:
 	game.rival_dependency = float(p.get("rival_dependency", 40))
 	if game.rival_path == "patron":
 		game.rival_dependency += 15.0
+	game.rival_dependency = clampf(game.rival_dependency + float(tr.get("dependency", 0)), 0.0, 95.0)
+	game.rival_army += float(tr.get("army", 0))
+	game.rival_grip = float(Grip.r(game, "rival", {}).get("start", 55)) + float(tr.get("grip", 0))
+	game.rival_glory = 50.0
 	set_path(game, path, true)
+
+
+## Кого обрав інший берег: живий гетьман з історичного списку того берега
+## (rules.two_banks.rival_pool), інакше будь-хто живий. Вибір пам'ятається до розколу.
+static func pick_rival(game: RuinaGame) -> Dictionary:
+	var me := str(game.character.get("id", ""))
+	var cur := game.split_rival_id
+	if cur != "" and cur != me and game.figure_alive(cur):
+		return game.data.character(cur)
+	var other_bank := "left" if game.player_bank == "right" else "right"
+	var pool: Array = (r(game, "rival_pool", {}) as Dictionary).get(other_bank, [])
+	var cands: Array = []
+	for cid: String in pool:
+		if cid != me and game.figure_alive(cid) and not game.data.character(cid).is_empty():
+			cands.append(cid)
+	if cands.is_empty():
+		for c: Dictionary in game.data.characters:
+			if str(c["id"]) != me and game.figure_alive(str(c["id"])):
+				cands.append(str(c["id"]))
+	game.split_rival_id = str(cands[game.rng.randi_range(0, cands.size() - 1)])
+	return game.data.character(game.split_rival_id)
+
+
+## Вдача суперника (rules.two_banks.rival_traits): army, growth, push, dependency, text, advice.
+static func rival_trait(game: RuinaGame, cid: String = "") -> Dictionary:
+	if cid == "":
+		cid = str(game.rival_character.get("id", ""))
+	return (r(game, "rival_traits", {}) as Dictionary).get(cid, {})
+
+
+## Резиденція суперника на карті (rules.two_banks.rival_capitals).
+static func rival_capital(game: RuinaGame) -> String:
+	if not active(game):
+		return ""
+	var bank := "left" if game.player_bank == "right" else "right"
+	var caps: Dictionary = r(game, "rival_capitals", {})
+	var own := str(caps.get(str(game.rival_character.get("id", "")), ""))
+	if own != "" and str(game.data.regiment(own).get("bank", "")) == bank:
+		return own
+	return str(caps.get(bank, ""))
+
+
+## Хто такий суперник і чого від нього чекати: для листа про розкол і картки берега.
+static func rival_intro(game: RuinaGame, c: Dictionary) -> String:
+	var tr := rival_trait(game, str(c.get("id", "")))
+	var other := "Лівобережжя" if game.player_bank == "right" else "Правобережжя"
+	var path := rival_path_for(game, str(c.get("id", "")))
+	var how := {"war": "Шукатиме булави шаблею: чекайте походу, щойно стане сильнішим.",
+		"patron": "Шукатиме помочі в покровителя й дедалі глибше загрузатиме в залежності.",
+		"scales": "Схилятиме ваші полки на свій бік листами й радами, без великої війни."}
+	var t := "Гетьман %s тепер — [b]%s[/b]" % [other, c.get("name", "?")]
+	if tr.has("title"):
+		var tt := str(tr["title"])
+		t += ", %s" % (tt.left(1).to_lower() + tt.substr(1))
+	t += ". " + str(tr.get("text", "")) + " " + str(how.get(path, ""))
+	return t.strip_edges()
 
 
 static func rival_path_for(game: RuinaGame, cid: String) -> String:
@@ -499,7 +557,7 @@ static func action_mult(game: RuinaGame) -> float:
 	var m := float(p.get("action_mult", 1.0))
 	if game.at_war("other_bank"):
 		m = minf(m, 0.5)
-	return m
+	return m * Grip.rival_action_mult(game)
 
 
 static func action_reason(game: RuinaGame, a: Dictionary) -> String:
@@ -634,13 +692,15 @@ static func rival_season(game: RuinaGame) -> void:
 	var roll := game.rng.randf()
 	var name := str(game.rival_character.get("name", "Суперник"))
 	var push: Array = (r(game, "rival_push", {}) as Dictionary).get(game.rival_path, [0.5, -2.0])
+	var tr := rival_trait(game)
+	var growth := float(tr.get("growth", 1.0))
 	if roll < float(push[0]):
-		game.add_stat("other_bank", float(push[1]))
+		game.add_stat("other_bank", float(push[1]) * float(tr.get("push", 1.0)))
 	elif game.rival_path == "patron" and roll < float(push[0]) + 0.3:
 		game.rival_dependency = minf(game.rival_dependency + 2.0, 95.0)
-		game.rival_army += 1.0
+		game.rival_army += 1.0 * growth
 	else:
-		game.rival_army += 1.0 if game.rival_path == "war" else 0.5
+		game.rival_army += (1.0 if game.rival_path == "war" else 0.5) * growth
 	# Суперник-вояка сам починає війну, якщо сильніший.
 	if game.rival_path == "war" and not game.at_war("other_bank") and game.season == 1 and not game.flags.has("truce_other_bank") \
 			and rival_strength(game) > game.stat("army") * 1.3 and game.rng.randf() < 0.25:

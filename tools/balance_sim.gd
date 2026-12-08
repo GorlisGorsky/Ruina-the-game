@@ -51,8 +51,10 @@ func _run_bot(d: GameData, bot: String) -> void:
 			g.start(c["id"], CAPITALS[s % CAPITALS.size()], 1000 + s * 7)
 			g.set_meta("want_path", PATHS_ALL[s % 3] if force_path == "all" else force_path)
 			var safety := 0
+			var min_grip := 100.0
 			while not g.game_over and safety < 900:
 				safety += 1
+				min_grip = minf(min_grip, g.stat("grip"))
 				if g.phase() == "events":
 					_answer(g, bot, rng)
 				else:
@@ -69,6 +71,9 @@ func _run_bot(d: GameData, bot: String) -> void:
 				row["causes"][ck] = int(row["causes"].get(ck, 0)) + 1
 			row[key] += 1
 			row["games"] += 1
+			if min_grip < 15.0:
+				row["rada"] = int(row.get("rada", 0)) + 1
+			row["grip_end"] = float(row.get("grip_end", 0.0)) + g.stat("grip")
 			if g.flags.has("united"):
 				row["union"] += 1
 			_count_path(g, key)
@@ -81,8 +86,9 @@ func _run_bot(d: GameData, bot: String) -> void:
 		_pct(total["union"], total["games"]), roundi(_avg(defeat_years))])
 	for cid: String in by_char:
 		var r: Dictionary = by_char[cid]
-		print("  %-18s перемога %5s  без єдності %5s  поразка %5s  возз. %5s  %s" % [cid,
-			_pct(r["win"], r["games"]), _pct(r["kept"], r["games"]), _pct(r["lost"], r["games"]), _pct(r["union"], r["games"]), str(r["causes"])])
+		print("  %-18s перемога %5s  без єдності %5s  поразка %5s  возз. %5s  рада %5s  сила вл. ≈%d  %s" % [cid,
+			_pct(r["win"], r["games"]), _pct(r["kept"], r["games"]), _pct(r["lost"], r["games"]), _pct(r["union"], r["games"]),
+			_pct(int(r.get("rada", 0)), r["games"]), roundi(float(r.get("grip_end", 0.0)) / maxf(float(r["games"]), 1.0)), str(r["causes"])])
 
 
 # ---------------------------------------------------------------- листи
@@ -157,6 +163,10 @@ func _battle_order(g: RuinaGame, ev: Dictionary, avail: Array) -> int:
 func _score_option(g: RuinaGame, opt: Dictionary) -> float:
 	if str(opt.get("special", "")) == "deposition_risk":
 		return -30.0
+	if str(opt.get("special", "")) == "grip_gamble":
+		return -60.0
+	if str(opt.get("special", "")) == "grip_force":
+		return -80.0 + 120.0 * Grip.force_chance(g)
 	if str(opt.get("special", "")) in ["union_council", "force_reunion"]:
 		return 200.0
 	if str(opt.get("special", "")) == "rival_revolt":
@@ -195,6 +205,10 @@ func _score_option(g: RuinaGame, opt: Dictionary) -> float:
 				sc -= v * (3.0 if g.stat("dependency") >= 55 else 0.4)
 			"authority":
 				sc += v * 0.6
+			"grip":
+				sc += v * (3.0 if g.stat("grip") < 30 else 0.8)
+			"legitimacy", "glory":
+				sc += v * 0.4
 			"army":
 				sc += v * 1.0
 			_:
@@ -252,7 +266,7 @@ func _smart_plan(g: RuinaGame) -> Array:
 	for w: String in g.active_wars():
 		if w != "other_bank" and g.year - int(g.war_started.get(w, g.year)) >= 2:
 			plan.append(["peace_talks", w])
-	if g.stat("starshyna") < 30:
+	if g.stat("starshyna") < 30 or g.stat("grip") < 30:
 		plan.append(["elders_council", ""])
 	if g.stat("cossacks") < 30:
 		plan.append(["general_council", ""])
