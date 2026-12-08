@@ -719,11 +719,15 @@
     ],
     "hetman": {
       "_note": "Вдача гетьмана: постійний зсув цілі булави.",
-      "yurii_khmelnytsky": -6,
+      "yurii_khmelnytsky": -11,
       "briukhovetsky": -3,
-      "mnohohrishny": -5,
+      "mnohohrishny": -1,
       "samoilovych": 5,
-      "doroshenko": 5
+      "doroshenko": 5,
+      "somko": -9,
+      "sirko": -9,
+      "bohun": -4,
+      "vyhovsky": -2
     },
     "crisis": {
       "_note": "Негаразди, що знижують ціль булави: losing_war — за кожну війну з від'ємним рахунком; rebel_regiment, occupied_regiment (до occupied_max) — за полк; unity_k — за кожне очко єдності нижче unity_below; estate_k — за очко кожного стану нижче estate_below; broke — скарбниця нижче broke_below.",

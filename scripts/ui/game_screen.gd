@@ -465,6 +465,8 @@ func _fill_building_buttons(id: String) -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size = Vector2(0, 48)
 		b.add_theme_font_size_override("font_size", 18)
+		if reason != "":
+			b.text += "\nНедоступно: " + reason
 		b.disabled = reason != ""
 		b.tooltip_text = reason if reason != "" else str(t.get("text", ""))
 		b.pressed.connect(func() -> void: Buildings.build(game, id, tid))
