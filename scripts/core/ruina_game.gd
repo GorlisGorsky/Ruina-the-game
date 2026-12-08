@@ -53,6 +53,8 @@ var news_tags: Dictionary = {}
 var repeat_next_year: Array = []
 var pending_split: bool = false
 var rival_character: Dictionary = {}
+## Кого обрав інший берег (обирається, щойно готовий лист про розкол).
+var split_rival_id: String = ""
 var rival_army: float = 0.0
 ## Розкол 2.0 (TwoBanks): шлях гравця й суперника, покровитель, залежність суперника.
 var split_path: String = ""

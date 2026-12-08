@@ -141,8 +141,13 @@ func test_split_and_union() -> bool:
 	for i in opts.size():
 		if str(opts[i].get("path", "")) == "scales":
 			scales_i = i
+	var named := g.split_rival_id
+	check(["somko", "briukhovetsky", "mnohohrishny", "samoilovych", "sirko"].has(named), "лівий берег обрав лівобережного гетьмана (%s)" % named)
+	check(str(g.current_event().get("text", "")).contains(str(d.character(named).get("name", "?"))), "лист про розкол називає суперника")
 	g.choose_option(scales_i)
 	check(g.flags.has("split") and g.split_path == "scales", "розкол стався, шлях «Терези»")
+	check(str(g.rival_character.get("id", "")) == named, "гетьманом став той, кого названо в листі")
+	check(TwoBanks.rival_capital(g) == "nizhyn" and not TwoBanks.rival_trait(g).is_empty(), "у суперника резиденція й вдача")
 	check(g.own_regiment_count() == 9, "Київ — правий берег: 9 полків")
 	check(g.stat("army") < 14.0 and g.stat("army") > 8.0, "за Дніпро пішла частка війська (%.1f)" % g.stat("army"))
 	check(g.stat("money") <= 28.5, "скарбниця втратила 30 %% (%.1f)" % g.stat("money"))

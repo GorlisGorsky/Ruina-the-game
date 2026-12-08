@@ -386,6 +386,8 @@ func _refresh_map() -> void:
 			owners[id] = "player"
 	map_view.owners = owners
 	map_view.capital = game.capital_id
+	map_view.rival_capital = TwoBanks.rival_capital(game)
+	map_view.rival_name = "Гетьман %s" % str(game.rival_character.get("name", "")).get_slice(" ", 1) if TwoBanks.active(game) else ""
 	map_view.selected = _selected_regiment
 	map_view.threatened = game.threatened_regiments()
 	regiment_info.text = _regiment_card(_selected_regiment)

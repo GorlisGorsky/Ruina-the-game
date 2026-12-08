@@ -38,6 +38,15 @@ var capital: String = "":
 		capital = v
 		queue_redraw()
 ## id полку → "player" / "rival". Порожньо — всі полки свої (до розколу).
+## Резиденція гетьмана іншого берега й підпис під нею («Гетьман Дорошенко»).
+var rival_capital: String = "":
+	set(v):
+		rival_capital = v
+		queue_redraw()
+var rival_name: String = "":
+	set(v):
+		rival_name = v
+		queue_redraw()
 var owners: Dictionary = {}:
 	set(v):
 		owners = v
@@ -137,6 +146,8 @@ func _draw() -> void:
 		var is_capital := id == capital
 		if is_capital:
 			_draw_capital(pos, k)
+		elif id == rival_capital:
+			_draw_capital(pos, k, INK)
 		else:
 			draw_circle(pos, 6.0 * k, PAPER)
 			draw_arc(pos, 6.0 * k, 0, TAU, 24, INK, 1.5 * k, true)
@@ -148,12 +159,20 @@ func _draw() -> void:
 		var spec: Array = r.get("label", [10, -9, "left_edge"])
 		var town := str(r["town"])
 		var at := pos + Vector2(spec[0], spec[1]) * k
-		if is_capital:
+		if is_capital or id == rival_capital:
 			at += Vector2(4, -2) * k
 		if str(spec[2]) == "right_edge":
 			at.x -= font.get_string_size(town, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		draw_string_outline(font, at, town, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(2, roundi(4 * k)), PAPER)
 		draw_string(font, at, town, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+		if id == rival_capital and rival_name != "":
+			# Другим рядком під назвою міста, тим самим краєм.
+			var rfs := roundi(15.0 * k)
+			var rat := at + Vector2(0, 18) * k
+			if str(spec[2]) == "right_edge":
+				rat.x += font.get_string_size(town, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x - FONT_TOWN_BOLD.get_string_size(rival_name, HORIZONTAL_ALIGNMENT_LEFT, -1, rfs).x
+			draw_string_outline(FONT_TOWN_BOLD, rat, rival_name, HORIZONTAL_ALIGNMENT_LEFT, -1, rfs, maxi(2, roundi(4 * k)), PAPER)
+			draw_string(FONT_TOWN_BOLD, rat, rival_name, HORIZONTAL_ALIGNMENT_LEFT, -1, rfs, INK)
 		if threatened.has(id):
 			_draw_sabres(pos + Vector2(0, -22) * k, k)
 		var st := str(owners.get(id, "player"))
@@ -174,9 +193,9 @@ func _hatch_kind(id: String) -> String:
 
 
 ## Столиця: вежа в колі й золота булава навскіс.
-func _draw_capital(pos: Vector2, k: float) -> void:
+func _draw_capital(pos: Vector2, k: float, ink: Color = RED) -> void:
 	draw_circle(pos, 11.0 * k, PAPER)
-	draw_arc(pos, 11.0 * k, 0, TAU, 32, RED, 2.0 * k, true)
+	draw_arc(pos, 11.0 * k, 0, TAU, 32, ink, 2.0 * k, true)
 	draw_line(pos + Vector2(-11, -13) * k, pos + Vector2(11, 13) * k, GOLD, 2.0 * k, true)
 	draw_circle(pos + Vector2(-11, -13) * k, 2.6 * k, GOLD)
 	var tower := PackedVector2Array([
@@ -184,7 +203,7 @@ func _draw_capital(pos: Vector2, k: float) -> void:
 		Vector2(3, -6), Vector2(3, -2), Vector2(6, -2), Vector2(6, 5)])
 	for i in tower.size():
 		tower[i] = pos + tower[i] * k
-	draw_colored_polygon(tower, RED)
+	draw_colored_polygon(tower, ink)
 
 
 func _gui_input(event: InputEvent) -> void:
