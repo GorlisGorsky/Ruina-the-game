@@ -63,7 +63,7 @@ var rival_path: String = ""
 var patron: String = ""
 var rival_dependency: float = 0.0
 var bank_actions_season: int = 0
-## Сила влади суперника за Дніпром і його військова слава (Grip).
+## Булава суперника за Дніпром і його військова слава (Grip).
 var rival_grip: float = 50.0
 var rival_glory: float = 50.0
 ## Скільки сезонів ще без очок влади після поступки раді (Grip).
@@ -764,9 +764,9 @@ func deposition_warning() -> String:
 	var g := stat("grip")
 	var rada := float(Grip.r(self, "rada_below", 15))
 	if g < rada:
-		return "Сила влади %d: старшина скликає раду проти гетьмана. Підніміть її вище %d — грошима, перемогами, прихильністю старшини й станів." % [roundi(g), int(rada)]
+		return "Булава %d: старшина скликає раду проти гетьмана. Підніміть її вище %d — грошима, перемогами, прихильністю старшини й станів." % [roundi(g), int(rada)]
 	if g < rada + 10.0:
-		return "Сила влади %d і падає до %d: нижче %d старшина скличе раду проти гетьмана." % [roundi(g), roundi(Grip.target(self)), int(rada)] if Grip.target(self) < g else "Сила влади лише %d: нижче %d старшина скличе раду проти гетьмана." % [roundi(g), int(rada)]
+		return "Булава %d і падає до %d: нижче %d старшина скличе раду проти гетьмана." % [roundi(g), roundi(Grip.target(self)), int(rada)] if Grip.target(self) < g else "Булава лише %d: нижче %d старшина скличе раду проти гетьмана." % [roundi(g), int(rada)]
 	return ""
 
 

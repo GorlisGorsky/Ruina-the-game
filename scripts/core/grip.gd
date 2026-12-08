@@ -1,6 +1,6 @@
 class_name Grip
 extends RefCounted
-## Сила влади (stat grip, 0–100): наскільки міцно гетьман тримає булаву (rules.grip).
+## Булава (stat grip, 0–100): наскільки міцно гетьман тримає булаву (rules.grip).
 ##
 ## Шкала не рахується з нуля щосезону, а тягнеться до цілі на rules.grip.pull частку
 ## різниці. Ціль складають п'ять джерел (rules.grip.sources, ваги разом 1,0):
@@ -13,7 +13,7 @@ extends RefCounted
 ## програні війни, бунтівні й окуповані полки, низька єдність, розлючені стани, порожня скарбниця.
 ## Пороги (rules.grip.levels): тверда рука дає очки влади, хитка й безвладдя — лихі
 ## звістки й листи; нижче rada_below щосезону лист «Рада проти гетьмана».
-## У суперника за Дніпром своя сила влади (game.rival_grip), див. rival_target.
+## У суперника за Дніпром своя булава (game.rival_grip), див. rival_target.
 
 
 static func rules(game: RuinaGame) -> Dictionary:
@@ -132,7 +132,7 @@ static func breakdown_text(game: RuinaGame) -> String:
 	for p: Array in pressures(game):
 		var v := roundi(float(p[1]))
 		lines.append("%s %s%d" % [p[0], "+" if v >= 0 else "−", absi(v)])
-	return "Сила влади %d (%s), за сезон наближається до %d. Складники: %s." % [roundi(game.stat("grip")), level_name(game).to_lower(),
+	return "Булава %d (%s), за сезон наближається до %d. Складники: %s." % [roundi(game.stat("grip")), level_name(game).to_lower(),
 		roundi(target(game)), "; ".join(lines)]
 
 
@@ -162,7 +162,7 @@ static func _rada_event(game: RuinaGame) -> Dictionary:
 	return {
 		"id": "grip_rada", "kind": "special", "title": "Рада проти гетьмана",
 		"letter": {"from": "Генеральний осавул", "signature": "Осавул генеральний", "place": "Писано в {capital_loc}", "seal": "secret"},
-		"text": "Ясновельможний гетьмане! Полковники й значне товариство з'їжджаються на раду й кличуть її не на вашу честь: кажуть, що булава в руці вашої милості ослабла й держава гине. Сила влади впала до %d. Якщо не вдіяти нічого, раду скличуть, а з неї гетьманом можна й не вийти." % roundi(game.stat("grip")),
+		"text": "Ясновельможний гетьмане! Полковники й значне товариство з'їжджаються на раду й кличуть її не на вашу честь: кажуть, що булава в руці вашої милості ослабла й держава гине. Булава слабне: лишилося %d. Якщо не вдіяти нічого, раду скличуть, а з неї гетьманом можна й не вийти." % roundi(game.stat("grip")),
 		"history": "Гетьманів Руїни частіше скидала власна старшина, ніж вороги: Брюховецького 1668 року вбили власні козаки під Опішнею, Многогрішного 1672-го старшина заарештувала й видала Москві, Самойловича 1687-го скинули доносом старшини, а на Коломацькій раді гетьманом обрали Мазепу.",
 		"options": [
 			{"text": "Відкупитися: маєтності й гроші полковникам (%d тис. зл.)" % roundi(bribe),
@@ -171,7 +171,7 @@ static func _rada_event(game: RuinaGame) -> Dictionary:
 				"hint": "Кожен наступний відкуп дорожчий у %s раза." % str(rd.get("bribe_growth", 1.5)).replace(".", ",")},
 			{"text": "Розігнати раду надвірним військом",
 				"effects": {"legitimacy": -10, "cossacks": -5, "unity": -3}, "special": "grip_force",
-				"hint": "Успіх залежить від війська й моралі (зараз %d %%): удасться — сила влади +%d; ні — втрата булави." % [roundi(force_chance(game) * 100.0), int(rd.get("force_grip", 16))]},
+				"hint": "Успіх залежить від війська й моралі (зараз %d %%): удасться — булава +%d; ні — втрата булави." % [roundi(force_chance(game) * 100.0), int(rd.get("force_grip", 16))]},
 			{"text": "Поступитися: присягнути на права й вольності",
 				"effects": {"starshyna": 6, "cossacks": 6, "legitimacy": 6, "authority": -4, "grip": float(rd.get("concede_grip", 10))}, "special": "grip_concede",
 				"hint": "Сезонів без очок влади: %d — справами правитиме старшина." % int(rd.get("concede_seasons", 2))},
@@ -220,7 +220,7 @@ static func resolve(game: RuinaGame, special: String) -> void:
 
 # ---------------------------------------------------------------- суперник за Дніпром
 
-## Ціль сили влади суперника: його вдача, залежність, терези, військова слава.
+## Ціль булави суперника: його вдача, залежність, терези, військова слава.
 static func rival_target(game: RuinaGame) -> float:
 	var rv: Dictionary = r(game, "rival", {})
 	var t := float(rv.get("base", 60)) + float(TwoBanks.rival_trait(game).get("grip", 0))

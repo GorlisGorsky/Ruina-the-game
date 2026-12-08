@@ -242,7 +242,7 @@ func _on_menu() -> void:
 func _refresh() -> void:
 	year_label.text = game.date_label()
 	var fc := game.forecast()
-	resources_label.text = "Сила влади [b][color=%s]%d[/color][/b]%s  Скарбниця [b][color=#e8c56a]%.0f[/color][/b]%s  Єдність [b][color=#e8c56a]%d[/color][/b]%s  Люд [b][color=#e8c56a]%d[/color][/b]  Авторитет [b][color=#e8c56a]%d[/color][/b]  Полків [b][color=#e8c56a]%d/%d[/color][/b]" % [
+	resources_label.text = "Булава [b][color=%s]%d[/color][/b]%s  Скарбниця [b][color=#e8c56a]%.0f[/color][/b]%s  Єдність [b][color=#e8c56a]%d[/color][/b]%s  Люд [b][color=#e8c56a]%d[/color][/b]  Авторитет [b][color=#e8c56a]%d[/color][/b]  Полків [b][color=#e8c56a]%d/%d[/color][/b]" % [
 		"#f08a72" if game.stat("grip") < 30.0 else "#e8c56a", roundi(game.stat("grip")), _delta_mark("grip", fc),
 		game.stat("money"), _delta_mark("money", fc), roundi(game.stat("unity")), _delta_mark("unity", fc),
 		roundi(game.stat("population")), roundi(game.stat("authority")),
@@ -577,13 +577,13 @@ func _show_result() -> void:
 func _fill_internal() -> void:
 	var t: PackedStringArray = []
 	_append_goal(t)
-	t.append("[b]Сила влади: %d — %s[/b]" % [roundi(game.stat("grip")), Grip.level_name(game)])
+	t.append("[b]Булава: %d — %s[/b]" % [roundi(game.stat("grip")), Grip.level_name(game)])
 	t.append("[i]%s[/i]" % Grip.effects_text(game))
 	t.append(Grip.breakdown_text(game))
 	t.append("%s. %s." % [_line("legitimacy"), _line("glory")])
 	t.append("[i]Легітимність дають обрання на раді й затвердження царем чи королем, забирають порушені присяги й розігнані ради. Слава росте з перемог і взятих полків, падає з поразок і з часом забувається.[/i]")
 	t.append("")
-	t.append("[b]Стани[/b] (вага — вплив на єдність і силу влади)")
+	t.append("[b]Стани[/b] (вага — вплив на єдність і булаву)")
 	var weights: Dictionary = data.rules.get("estate_weights", {})
 	for e: Dictionary in data.windows.get("estates", []):
 		var key: String = e["id"]

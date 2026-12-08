@@ -939,9 +939,9 @@ func test_forecast() -> bool:
 	var g2 := RuinaGame.new(d)
 	g2.start("vyhovsky", "chyhyryn", 1)
 	g2.stats["grip"] = 10.0
-	check(g2.deposition_warning().contains("раду проти гетьмана"), "попередження про раду при силі влади < 15")
+	check(g2.deposition_warning().contains("раду проти гетьмана"), "попередження про раду при булаві < 15")
 	g2.stats["grip"] = 20.0
-	check(g2.deposition_warning().contains("нижче 15"), "попередження, коли сила влади близько до ради")
+	check(g2.deposition_warning().contains("нижче 15"), "попередження, коли булава близько до ради")
 	g2.stats["starshyna"] = 15.0
 	g2.event_queue.clear()
 	g2.begin_year()
@@ -950,7 +950,7 @@ func test_forecast() -> bool:
 		ids.append(ev.get("id", ""))
 	check(ids.has("starshyna_grumble"), "лист «Старшина ремствує» при старшині < 20")
 	g2.stats["grip"] = 60.0
-	check(g2.deposition_warning() == "", "немає попередження, коли сила влади певна")
+	check(g2.deposition_warning() == "", "немає попередження, коли булава певна")
 	return true
 
 
@@ -1433,7 +1433,7 @@ func test_news_deck() -> bool:
 							g.stats[powers[rng.randi_range(0, 3)]] = float(rng.randi_range(0, 100))
 						for k: String in ["unity", "starshyna", "cossacks"]:
 							g.stats[k] = maxf(g.stat(k), 35.0)
-						# Тут міряємо саму колоду: сила влади й після сезону лишається звичайною (без множника лихих звісток).
+						# Тут міряємо саму колоду: булава й після сезону лишається звичайною (без множника лихих звісток).
 						g.stats["grip"] = clampf(g.stat("grip"), 58.0, 66.0)
 						g.stats["dependency"] = minf(g.stat("dependency"), 80.0)
 						if g.flags.has("split"):
@@ -1453,33 +1453,33 @@ func test_news_deck() -> bool:
 	return true
 
 
-## 0.7.0: сила влади — ціль, зсув, пороги, рада проти гетьмана, суперник.
+## 0.7.0: булава — ціль, зсув, пороги, рада проти гетьмана, суперник.
 func test_grip() -> bool:
 	var d := _data()
 	var g := RuinaGame.new(d)
 	g.start("vyhovsky", "chyhyryn", 3)
-	check(g.stat("grip") > 40.0 and g.stat("grip") < 70.0, "сила влади на старті звичайна (%.0f)" % g.stat("grip"))
+	check(g.stat("grip") > 40.0 and g.stat("grip") < 70.0, "булава на старті звичайна (%.0f)" % g.stat("grip"))
 	var w := 0.0
 	for s: Array in Grip.sources(g):
 		w += float(s[2])
-	check(is_equal_approx(w, 1.0), "ваги джерел сили влади разом 1,0")
+	check(is_equal_approx(w, 1.0), "ваги джерел булави разом 1,0")
 	var calm := Grip.target(g)
 	var money0 := g.stat("money")
 	g.regiments[g.regiments.keys()[0]]["rebel"] = true
 	g.stats["money"] = 0.0
-	check(Grip.target(g) < calm - 10.0, "бунтівний полк і порожня скарбниця знижують ціль сили влади (%.0f → %.0f)" % [calm, Grip.target(g)])
-	check(Grip.breakdown_text(g).contains("бунтівні полки"), "негаразди видно в розкладі сили влади")
+	check(Grip.target(g) < calm - 10.0, "бунтівний полк і порожня скарбниця знижують ціль булави (%.0f → %.0f)" % [calm, Grip.target(g)])
+	check(Grip.breakdown_text(g).contains("бунтівні полки"), "негаразди видно в розкладі булави")
 	g.regiments[g.regiments.keys()[0]]["rebel"] = false
 	g.stats["money"] = money0
 	g.stats["grip"] = 80.0
 	var delta := Grip.season_delta(g)
-	check(delta < 0.0 and is_equal_approx(delta, (Grip.target(g) - 80.0) * 0.2), "сила влади тягнеться до цілі на 20 %%")
+	check(delta < 0.0 and is_equal_approx(delta, (Grip.target(g) - 80.0) * 0.2), "булава тягнеться до цілі на 20 %%")
 	var fc := g.forecast()
-	check(fc.has("grip"), "сила влади є в прогнозі")
+	check(fc.has("grip"), "булава є в прогнозі")
 	g.event_queue.clear()
 	var before := g.stat("grip")
 	g.end_turn()
-	check(absf(g.stat("grip") - (before + delta)) < 0.01, "кінець сезону зсуває силу влади як у прогнозі")
+	check(absf(g.stat("grip") - (before + delta)) < 0.01, "кінець сезону зсуває булаву як у прогнозі")
 	# Тверда рука: +1 очко навесні.
 	g.stats["grip"] = 80.0
 	g.season = 1
@@ -1497,13 +1497,13 @@ func test_grip() -> bool:
 	for ev: Dictionary in g.event_queue:
 		if ev.get("id", "") == "grip_rada":
 			rada = ev
-	check(not rada.is_empty(), "сила влади < 15 — лист «Рада проти гетьмана»")
+	check(not rada.is_empty(), "булава < 15 — лист «Рада проти гетьмана»")
 	check((rada.get("options", []) as Array).size() == 4, "у листі ради чотири варіанти")
 	# Відкуп.
 	g.event_queue = [rada]
 	g.stats["money"] = 50.0
 	g.choose_option(0)
-	check(not g.game_over and g.stat("grip") >= 24.0, "відкуп піднімає силу влади (%.0f)" % g.stat("grip"))
+	check(not g.game_over and g.stat("grip") >= 24.0, "відкуп піднімає булаву (%.0f)" % g.stat("grip"))
 	check(is_equal_approx(Grip.bribe_cost(g), 30.0), "наступний відкуп дорожчий (%.0f)" % Grip.bribe_cost(g))
 	# Поступка: два сезони без очок влади.
 	g.stats["grip"] = 10.0
@@ -1541,7 +1541,7 @@ func test_grip() -> bool:
 		if str(opts[i].get("path", "")) == "scales":
 			r.choose_option(i)
 			break
-	check(r.rival_grip > 30.0, "у суперника своя сила влади (%.0f)" % r.rival_grip)
+	check(r.rival_grip > 30.0, "у суперника своя булава (%.0f)" % r.rival_grip)
 	r.rival_grip = 20.0
 	var ob := r.stat("other_bank")
 	Grip.rival_season(r)
