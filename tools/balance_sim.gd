@@ -226,6 +226,7 @@ func _score_option(g: RuinaGame, opt: Dictionary) -> float:
 
 func _orders(g: RuinaGame, bot: String, rng: RandomNumberGenerator) -> void:
 	_estate_orders(g, bot, rng)
+	_build_orders(g, bot, rng)
 	_council_orders(g, OS.get_environment("COUNCIL_BOT") if OS.get_environment("COUNCIL_BOT") != "" else bot, rng)
 	match bot:
 		"random":
@@ -326,6 +327,24 @@ func _estate_orders(g: RuinaGame, bot: String, rng: RandomNumberGenerator) -> vo
 			for p: Dictionary in Estates.privileges(g, e):
 				if float(p.get("grip", 0)) >= -1.0 and g.stat("grip") > 45.0 and Estates.grant(g, str(p["id"])):
 					return
+
+
+## Будови: smart — млини й ярмарки, коли є запас грошей; потім вали на прикордонні й монастирі.
+func _build_orders(g: RuinaGame, bot: String, rng: RandomNumberGenerator) -> void:
+	if OS.get_environment("NOBUILD") != "" or bot == "simple":
+		return
+	var ids: Array = g.regiments.keys()
+	if bot == "random":
+		if rng.randf() < 0.2:
+			var t: Dictionary = Buildings.types(g)[rng.randi_range(0, Buildings.types(g).size() - 1)]
+			Buildings.build(g, str(ids[rng.randi_range(0, ids.size() - 1)]), str(t["id"]))
+		return
+	if g.stat("money") < 30.0:
+		return
+	for tid: String in ["mills", "fair", "monastery", "school", "ramparts"]:
+		for rid: String in ids:
+			if Buildings.build(g, rid, tid):
+				return
 
 
 func _smart_orders(g: RuinaGame) -> void:

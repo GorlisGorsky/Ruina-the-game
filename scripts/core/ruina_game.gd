@@ -81,6 +81,8 @@ var council_debt: float = 0.0
 ## Ласка станів (Estates): стан -> 0–100; надані привілеї: id -> рік.
 var favour: Dictionary = {}
 var privileges: Dictionary = {}
+## Будови (Buildings): полк -> {тип: сезонів до кінця, 0 — збудовано}.
+var buildings: Dictionary = {}
 ## Скільки сезонів після Возз'єднання вигнаний гетьман ще може повернутися.
 var fragile_seasons: int = 0
 var patron_switched: bool = false
@@ -386,6 +388,7 @@ func end_turn() -> void:
 	Council.season_tick(self)
 	CouncilEvents.season_tick(self)
 	Estates.season_tick(self)
+	Buildings.season_tick(self)
 	report.append("єдність %+d" % roundi(_sum_parts(parts.get("unity", []))))
 	report.append("скарбниця %+.1f" % _sum_parts(parts.get("money", [])))
 	if year_end and not active_wars().is_empty():
@@ -656,6 +659,7 @@ func year_parts() -> Dictionary:
 	_relation_parts(parts)
 	TwoBanks.year_parts(self, parts)
 	Estates.year_parts(self, parts)
+	Buildings.year_parts(self, parts)
 	return parts
 
 
@@ -1815,6 +1819,9 @@ func _lose_regiment() -> void:
 			candidates.append(id)
 	if candidates.is_empty():
 		return
+	var open: Array = candidates.filter(func(x: String) -> bool: return not Buildings.fortified(self, x))
+	if not open.is_empty():
+		candidates = open
 	var id: String = candidates[rng.randi_range(0, candidates.size() - 1)]
 	regiments[id]["ruin"] = mini(int(regiments[id]["ruin"]) + 1, 3)
 	add_stat("glory", float((Grip.r(self, "glory", {}) as Dictionary).get("lose_regiment", -4)))

@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip", "test_council", "test_council_events", "test_estates"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip", "test_council", "test_council_events", "test_estates", "test_buildings"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -1816,4 +1816,42 @@ func test_estates() -> bool:
 	var g2 := RuinaGame.new(d)
 	g2.load_save(st)
 	check(absf(Estates.favour(g2, "gentry") - Estates.favour(g, "gentry")) < 0.01, "ласка переживає збереження")
+	return true
+
+
+func test_buildings() -> bool:
+	var d := _data()
+	var g := RuinaGame.new(d)
+	g.start("vyhovsky", "chyhyryn", 41)
+	while g.phase() == "events":
+		g.choose_option(0)
+	g.stats["money"] = 60.0
+	var pop0 := g.stat("population")
+	var pp0 := g.power_points
+	check(Buildings.build(g, "chyhyryn", "mills"), "почали будувати млини")
+	check(absf(g.stat("money") - 48.0) < 0.01 and g.stat("population") < pop0 and g.power_points == pp0, "млини: 12 тис. зл., робочі руки, без ОВ")
+	check(not Buildings.build(g, "chyhyryn", "mills"), "двічі те саме в полку — ні")
+	check(Buildings.build(g, "poltava", "fair"), "ярмарок у Полтаві")
+	check(Buildings.build_reason(g, "kyiv", "mills").contains("Водночас"), "не більше двох будов водночас")
+	for i in 2:
+		g.event_queue.clear()
+		g.end_turn()
+	check(Buildings.has_built(g, "chyhyryn", "mills"), "за два сезони млини збудовано")
+	var seen := false
+	for p: Array in g.year_parts().get("money", []):
+		if str(p[0]).begins_with("млини"):
+			seen = true
+	check(seen, "млини дають щорічну статтю скарбниці")
+	g.regiments["chyhyryn"]["ruin"] = 2
+	seen = false
+	for p: Array in g.year_parts().get("money", []):
+		if str(p[0]).begins_with("млини"):
+			seen = true
+	check(not seen, "у розореному полку будови не діють")
+	g.regiments["chyhyryn"]["ruin"] = 0
+	g.buildings["poltava"] = {"ramparts": 0}
+	for i in 10:
+		var before: int = g.regiments["poltava"]["ruin"]
+		g._lose_regiment()
+		check(int(g.regiments["poltava"]["ruin"]) == before, "полк із валами плюндрують в останню чергу")
 	return true

@@ -443,6 +443,32 @@ func _fill_regiment_actions() -> void:
 			why.add_theme_font_size_override("font_size", 18)
 			why.add_theme_color_override("font_color", Color(0.55, 0.1, 0.06))
 			_regiment_actions.add_child(why)
+	if kinds == ["regiment"]:
+		_fill_building_buttons(id)
+
+
+## Будови полку: без очок влади, за гроші й робочі руки.
+func _fill_building_buttons(id: String) -> void:
+	var head := Label.new()
+	head.text = "Будувати (без очок влади):"
+	head.add_theme_font_size_override("font_size", 18)
+	_regiment_actions.add_child(head)
+	for t: Dictionary in Buildings.types(game):
+		var tid := str(t["id"])
+		var reason := Buildings.build_reason(game, id, tid)
+		if reason.begins_with("Уже"):
+			continue
+		var b := Button.new()
+		b.text = "%s · %d тис. зл., %d тис. душ, %d %s\nщороку: %s" % [t["title"], int(t.get("cost", 0)), int(t.get("hands", 0)), int(t.get("seasons", 2)),
+			RuinaGame.plural(int(t.get("seasons", 2)), "сезон", "сезони", "сезонів"), Council.effects_text(game, t.get("per_year", {}))]
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 48)
+		b.add_theme_font_size_override("font_size", 18)
+		b.disabled = reason != ""
+		b.tooltip_text = reason if reason != "" else str(t.get("text", ""))
+		b.pressed.connect(func() -> void: Buildings.build(game, id, tid))
+		_regiment_actions.add_child(b)
 
 
 func _on_regiment_action(action_id: String, regiment_id: String) -> void:
@@ -474,6 +500,9 @@ func _regiment_card(id: String) -> String:
 	lines.append("[b]Люд:[/b] %d тис.   [b]Податок:[/b] %d   [b]Реєстровців:[/b] %d" % [int(r["population"]), maxi(0, int(r["tax"]) - ruin), int(r["registered_cossacks"])])
 	lines.append("[b]Лояльність полковника:[/b] %d   [b]Розорення:[/b] %s   [b]Фортеця:[/b] %s" % [
 		int(state.get("loyalty", 0)), str(ruin) if ruin > 0 else "немає", "є" if r["fortress"] else "немає"])
+	var built := Buildings.summary(game, id)
+	if built != "":
+		lines.append("[b]Будови:[/b] %s%s" % [built, "" if Buildings.working(game, id) or not game.is_controlled(id) else " — [color=#a01010]полк розорений, будови не діють[/color]"])
 	if str(r.get("feature", "")) != "":
 		lines.append("[i]%s[/i]" % r["feature"])
 	return "\n".join(lines)
@@ -725,6 +754,16 @@ func _fill_economy() -> void:
 	t.append("[b]Разом: %s[/b]" % _money(b["total"]))
 	t.append("")
 	t.append(_line("population"))
+	t.append("")
+	t.append("[b]Будови[/b] [i](будують з картки полку на карті, без очок влади; водночас — до %d)[/i]" % int(Buildings.r(game, "max_projects", 2)))
+	var any_b := false
+	for r: Dictionary in data.regiments:
+		var sm := Buildings.summary(game, str(r["id"]))
+		if sm != "":
+			any_b = true
+			t.append("%s полк: %s" % [r["name"], sm])
+	if not any_b:
+		t.append("[i]Поки нічого не збудовано.[/i]")
 	t.append("")
 	t.append("[b]Полки[/b] (податок, розорення)")
 	for r: Dictionary in data.regiments:
