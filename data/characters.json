@@ -56,7 +56,8 @@
       "power_points": 2,
       "bonuses": {
         "unity": 15,
-        "commoners": 5
+        "commoners": 5,
+        "legitimacy": 15
       },
       "per_year": {},
       "tension_per_year": 0,
@@ -93,7 +94,8 @@
       "bonuses": {
         "starshyna": 10,
         "commoners": -10,
-        "poland": -5
+        "poland": -5,
+        "legitimacy": -15
       },
       "per_year": {},
       "tension_per_year": 0,
@@ -133,7 +135,8 @@
         "unity": -5,
         "gentry": 5,
         "commoners": -15,
-        "poland": 15
+        "poland": 15,
+        "legitimacy": -5
       },
       "per_year": {},
       "tension_per_year": 0,
@@ -183,7 +186,8 @@
       "bonuses": {
         "starshyna": -10,
         "sich": 10,
-        "moscow": 15
+        "moscow": 15,
+        "legitimacy": -5
       },
       "per_year": {
         "commoners": -2
@@ -226,7 +230,8 @@
       "bonuses": {
         "commoners": -10,
         "moscow": -5,
-        "ottomans": 10
+        "ottomans": 10,
+        "legitimacy": 5
       },
       "per_year": {},
       "tension_per_year": 0,
@@ -311,7 +316,8 @@
       "bonuses": {
         "commoners": -5,
         "sich": -10,
-        "moscow": 10
+        "moscow": 10,
+        "legitimacy": 10
       },
       "per_year": {
         "money": 5
@@ -360,7 +366,8 @@
       "power_points": 3,
       "bonuses": {
         "commoners": 10,
-        "moscow": -10
+        "moscow": -10,
+        "legitimacy": -20
       },
       "per_year": {
         "money": -3
@@ -407,7 +414,8 @@
       "power_points": 2,
       "bonuses": {
         "starshyna": -10,
-        "sich": 20
+        "sich": 20,
+        "legitimacy": -15
       },
       "per_year": {},
       "tension_per_year": 0,

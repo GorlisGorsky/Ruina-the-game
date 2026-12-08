@@ -198,6 +198,8 @@ static func apply_split(game: RuinaGame, path: String) -> void:
 		game.rival_dependency += 15.0
 	game.rival_dependency = clampf(game.rival_dependency + float(tr.get("dependency", 0)), 0.0, 95.0)
 	game.rival_army += float(tr.get("army", 0))
+	game.rival_grip = float(Grip.r(game, "rival", {}).get("start", 55)) + float(tr.get("grip", 0))
+	game.rival_glory = 50.0
 	set_path(game, path, true)
 
 
@@ -550,7 +552,7 @@ static func action_mult(game: RuinaGame) -> float:
 	var m := float(p.get("action_mult", 1.0))
 	if game.at_war("other_bank"):
 		m = minf(m, 0.5)
-	return m
+	return m * Grip.rival_action_mult(game)
 
 
 static func action_reason(game: RuinaGame, a: Dictionary) -> String:

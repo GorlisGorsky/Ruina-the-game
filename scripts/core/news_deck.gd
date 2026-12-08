@@ -5,7 +5,8 @@ extends RefCounted
 ## Щоходу гра тягне з колоди кілька карток (draws.year у річному режимі, draws.season —
 ## у сезонному) і показує їх одним листом «Звістки» з єдиною кнопкою.
 ## Як тягнемо картку:
-##   1. Тон: добра / погана / нейтральна за пропорцією tones (40 / 40 / 20).
+##   1. Тон: добра / погана / нейтральна за пропорцією tones (40 / 40 / 20);
+##      частку поганих множить хитка сила влади (Grip.bad_news_mult).
 ##      Якщо карток якогось тону зараз немає, пропорцію перераховуємо між рештою.
 ##   2. Картку цього тону — за вагою: rarity (common / uncommon / rare) або weight,
 ##      помножена на weight_mods, коли їхні умови справджуються.
@@ -127,7 +128,9 @@ static func draw_card(game: RuinaGame) -> Dictionary:
 		by_tone[tone].append([card, w])
 	if by_tone.is_empty():
 		return {}
-	var tones: Dictionary = deck(game).get("tones", {"good": 0.4, "bad": 0.4, "neutral": 0.2})
+	var tones: Dictionary = (deck(game).get("tones", {"good": 0.4, "bad": 0.4, "neutral": 0.2}) as Dictionary).duplicate()
+	# Хитка влада — лихих звісток більше (Grip).
+	tones["bad"] = float(tones.get("bad", 0.0)) * Grip.bad_news_mult(game)
 	var total := 0.0
 	for t: String in by_tone:
 		total += float(tones.get(t, 0.0))

@@ -9,7 +9,7 @@ extends Control
 const MAP_TARGETS := ["regiment", "rival_regiment", "rebel_regiment", "occupied_regiment"]
 const WINDOW_TABS := ["internal", "foreign", "military", "economy"]
 ## Порядок показників у прогнозі кінця року.
-const FORECAST_KEYS := ["unity", "money", "population", "starshyna", "gentry", "cossacks", "commoners", "sich",
+const FORECAST_KEYS := ["grip", "unity", "money", "population", "starshyna", "gentry", "cossacks", "commoners", "sich",
 	"authority", "moscow", "poland", "crimea", "ottomans", "other_bank", "dependency", "tension"]
 
 @onready var year_label: Label = %YearLabel
@@ -242,21 +242,23 @@ func _on_menu() -> void:
 func _refresh() -> void:
 	year_label.text = game.date_label()
 	var fc := game.forecast()
-	resources_label.text = "Скарбниця [b][color=#e8c56a]%.0f[/color][/b]%s  Єдність [b][color=#e8c56a]%d[/color][/b]%s  Люд [b][color=#e8c56a]%d[/color][/b]  Авторитет [b][color=#e8c56a]%d[/color][/b]  Полків [b][color=#e8c56a]%d/%d[/color][/b]" % [
+	resources_label.text = "Сила влади [b][color=%s]%d[/color][/b]%s  Скарбниця [b][color=#e8c56a]%.0f[/color][/b]%s  Єдність [b][color=#e8c56a]%d[/color][/b]%s  Люд [b][color=#e8c56a]%d[/color][/b]  Авторитет [b][color=#e8c56a]%d[/color][/b]  Полків [b][color=#e8c56a]%d/%d[/color][/b]" % [
+		"#f08a72" if game.stat("grip") < 30.0 else "#e8c56a", roundi(game.stat("grip")), _delta_mark("grip", fc),
 		game.stat("money"), _delta_mark("money", fc), roundi(game.stat("unity")), _delta_mark("unity", fc),
 		roundi(game.stat("population")), roundi(game.stat("authority")),
 		game.controlled_count(), game.regiments.size()]
 	if TwoBanks.active(game):
 		resources_label.text += "  Терези [b][color=#e8c56a]%+d[/color][/b]%s  Залежність [b][color=#e8c56a]%d[/color][/b]%s" % [
 			roundi((game.stat("other_bank") - 50.0) * 2.0), _delta_mark("other_bank", fc), roundi(game.stat("dependency")), _delta_mark("dependency", fc)]
-	_resources_help = "Стрілки — зміна до кінця сезону, якщо нічого не робити.\n\n%s\n\nАвторитет — міжнародний авторитет. %s" % [
-		_forecast_plain(fc), str(data.windows.get("authority_help", ""))]
+	_resources_help = "Стрілки — зміна до кінця сезону, якщо нічого не робити.\n\n%s\n\n%s %s\n\nАвторитет — міжнародний авторитет. %s" % [
+		_forecast_plain(fc), Grip.breakdown_text(game), Grip.effects_text(game), str(data.windows.get("authority_help", ""))]
 	resources_label.tooltip_text = UiUtil.wrap_text(_resources_help + "\n\n(Торкніться, щоб відкрити розклад.)", 90)
 	ruler_portrait.texture = UiUtil.portrait(str(game.character.get("id", "")))
 	ruler_label.text = str(game.character.get("name", ""))
 	ruler_label.tooltip_text = "Столиця — %s" % data.regiment(game.capital_id).get("city", "")
 	ruler_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	power_label.text = "Влада %d" % game.power_points
+	power_label.text = "ОВ %d" % game.power_points
+	power_label.tooltip_text = "Очки влади цього сезону"
 	var y0 := int(data.rules.get("start_year", 1657))
 	_chart.set_history(game.history, y0, y0 + game.max_turns - 1)
 	_refresh_map()
@@ -575,7 +577,13 @@ func _show_result() -> void:
 func _fill_internal() -> void:
 	var t: PackedStringArray = []
 	_append_goal(t)
-	t.append("[b]Стани[/b] (вага — вплив на єдність)")
+	t.append("[b]Сила влади: %d — %s[/b]" % [roundi(game.stat("grip")), Grip.level_name(game)])
+	t.append("[i]%s[/i]" % Grip.effects_text(game))
+	t.append(Grip.breakdown_text(game))
+	t.append("%s. %s." % [_line("legitimacy"), _line("glory")])
+	t.append("[i]Легітимність дають рада й затвердження царем чи королем, забирають порушені присяги й розігнані ради. Слава росте з перемог і взятих полків, падає з поразок і з часом забувається.[/i]")
+	t.append("")
+	t.append("[b]Стани[/b] (вага — вплив на єдність і силу влади)")
 	var weights: Dictionary = data.rules.get("estate_weights", {})
 	for e: Dictionary in data.windows.get("estates", []):
 		var key: String = e["id"]
