@@ -20,7 +20,8 @@
     "poland": "коронне військо",
     "crimea": "орда",
     "ottomans": "турецьке військо",
-    "rival": "військо гетьмана з-за Дніпра"
+    "rival": "військо гетьмана з-за Дніпра",
+    "other_bank": "військо гетьмана з-за Дніпра"
   },
   "outcome_names": {
     "rout": "розгром ворога",
@@ -220,6 +221,16 @@
         "ambush": 1
       },
       "custom": ""
+    },
+    "other_bank": {
+      "weights": {
+        "tabir": 3,
+        "assault": 2,
+        "charge": 2,
+        "ambush": 2,
+        "artillery": 1
+      },
+      "custom": "Козаки з-за Дніпра б'ються так само, як ми: табором, натиском і засідками."
     }
   },
   "terrain": {
@@ -248,7 +259,8 @@
       "crimea": "steppe",
       "ottomans": "steppe",
       "rival": "river",
-      "rebels": "field"
+      "rebels": "field",
+      "other_bank": "river"
     },
     "names": {
       "forest": "ліс",

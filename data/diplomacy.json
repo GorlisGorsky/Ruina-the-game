@@ -83,6 +83,34 @@
       "declare_below": 10,
       "offensive_title": "Турецьке військо під {regiment_loc}",
       "offensive_text": "Візир веде турецьке військо з гарматами на {regiment} полк."
+    },
+    "other_bank": {
+      "flag": "war_other_bank",
+      "name": "Гетьман з-за Дніпра",
+      "army": [
+        10,
+        14
+      ],
+      "army_per_war_year": 0,
+      "front_right": [
+        "kyiv",
+        "kaniv",
+        "cherkasy",
+        "chyhyryn",
+        "korsun"
+      ],
+      "front_left": [
+        "pereiaslav",
+        "kropyvna",
+        "myrhorod",
+        "poltava",
+        "nizhyn"
+      ],
+      "offensive_chance": 0.55,
+      "declare_below": -1,
+      "no_occupy": true,
+      "offensive_title": "Гетьман з-за Дніпра йде на {regiment} полк",
+      "offensive_text": "Полки з-за Дніпра переправилися через Дніпро й ідуть на {regiment} полк: суперник хоче довести, що булава над обома берегами — його."
     }
   },
   "war_rules": {
@@ -388,7 +416,7 @@
       {
         "id": "agitate",
         "weight": 3,
-        "text": "{rival} підбурює старшину {regiment} полку перейти під його булаву."
+        "text": "{rival} розсилає універсали: кличе козаків і посполитих нашого берега під свою булаву."
       },
       {
         "id": "patron",
@@ -617,6 +645,19 @@
         "starshyna": 4
       },
       "reward_text": "авторитет +8, єдність +3, старшина +4"
+    },
+    "reunite": {
+      "title": "Возз'єднання",
+      "desc": "мир, за яким суперник складає булаву, або взяття його столиці",
+      "declare": false,
+      "check": "terms",
+      "terms": [
+        "reunite"
+      ],
+      "reward": {
+        "authority": 5
+      },
+      "reward_text": "авторитет +5"
     }
   },
   "war_peace_terms": [
@@ -707,5 +748,189 @@
       ],
       "moscow_text": "Прийняти ганебний мир: відкуп 15 тис., воєводи в містах"
     }
-  ]
+  ],
+  "other_bank_peace_terms": [
+    {
+      "id": "reunite",
+      "min": 85,
+      "text": "Суперник складає булаву: Возз'єднання",
+      "special": "force_reunion"
+    },
+    {
+      "id": "tribute",
+      "min": 40,
+      "text": "Визнання вашого старшинства й відкуп",
+      "effects": {
+        "money": 10,
+        "other_bank": 12,
+        "authority": 4
+      }
+    },
+    {
+      "id": "white",
+      "min": -10,
+      "text": "Мир без переможців: далі — терези",
+      "effects": {
+        "unity": 2
+      }
+    }
+  ],
+  "other_bank_dictated": {
+    "text": "Поступитися: визнати суперника рівним і заплатити",
+    "effects": {
+      "other_bank": -20,
+      "money": -8,
+      "authority": -8,
+      "unity": -4
+    }
+  },
+  "patron_demands": {
+    "_note": "Щорічні вимоги покровителя (лист навесні). accept/refuse — наслідки; dependency — зміна залежності. Ключ — держава-покровитель.",
+    "moscow": [
+      {
+        "id": "voevodas",
+        "title": "Воєводи в містах",
+        "text": "Цар жалує нас ласкою, але велить пустити воєвод із ратними людьми в полкові міста: «для оборони від ляхів і бусурман».",
+        "accept": {
+          "dependency": 12,
+          "moscow": 8,
+          "commoners": -4,
+          "starshyna": 3
+        },
+        "accept_text": "Пустити воєвод",
+        "refuse": {
+          "moscow": -10,
+          "dependency": -3
+        },
+        "refuse_text": "Відмовити: міста бережуть козаки"
+      },
+      {
+        "id": "tax",
+        "title": "Податки до царської скарбниці",
+        "text": "Московські піддячі хочуть самі збирати податки з посполитих і слати їх до Москви, а гетьманові платити «жалування».",
+        "accept": {
+          "dependency": 10,
+          "money": 6,
+          "commoners": -5,
+          "gentry": -2
+        },
+        "accept_text": "Погодитися за жалування",
+        "refuse": {
+          "moscow": -8,
+          "dependency": -2,
+          "commoners": 2
+        },
+        "refuse_text": "Податки — справа Війська"
+      },
+      {
+        "id": "campaign",
+        "title": "Похід на бусурман",
+        "text": "Цар кличе гетьмана з полками на кримців і турків під Азов. Хто не прийде — того вважатимуть невірним.",
+        "accept": {
+          "dependency": 6,
+          "moscow": 10,
+          "army": -2,
+          "crimea": -8,
+          "morale": 3
+        },
+        "accept_text": "Вести полки",
+        "refuse": {
+          "moscow": -12,
+          "dependency": -3
+        },
+        "refuse_text": "Полки потрібні вдома"
+      }
+    ],
+    "poland": [
+      {
+        "id": "szlachta",
+        "title": "Шляхта вертається до маєтків",
+        "text": "Король велить повернути шляхті маєтки на нашому березі й примусити посполитих до панщини.",
+        "accept": {
+          "dependency": 12,
+          "poland": 8,
+          "gentry": 10,
+          "commoners": -8
+        },
+        "accept_text": "Повернути маєтки",
+        "refuse": {
+          "poland": -10,
+          "dependency": -3,
+          "commoners": 3
+        },
+        "refuse_text": "Земля — тим, хто її боронив"
+      },
+      {
+        "id": "garrisons",
+        "title": "Коронні гарнізони",
+        "text": "Гетьман коронний просить пустити коронні хоругви на постій у прикордонні міста — для спільної оборони.",
+        "accept": {
+          "dependency": 10,
+          "poland": 6,
+          "commoners": -4,
+          "army": 2
+        },
+        "accept_text": "Пустити хоругви",
+        "refuse": {
+          "poland": -8,
+          "dependency": -2
+        },
+        "refuse_text": "Ми й самі встоїмо"
+      },
+      {
+        "id": "church",
+        "title": "Унія для церкви",
+        "text": "Королівський двір натякає, що ласка короля буде більшою, якщо гетьман не заважатиме уніатським єпископам.",
+        "accept": {
+          "dependency": 8,
+          "poland": 10,
+          "commoners": -6,
+          "cossacks": -4
+        },
+        "accept_text": "Не заважати",
+        "refuse": {
+          "poland": -8,
+          "dependency": -2,
+          "cossacks": 2
+        },
+        "refuse_text": "Віра батьків недоторканна"
+      }
+    ],
+    "ottomans": [
+      {
+        "id": "yasyr",
+        "title": "Орда на постої",
+        "text": "Султан шле орду «на поміч», і татари беруть ясир по селах, як плату за службу.",
+        "accept": {
+          "dependency": 10,
+          "ottomans": 8,
+          "population": -15,
+          "commoners": -6
+        },
+        "accept_text": "Терпіти союзників",
+        "refuse": {
+          "ottomans": -10,
+          "dependency": -3
+        },
+        "refuse_text": "Вимагати вивести орду"
+      },
+      {
+        "id": "campaign",
+        "title": "Похід на Польщу",
+        "text": "Порта кличе гетьмана з полками під Кам'янець.",
+        "accept": {
+          "dependency": 6,
+          "ottomans": 10,
+          "army": -2,
+          "poland": -10
+        },
+        "accept_text": "Вести полки",
+        "refuse": {
+          "ottomans": -12,
+          "dependency": -3
+        },
+        "refuse_text": "Відмовитися"
+      }
+    ]
+  }
 }

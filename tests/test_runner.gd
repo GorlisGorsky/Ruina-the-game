@@ -119,32 +119,92 @@ func test_full_games() -> bool:
 
 
 func test_split_and_union() -> bool:
-	var g := RuinaGame.new(_data())
+	var d := _data()
+	# Шлях «Терези»: розкол ділить військо й скарбницю, полки не переходять поодинці.
+	var g := RuinaGame.new(d)
 	g.start("vyhovsky", "kyiv", 5)
 	g.pending_split = true
 	g.event_queue.clear()
+	g.stats["army"] = 20.0
+	g.stats["money"] = 40.0
 	g.begin_year()
 	check(g.current_event().get("id", "") == "split", "розкол стоїть першим у черзі")
-	g.choose_option(0)
-	check(g.flags.has("split"), "розкол стався")
+	check((g.current_event()["options"] as Array).size() == 4, "у листі три шляхи й протидія")
+	var opts: Array = g.current_event()["options"]
+	var scales_i := -1
+	for i in opts.size():
+		if str(opts[i].get("path", "")) == "scales":
+			scales_i = i
+	g.choose_option(scales_i)
+	check(g.flags.has("split") and g.split_path == "scales", "розкол стався, шлях «Терези»")
 	check(g.own_regiment_count() == 9, "Київ — правий берег: 9 полків")
-	check(is_equal_approx(g.stat("other_bank"), 40.0), "визнання де-факто: інший берег 40")
+	check(g.stat("army") < 14.0 and g.stat("army") > 8.0, "за Дніпро пішла частка війська (%.1f)" % g.stat("army"))
+	check(g.stat("money") <= 28.5, "скарбниця втратила 30 %% (%.1f)" % g.stat("money"))
+	check(g.rival_army >= 8.0, "у суперника своє військо")
+	check(is_equal_approx(g.stat("other_bank"), 50.0), "терези на рівновазі")
 	check(not g.rival_character.is_empty() and g.rival_character["id"] != "vyhovsky", "суперник — інший персонаж")
-	# Умови унії виконано — рада має шанс
-	g.stats["other_bank"] = 100.0
-	g.stats["authority"] = 60.0
-	g.stats["army"] = 40.0
+	# Поразка від суперника не віддає полк
+	var before := g.own_regiment_count()
+	g.apply_effects({"lose_regiment": true})
+	check(g.own_regiment_count() == before, "поразка не забирає полк за Дніпро")
+	check(g.stat("other_bank") < 50.0, "але терези хиляться до суперника")
+	# Одна велика дія з іншим берегом на сезон
+	g.event_queue.clear()
+	g.power_points = 6
+	g.stats["money"] = 60.0
+	g.stats["other_bank"] = 50.0
+	check(g.do_action("bank_universal"), "універсал до Задніпров'я")
+	check(is_equal_approx(g.stat("other_bank"), 55.0), "на шляху «Терези» дія ×1,25 (%.1f)" % g.stat("other_bank"))
+	check(g.action_block_reason("bank_metropolitan") != "", "друга велика дія — лише наступного сезону")
+	# Рада про Возз'єднання
 	var united := false
 	for i in 20:
 		if g.flags.has("united"):
 			break
 		g.stats["other_bank"] = 100.0
 		g.stats["authority"] = 60.0
-		g.event_queue = [g.data.event("union_chance")]
+		g.event_queue = [d.event("union_chance")]
 		g.choose_option(0)
 	united = g.flags.has("united")
-	check(united, "унія можлива за виконаних умов")
-	check(g.own_regiment_count() == 16, "після унії всі 16 полків під булавою")
+	check(united, "Возз'єднання можливе за терезів і авторитету")
+	check(g.own_regiment_count() == 16, "після Возз'єднання всі 16 полків під булавою")
+	check(g.fragile_seasons > 0, "після Возз'єднання — крихка єдність")
+
+	# Шлях «Війна за булаву»: одразу війна, рахунок ≥ 75 % — Об'єднання силою.
+	var w := RuinaGame.new(d)
+	w.start("bohun", "chyhyryn", 6)
+	_resolve_events(w)
+	w.pending_split = true
+	w.begin_year()
+	w.choose_option(0)
+	check(w.split_path == "war" and w.at_war("other_bank"), "оголосили зрадником — війна з іншим берегом")
+	w.war_score["other_bank"] = 90
+	w.event_queue = [w.peace_terms_event("other_bank", "offer")]
+	var reunite_i := -1
+	var popts: Array = w.current_event()["options"]
+	for i in popts.size():
+		if str(popts[i].get("special", "")) == "force_reunion":
+			reunite_i = i
+	check(reunite_i >= 0 and w.option_available(w.current_event(), reunite_i), "за рахунку 90 % можна вимагати Об'єднання")
+	w.choose_option(reunite_i)
+	check(w.flags.has("united") and not w.at_war("other_bank"), "Об'єднання силою, війну завершено")
+
+	# Шлях «Протекторат»: корпус у боях і залежність; на 100 — інкорпорація.
+	var p := RuinaGame.new(d)
+	p.start("teteria", "chyhyryn", 7)
+	_resolve_events(p)
+	p.pending_split = true
+	p.begin_year()
+	p.choose_option(1)
+	check(p.split_path == "patron" and p.stat("dependency") >= 35.0, "протекторат: залежність 35")
+	check(TwoBanks.patron(p) == "poland", "правобережному покровитель — Корона")
+	check(float(p.treaty_allies_for("crimea")["by"].size()) > 0 and TwoBanks.patron_corps(p, "crimea") > 0.0, "корпус покровителя в боях")
+	check(TwoBanks.tax_mult(p) <= 1.0, "воєводи й гарнізони забирають податки")
+	p.event_queue.clear()
+	p.stats["dependency"] = 100.0
+	p.stats["unity"] = 80.0
+	p.end_year()
+	check(p.game_over and p.result_title.begins_with("Державність втрачено"), "залежність 100 — інкорпорація")
 	return true
 
 
@@ -174,7 +234,7 @@ func _simple_ai(g: RuinaGame) -> void:
 	for id: String in plan:
 		g.do_action(id)
 	if g.flags.has("split"):
-		g.do_action("embassy", "other_bank")
+		g.do_action("bank_universal")
 	g.do_action("embassy", "poland")
 
 
@@ -366,11 +426,11 @@ func test_campaign_and_authority() -> bool:
 	g.stats["money"] = 100.0
 	g.stats["army"] = 80.0
 	g.stats["morale"] = 80.0
-	check(g.do_action("campaign", rival_ids[0]), "похід на полк суперника")
+	check(g.at_war("other_bank"), "перший шлях — війна з іншим берегом")
+	check(g.do_action("campaign_war", "other_bank"), "похід за Дніпро")
 	check(g.current_event().get("id", "") == "battle", "похід — це бій")
 	_fight(g, 0)
-	if g.last_battle["outcome"] == "win":
-		check(g.regiments[rival_ids[0]]["owner"] == RuinaGame.PLAYER, "перемога — полк наш")
+	check(g.regiments[rival_ids[0]]["owner"] == RuinaGame.RIVAL, "полк суперника не переходить поодинці")
 	_resolve_events(g)
 	# Авторитет: посольство з авторитетом витрачає 10
 	g.power_points = 5
@@ -386,16 +446,13 @@ func test_campaign_and_authority() -> bool:
 	g3.pending_split = true
 	g3.begin_year()
 	g3.choose_option(0)
-	var rivals: Array = []
-	for id: String in g3.regiments:
-		if g3.regiments[id]["owner"] == RuinaGame.RIVAL:
-			rivals.append(id)
-	for i in rivals.size():
-		if g3.flags.has("united"):
-			break
-		g3.apply_effects({"gain_regiment": rivals[i]})
-	check(g3.flags.has("united"), "більше половини полків — суперник падає")
-	check(g3.own_regiment_count() == 16, "після унії силою всі полки наші")
+	check(g3.at_war("other_bank"), "Дорошенко-зрадник: війна за булаву")
+	g3.event_queue.clear()
+	g3.power_points = 5
+	g3.stats["money"] = 50.0
+	g3.war_score["other_bank"] = 65
+	check(g3.do_action("siege_rival_capital"), "похід на столицю суперника")
+	check(g3.current_event().get("id", "") == "battle", "облога столиці — це бій")
 	return true
 
 
@@ -470,7 +527,7 @@ func test_rival_turn() -> bool:
 	var g := RuinaGame.new(d)
 	g.start("vyhovsky", "chyhyryn", 41)
 	_resolve_events(g)
-	check(g.action_block_reason("lure_colonel", "poltava") != "", "переманювати — лише після розколу")
+	check(g.action_block_reason("bank_universal") != "", "універсал до Задніпров'я — лише після розколу")
 	g.pending_split = true
 	g.begin_year()
 	g.choose_option(0)
@@ -502,18 +559,15 @@ func test_rival_turn() -> bool:
 	for id: String in g.regiments:
 		if g.regiments[id]["owner"] == RuinaGame.PLAYER and id != g.capital_id:
 			own = id
-	var defected := false
+	var swayed := false
 	for i in 20:
 		g.regiments[own]["loyalty"] = 0
+		var ob := g.stat("other_bank")
 		g.apply_effects({"defect_check": own})
-		if g.regiments[own]["owner"] == RuinaGame.RIVAL:
-			defected = true
-			break
-	check(defected, "невірний полковник переходить до суперника")
-	# Переманити полковника
-	g.power_points = 5
-	g.stats["money"] = 50.0
-	check(g.do_action("lure_colonel", own), "спроба переманити полковника")
+		check(g.regiments[own]["owner"] == RuinaGame.PLAYER, "невірний полк не переходить за Дніпро")
+		if g.stat("other_bank") < ob:
+			swayed = true
+	check(swayed, "невірний полковник хилить терези до суперника")
 	return true
 
 
@@ -781,6 +835,9 @@ func test_event_consistency() -> bool:
 							g.stats[powers[rng.randi_range(0, 3)]] = float(rng.randi_range(0, 100))
 						for k: String in ["unity", "starshyna", "cossacks"]:
 							g.stats[k] = maxf(g.stat(k), 35.0)
+						g.stats["dependency"] = minf(g.stat("dependency"), 80.0)
+						if g.flags.has("split"):
+							g.stats["other_bank"] = maxf(g.stat("other_bank"), 10.0)
 						g.end_year()
 					var treaties := 0
 					for t: String in allegiance:
@@ -927,7 +984,7 @@ func test_hetmans() -> bool:
 	dr.year = 1677
 	dr._check_goal()
 	check(dr.goal_state == "failed", "мета з терміном провалюється після by_year")
-	check(is_equal_approx(dr.union_relations_needed(), 55.0), "Дорошенкові для унії досить відносин 55")
+	check(is_equal_approx(dr.union_relations_needed(), 70.0), "Дорошенкові для ради досить терезів 70")
 	# Юрій: єдність падає на 1 повільніше.
 	var y := RuinaGame.new(d)
 	y.start("yurii_khmelnytsky", "chyhyryn", 1)
@@ -972,7 +1029,7 @@ func test_history_and_score() -> bool:
 	check(g.history.size() == g.year - 1657, "щороку один запис у графіку (%d / %d)" % [g.history.size(), g.year - 1657])
 	check((g.history[0] as Dictionary).has("unity"), "запис має єдність")
 	var sc := g.score()
-	check(int(sc["total"]) > 0 and (sc["parts"] as Dictionary).has("унія"), "бал рахується з частин")
+	check(int(sc["total"]) > 0 and (sc["parts"] as Dictionary).has("Возз'єднання"), "бал рахується з частин")
 	return true
 
 
@@ -1101,6 +1158,13 @@ func test_seasons() -> bool:
 		g2.stats["unity"] = 80.0
 		g2.stats["starshyna"] = 60.0
 		g2.stats["cossacks"] = 60.0
+		g2.stats["dependency"] = 0.0
+		g2.stats["other_bank"] = maxf(g2.stat("other_bank"), 30.0)
+		for rid: String in g2.regiments:
+			if g2.regiments[rid]["owner"] == RuinaGame.PLAYER:
+				g2.regiments[rid]["loyalty"] = maxi(int(g2.regiments[rid]["loyalty"]), 60)
+			elif g2.occupier(rid) != "":
+				g2._liberate(rid)
 		g2.end_year()
 	check(g2.game_over and g2.season_turns == 117, "партія — 117 сезонів (%d)" % g2.season_turns)
 	return true
@@ -1361,6 +1425,9 @@ func test_news_deck() -> bool:
 							g.stats[powers[rng.randi_range(0, 3)]] = float(rng.randi_range(0, 100))
 						for k: String in ["unity", "starshyna", "cossacks"]:
 							g.stats[k] = maxf(g.stat(k), 35.0)
+						g.stats["dependency"] = minf(g.stat("dependency"), 80.0)
+						if g.flags.has("split"):
+							g.stats["other_bank"] = maxf(g.stat("other_bank"), 10.0)
 						g.end_year()
 	check(bad == 0, "звістки не суперечать стану гри (%d партій, порушень: %d)" % [games, bad])
 	var total := float(tones["good"] + tones["bad"] + tones["neutral"])

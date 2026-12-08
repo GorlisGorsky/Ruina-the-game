@@ -7,7 +7,7 @@ const SERIES := [
 	{"key": "unity", "name": "Єдність", "color": Color("8b1a10")},
 	{"key": "money", "name": "Скарбниця", "color": Color("b8860b")},
 	{"key": "tension", "name": "Напруга", "color": Color("5a5a5a")},
-	{"key": "other_bank", "name": "Інший берег", "color": Color("1f5e7b")},
+	{"key": "other_bank", "name": "Терези берегів", "color": Color("1f5e7b")},
 ]
 const INK := Color("3a2a1a")
 

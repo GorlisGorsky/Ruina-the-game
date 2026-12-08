@@ -22,7 +22,8 @@
     "training": 0,
     "morale": 50,
     "mercenaries": 0,
-    "war_years": 0
+    "war_years": 0,
+    "dependency": 0
   },
   "scales_0_100": [
     "unity",
@@ -38,7 +39,8 @@
     "ottomans",
     "other_bank",
     "tension",
-    "morale"
+    "morale",
+    "dependency"
   ],
   "estate_weights": {
     "starshyna": 0.35,
@@ -47,7 +49,7 @@
     "commoners": 0.2
   },
   "unity_decline": 3,
-  "unity_decline_after_split": 4,
+  "unity_decline_after_split": 3,
   "base_income": 7,
   "army_muster": {
     "_note": "Щороку полки під булавою дають козаків: per_regiment тис. з полку, доки військо менше cap_per_regiment × полків.",
@@ -96,7 +98,7 @@
   "rival": {
     "army": 20,
     "army_growth_chance": 0.3333,
-    "resistance": -5
+    "resistance": -3
   },
   "union": {
     "relations": 65,
@@ -131,14 +133,15 @@
     "poland": "Річ Посполита",
     "crimea": "Кримське ханство",
     "ottomans": "Османська держава",
-    "other_bank": "Інший берег",
+    "other_bank": "Терези берегів",
     "tension": "Напруга між берегами",
     "army": "Військо, тис.",
     "training": "Вишкіл",
     "morale": "Мораль війська",
     "mercenaries": "Загони найманців",
     "war_years": "Років війни",
-    "rival_army": "Військо суперника, тис."
+    "rival_army": "Військо суперника, тис.",
+    "dependency": "Залежність від покровителя"
   },
   "max_training": 6,
   "sich_battle": {
@@ -337,5 +340,181 @@
         }
       }
     }
+  },
+  "two_banks": {
+    "_note": "Розкол 2.0 (0.6.0). other_bank — «Терези»: 0 — уся Україна хилиться до гетьмана з-за Дніпра, 50 — рівновага, 100 — до вас. dependency — залежність від покровителя (Ліво — Москва, Право — Корона). Шляхи після розколу: war — оголосити суперника зрадником, patron — просити помочі покровителя, scales — відкласти рішення й схиляти берег. treasury_loss — частка скарбниці, що лишилась за Дніпром.",
+    "treasury_loss": 0.3,
+    "min_rival_army": 8,
+    "paths": {
+      "war": {
+        "title": "Війна за булаву",
+        "scales": 40,
+        "dependency": 10,
+        "rival_dependency": 35,
+        "effects": {
+          "cossacks": 5,
+          "commoners": -3
+        },
+        "action_mult": 0.5
+      },
+      "patron": {
+        "title": "Протекторат",
+        "scales": 45,
+        "dependency": 35,
+        "rival_dependency": 40,
+        "effects": {
+          "money": 12,
+          "army": 6,
+          "starshyna": 4,
+          "cossacks": -3
+        },
+        "patron_relations": 10,
+        "action_mult": 0.75
+      },
+      "scales": {
+        "title": "Терези",
+        "scales": 50,
+        "dependency": 15,
+        "rival_dependency": 40,
+        "effects": {
+          "unity": 3
+        },
+        "action_mult": 1.25
+      }
+    },
+    "rival_paths": {
+      "_note": "Шлях суперника за стилем гетьмана; решта — scales.",
+      "war": [
+        "bohun",
+        "sirko",
+        "doroshenko",
+        "briukhovetsky"
+      ],
+      "patron": [
+        "teteria",
+        "samoilovych",
+        "mnohohrishny",
+        "yurii_khmelnytsky"
+      ]
+    },
+    "bank_actions_per_season": 1,
+    "council_at": 80,
+    "council_authority": 25,
+    "council_target": 7,
+    "reunion_at": 101,
+    "waver_at": 20,
+    "waver_tax_mult": 0.8,
+    "crisis_at": 0,
+    "dependency_drift_div": 10,
+    "dependency_drift_cap": 4,
+    "rival_resistance": {
+      "war": -1,
+      "patron": -2,
+      "scales": -2
+    },
+    "rival_dependency_per_year": {
+      "war": 2,
+      "patron": 3,
+      "scales": 1
+    },
+    "own_dependency_per_year": {
+      "war": 1,
+      "patron": 2,
+      "scales": 1
+    },
+    "rival_revolt_at": 90,
+    "rival_revolt_chance": 0.12,
+    "rival_revolt_scales": 25,
+    "rival_muster_per_regiment": 0.15,
+    "rival_army_cap_per_regiment": 2.5,
+    "dependency_levels": [
+      [
+        75,
+        "Підданство"
+      ],
+      [
+        50,
+        "Опіка"
+      ],
+      [
+        25,
+        "Протекція"
+      ],
+      [
+        0,
+        "Союз"
+      ]
+    ],
+    "dependency_effects": {
+      "_note": "Що дає й чого коштує залежність (на рік). corps — тис. війська покровителя в боях з усіма, крім нього самого.",
+      "25": {
+        "money": 3,
+        "corps": 4
+      },
+      "50": {
+        "money": 4,
+        "corps": 7,
+        "tax_mult": 0.85,
+        "commoners": -2,
+        "starshyna": 2
+      },
+      "75": {
+        "money": 5,
+        "corps": 9,
+        "tax_mult": 0.7,
+        "commoners": -3,
+        "cossacks": -3,
+        "starshyna": 3,
+        "unity": -2
+      }
+    },
+    "incorporation_at": 100,
+    "assert_dependency": -10,
+    "assert_relations": -10,
+    "patron_switch_dependency": 35,
+    "patron_switch_relations": -25,
+    "patron_claim_target": 10,
+    "patron_claim_dependency": 20,
+    "patron_demand_season": 1,
+    "patron_demand_from": 20,
+    "battle_scales": {
+      "win": 6,
+      "rout": 10,
+      "loss": -6,
+      "crushed": -10,
+      "retreat": -3,
+      "draw": 0
+    },
+    "force_reunion": {
+      "unity": -4,
+      "cossacks": -4,
+      "authority": 8
+    },
+    "force_reunion_patron_relations": -20,
+    "capital_siege_score": 60,
+    "fragile_seasons": 4,
+    "fragile_return_chance": 0.1,
+    "fragile_return_army": 0.6,
+    "lose_regiment_scales": -10,
+    "reversion_div": 6,
+    "rival_push": {
+      "_note": "Щосезону суперник тягне терези: шанс і сила за його шляхом.",
+      "war": [
+        0.3,
+        -1.5
+      ],
+      "patron": [
+        0.4,
+        -2.0
+      ],
+      "scales": [
+        0.6,
+        -2.5
+      ]
+    },
+    "crisis_cooldown_years": 2,
+    "council_veto_dependency": 65,
+    "rival_revolt_reunite_at": 80,
+    "civil_war_score_mult": 0.6
   }
 }

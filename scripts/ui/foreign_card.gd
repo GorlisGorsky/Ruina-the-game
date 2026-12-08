@@ -181,22 +181,34 @@ static func _allies_text(screen: Node, game: RuinaGame, pid: String) -> String:
 
 
 static func _other_bank_lines(game: RuinaGame, data: GameData, t: PackedStringArray) -> void:
-	t.append("Гетьман: %s. Військо ~%d тис. Покровитель — %s." % [
-		game.rival_character.get("name", "?"), roundi(game.rival_army), data.powers.get(game.rival_patron(), "")])
-	var patron := game.rival_patron()
-	var need := int((data.diplomacy.get("rival_ai", {}) as Dictionary).get("patron_friend", 60))
-	if game.patron_won_over():
-		t.append("[color=%s]Покровитель на нашому боці[/color] (відносини ≥ %d): інший берег більше не віддаляється щороку." % [GREEN, need])
+	if not TwoBanks.active(game):
+		return
+	var rp := game.rival_patron()
+	var corps := TwoBanks.rival_corps(game)
+	t.append("Гетьман: %s (шлях: «%s»). Військо ~%d тис.%s" % [game.rival_character.get("name", "?"),
+		TwoBanks.path_title(game, game.rival_path), roundi(game.rival_army), (" + корпус покровителя %d тис." % roundi(corps)) if corps > 0.0 else ""])
+	t.append("[b]Терези:[/b] %s" % TwoBanks.scales_text(game))
+	t.append("[code]%s[/code]" % TwoBanks.scales_bar(game))
+	var p := TwoBanks.patron(game)
+	t.append("[b]Залежність:[/b] ваша від держави «%s» — %d (%s); суперника від держави «%s» — %d (%s)." % [
+		data.powers.get(p, p), roundi(game.stat("dependency")), TwoBanks.dependency_level(game).to_lower(),
+		data.powers.get(rp, rp), roundi(game.rival_dependency), TwoBanks.dependency_level(game, game.rival_dependency).to_lower()])
+	t.append("[i]Щороку терези зсуваються на різницю залежностей / 10: хто ближче до чужого двору, той менш привабливий для іншого берега.[/i]")
+	t.append("[b]Ваш шлях: «%s».[/b] Шляхи до Возз'єднання:" % TwoBanks.path_title(game, game.split_path))
+	var council := TwoBanks.council_reason(game)
+	t.append("%s Рада обох берегів: терези ≥ %d, авторитет ≥ %d%s" % [_mark(council == ""), roundi(TwoBanks.council_at(game)),
+		int(TwoBanks.r(game, "council_authority", 25)), (" — бракує: " + council) if council != "" else " — можна скликати"])
+	if game.at_war("other_bank"):
+		t.append("%s Возз'єднання силою: рахунок війни ≥ 85 %% (зараз %d %%) або взяти столицю суперника (від 60 %%)" % [_mark(game.war_score_of("other_bank") >= 85), game.war_score_of("other_bank")])
 	else:
-		t.append("Якщо відносини з державою «%s» сягнуть %d, суперник утратить її підтримку й берег перестане віддалятися (зараз %d)." % [
-			data.powers.get(patron, patron), need, roundi(game.stat(patron))])
-	var cond := game.union_conditions()
-	var u: Dictionary = data.rules.get("union", {})
-	t.append("[b]Умови унії:[/b]")
-	t.append("%s відносини з іншим берегом ≥ %d (зараз %d)" % [_mark(cond["relations"]), roundi(game.union_relations_needed()), roundi(game.stat("other_bank"))])
-	t.append("%s авторитет ≥ %d (зараз %d)" % [_mark(cond["authority"]), int(u.get("authority", 30)), roundi(game.stat("authority"))])
-	t.append("%s військо ≥ %s суперника або протектор ≥ %d" % [_mark(cond["army_or_protector"]), str(u.get("army_ratio", 1.2)).replace(".", ","), int(u.get("protector", 70))])
-	t.append("Далі — чекати нагоди (смерть, полон чи скинення суперника).")
+		t.append("• Возз'єднання силою: оголосити суперника зрадником і виграти війну за булаву")
+	t.append("%s Договір покровителів: залежність ≥ 40 і відносини з покровителем ≥ 65 (дія на картці держави «%s»)" % [
+		_mark(game.stat("dependency") >= 40.0 and game.stat(p) >= 65.0), data.powers.get(p, p)])
+	t.append("• Повстання за Дніпром: коли залежність суперника сягне %d (зараз %d), там можуть повстати й покликати вас" % [
+		int(TwoBanks.r(game, "rival_revolt_at", 90)), roundi(game.rival_dependency)])
+	if game.patron_won_over():
+		t.append("[color=%s]Покровитель суперника на нашому боці[/color]: опір іншого берега слабне." % GREEN)
+	t.append("[i]Великих дій з іншим берегом — одна на сезон.[/i]")
 
 
 static func _mark(ok: bool) -> String:
@@ -280,8 +292,9 @@ static func _overview(screen: Node, box: VBoxContainer, game: RuinaGame, data: G
 		if game.at_war(pid):
 			extra = " — [color=%s]війна, рахунок %+d %%[/color]" % [RED, game.war_score_of(pid)]
 		t.append("%s: [color=%s]%d — %s[/color]%s" % [data.powers.get(pid, pid), _rel_hex(rel), roundi(rel), game.relation_level(pid), extra])
-	if game.flags.has("split") and not game.flags.has("united"):
-		t.append("%s: %d" % [data.powers.get("other_bank", ""), roundi(game.stat("other_bank"))])
+	if TwoBanks.active(game):
+		t.append("%s: терези %s; залежність %d (%s)" % [data.powers.get("other_bank", ""), TwoBanks.scales_text(game),
+			roundi(game.stat("dependency")), TwoBanks.dependency_level(game).to_lower()])
 	t.append("")
 	t.append("[b]Чинні договори[/b]")
 	var active := game.active_treaties()
@@ -298,7 +311,7 @@ static func _overview(screen: Node, box: VBoxContainer, game: RuinaGame, data: G
 		t.append("Гетьманщина ще єдина. Ворожнеча берегів росте щороку; ради у вкладці «Внутрішня політика» її гальмують.")
 	elif game.flags.has("united"):
 		t.append("")
-		t.append("Береги знову разом під вашою булавою.")
+		t.append("Береги знову разом під вашою булавою: Возз'єднання." + ((" Єдність ще крихка: %d сез." % game.fragile_seasons) if game.fragile_seasons > 0 else ""))
 	screen._add_text(box, "\n".join(t), 20)
 	var acts := card_actions(game, data, "hetmanate")
 	if not acts.is_empty():
