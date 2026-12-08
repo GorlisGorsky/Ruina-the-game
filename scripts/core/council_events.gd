@@ -92,8 +92,8 @@ static func plot_event(game: RuinaGame, oid: String) -> Dictionary:
 		"id": "council_plot", "kind": "special", "title": "Змова в генеральній старшині",
 		"letter": _letter(game, from),
 		"requires_officers": [_req(game, oid)],
-		"text": "Ясновельможний гетьмане! Вірні люди доносять: %s %s з'їжджається з полковниками, шле листи за кордон і рахує, хто стане за нього на раді. Вірність його впала до %d. Коли не вдіяти нічого, змова дозріє." % [title.to_lower(), name, roundi(float(o.get("loyalty", 0)))],
-		"history": "Гетьманів Руїни здебільшого скидала власна генеральна старшина: Многогрішного 1672 року заарештували й видали Москві генеральні урядники, а донос генеральної старшини 1687 року коштував булави Самойловичу.",
+		"text": "Ясновельможний гетьмане! Вірні люди доносять: %s %s з'їжджається з полковниками, шле листи за кордон і рахує, хто стане за нього на раді. Вірність його впала до %d. Якщо нічого не вдіяти, змова дозріє." % [title.to_lower(), name, roundi(float(o.get("loyalty", 0)))],
+		"history": "Не раз гетьмана скидала власна генеральна старшина: 1672 року генеральні урядники разом із полковниками заарештували Многогрішного в Батурині й видали Москві, а 1687 року донос старшини після невдалого Кримського походу коштував булави Самойловичу.",
 		"options": [
 			{"text": "Наказати розплутати змову й викрити змовників", "special": "council_expose", "office": oid, "effects": {},
 				"hint": "Успіх %d %% (більше з умілим писарем): урядника позбавлять уряду, булава +%d. Невдача — булава −%d." % [roundi(expose_chance(game, oid) * 100.0), int(er(game, "expose_grip", 4)), int(er(game, "expose_fail_grip", 6))]},
@@ -149,7 +149,7 @@ static func quarrel_event(game: RuinaGame, a: String, b: String) -> Dictionary:
 		"requires_officers": [_req(game, a), _req(game, b)],
 		"text": "Ясновельможний гетьмане! %s %s і %s %s посварилися при всій старшині: кожен звинувачує іншого в кривдах і просить суду вашої милості. Хто програє, той затаїть образу." % [
 			Council.office_title(game, a), oa.get("name", ""), Council.office_title(game, b).to_lower(), ob.get("name", "")],
-		"history": "Суперництво генеральних урядників було звичним ділом: генеральний писар Мокрієвич і суддя Самойлович інтригували один проти одного й проти Многогрішного, доки 1672 року не скинули його разом.",
+		"history": "Генеральні урядники часто ворогували між собою й зі своїм гетьманом: генеральний писар Мокрієвич і генеральний суддя Самойлович разом з іншою старшиною 1672 року скинули Многогрішного.",
 		"options": [
 			{"text": "Стати на бік: %s" % oa.get("name", ""), "special": "council_side", "office": a, "other": b, "effects": {},
 				"hint": "Вірність: %s +%d, %s −%d." % [Council.short_name(oa), shift, Council.short_name(ob), shift]},
@@ -168,7 +168,7 @@ static func service_event(game: RuinaGame, oid: String) -> Dictionary:
 		"id": "council_service", "kind": "special", "title": "Видатна служба",
 		"letter": _letter(game, oid),
 		"requires_officers": [_req(game, oid)],
-		"text": "Ясновельможний гетьмане! %s %s цього сезону служив понад сили: справи його уряду йдуть як ніколи. Старшина чекає, чи помітить це ваша милість." % [Council.office_title(game, oid), o.get("name", "")],
+		"text": "Ясновельможний гетьмане! %s %s цього сезону служив понад сили: справи його уряду йдуть як ніколи добре. Старшина чекає, чи помітить це ваша милість." % [Council.office_title(game, oid), o.get("name", "")],
 		"history": "Генеральні уряди були щаблем до булави: генеральний писар Тетеря, генеральний осавул Дорошенко, генеральний суддя Самойлович і генеральний осавул Мазепа згодом стали гетьманами.",
 		"options": [
 			{"text": "Нагородити перед усією старшиною", "special": "council_service", "office": oid, "loyalty": 10,
@@ -186,13 +186,13 @@ static func estate_event(game: RuinaGame, oid: String) -> Dictionary:
 		"id": "council_estate", "kind": "special", "title": "Прохання про маєтність",
 		"letter": _letter(game, oid),
 		"requires_officers": [_req(game, oid)],
-		"text": "Ясновельможний гетьмане! %s %s б'є чолом і просить на ранг село з млином і посполитими. Каже, що інші уряди давно мають маєтності, а він служить на голому слові." % [Council.office_title(game, oid), o.get("name", "")],
-		"history": "Рангові маєтності, які давали урядникам на час служби, ставали спадковими, і посполиті потрапляли в залежність від старшини. Звідси пізніше виросло кріпацтво на Лівобережжі.",
+		"text": "Ясновельможний гетьмане! %s %s покірно просить на ранг село з млином і посполитими. Каже, що інші урядники давно мають маєтності, а він служить без жодної нагороди." % [Council.office_title(game, oid), o.get("name", "")],
+		"history": "Рангові маєтності давали урядникам на час служби, але вони дедалі частіше ставали спадковими, а посполиті потрапляли в залежність від старшини. Звідси виросло закріпачення селян Лівобережжя, остаточно узаконене 1783 року.",
 		"options": [
 			{"text": "Дати село на ранг", "special": "council_loyalty", "office": oid, "loyalty": 15,
 				"effects": {"commoners": -3, "starshyna": 2},
 				"hint": "Вірність урядника +15."},
-			{"text": "Відмовити: земля — Війська", "special": "council_loyalty", "office": oid, "loyalty": -10,
+			{"text": "Відмовити: земля належить Війську Запорозькому", "special": "council_loyalty", "office": oid, "loyalty": -10,
 				"effects": {"commoners": 1},
 				"hint": "Вірність урядника −10."},
 		],
@@ -202,11 +202,11 @@ static func estate_event(game: RuinaGame, oid: String) -> Dictionary:
 static func bribe_event(game: RuinaGame, oid: String) -> Dictionary:
 	var o := Council.officer(game, oid)
 	return {
-		"id": "council_bribe", "kind": "special", "title": "Скарга на хабарі",
+		"id": "council_bribe", "kind": "special", "title": "Скарга на хабарництво",
 		"letter": _letter(game, "suddia" if oid != "suddia" else "pysar"),
 		"requires_officers": [_req(game, oid)],
-		"text": "Ясновельможний гетьмане! Посполиті й міщани скаржаться: %s %s бере «поклони» за кожну справу, а хто не дав, тому нема правди. Скарга дійшла до всіх полків." % [Council.office_title(game, oid).to_lower(), o.get("name", "")],
-		"history": "Скарги на «поклони» й вимагання старшини — постійна тема гетьманських універсалів другої половини XVII століття.",
+		"text": "Ясновельможний гетьмане! Посполиті й міщани скаржаться: %s %s бере «поклони» за кожну справу, а хто не дав, тому нема правди. Чутка про це розійшлася по всіх полках." % [Council.office_title(game, oid).to_lower(), o.get("name", "")],
+		"history": "Гетьманські універсали другої половини XVII століття не раз забороняли старшині «кривди» й «здирства» посполитих, а це свідчить, що вимагання були звичною справою.",
 		"options": [
 			{"text": "Стягнути з нього штраф до скарбу", "special": "council_loyalty", "office": oid, "loyalty": -20,
 				"effects": {"money": 5, "commoners": 3},
@@ -240,7 +240,7 @@ static func resolve(game: RuinaGame, opt: Dictionary) -> void:
 			else:
 				game.add_stat("grip", -float(er(game, "expose_fail_grip", 6)))
 				_add_loyalty(game, oid, -10)
-				game.log_line("Змови не довели: %s вийшов сухим з води, а старшина сміється з гетьманових шпигів." % name)
+				game.log_line("Змови не довели: %s вийшов сухим із води, а старшина сміється з гетьманових шпигів." % name)
 		"council_soothe":
 			_add_loyalty(game, oid, float(er(game, "plot_bribe_loyalty", 30)))
 		"council_arrest":
@@ -314,8 +314,8 @@ static func lure(game: RuinaGame, oid: String) -> bool:
 			var list := Council.tasks(game, oid)
 			o["task"] = str(list[0]["id"]) if not list.is_empty() else ""
 			game.council[oid] = o
-			joined = " і обійняв той самий уряд у вас"
-		game.log_line("%s перейшов від гетьмана %s на ваш бік%s. Булава суперника похитнулася." % [o.get("name", ""), game.rival_character.get("name", ""), joined])
+			joined = " й обійняв такий самий уряд у вашій старшині"
+		game.log_line("%s покинув свого гетьмана (%s) і перейшов на ваш бік%s. Булава суперника похитнулася." % [o.get("name", ""), game.rival_character.get("name", ""), joined])
 	else:
 		o["lured"] = game.year
 		o["loyalty"] = minf(float(o.get("loyalty", 50)) + 10.0, 100.0)
