@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip", "test_council"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip", "test_council", "test_council_events"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -1691,3 +1691,85 @@ func test_council() -> bool:
 func Session_dummy_game(d: GameData) -> RuinaGame:
 	var g := RuinaGame.new(d)
 	return g
+
+
+func test_council_events() -> bool:
+	var d := _data()
+	var g := RuinaGame.new(d)
+	g.start("vyhovsky", "chyhyryn", 21)
+	while g.phase() == "events":
+		g.choose_option(0)
+	# Змова: два сезони з вірністю < 20.
+	var plot_seen := false
+	for i in 4:
+		g.council["suddia"]["loyalty"] = 5.0
+		g.event_queue.clear()
+		g.end_turn()
+		for ev: Dictionary in g.event_queue:
+			if str(ev.get("id", "")) == "council_plot":
+				plot_seen = true
+		if plot_seen:
+			break
+	check(plot_seen, "невірний суддя йде на змову")
+	while g.current_event().get("id", "") != "council_plot" and g.phase() == "events":
+		g.event_queue.pop_front()
+	var who := str(Council.officer(g, "suddia").get("id", ""))
+	var arrest := -1
+	var opts: Array = g.current_event()["options"]
+	for i in opts.size():
+		if str(opts[i].get("special", "")) == "council_arrest":
+			arrest = i
+	g.choose_option(arrest)
+	check(Council.officer(g, "suddia").is_empty() and g.council_dismissed.has(who), "змовника взято під варту, уряд вакантний")
+	# Лист про урядника, якого вже немає, знімається з черги.
+	g.council["suddia"] = Council.candidates(g, "suddia")[0]
+	g.council["suddia"]["office"] = "suddia"
+	g.council["suddia"]["task"] = "judge_willful"
+	var ev := CouncilEvents.service_event(g, "suddia")
+	g.council.erase("suddia")
+	check(not g._dynamic_still_valid(ev), "лист про урядника, якого вже нема, недійсний")
+	# Сварка.
+	g.event_queue.clear()
+	var a0 := float(g.council["pysar"]["loyalty"])
+	var b0 := float(g.council["osaul"]["loyalty"])
+	g.event_queue.append(CouncilEvents.quarrel_event(g, "pysar", "osaul"))
+	g.choose_option(0)
+	check(float(g.council["pysar"]["loyalty"]) > a0 and float(g.council["osaul"]["loyalty"]) < b0, "сварка: один виграв, другий образився")
+	# Видатна служба підвищує вправність.
+	g.council["osaul"]["skill"] = 3
+	g.event_queue.append(CouncilEvents.service_event(g, "osaul"))
+	g.choose_option(1)
+	check(int(g.council["osaul"]["skill"]) == 4, "видатна служба: вправність +1")
+	# Борг купцям.
+	g.event_queue.clear()
+	g.council["treasurer"]["task"] = "merchants"
+	g.council["treasurer"]["loyalty"] = 60.0
+	g.end_turn()
+	check(g.council_debt > 1.0, "позика в купців дає борг (%.1f)" % g.council_debt)
+	var has_debt := false
+	for p: Array in g.forecast().get("money", []):
+		if str(p[0]).begins_with("борг купцям"):
+			has_debt = true
+	check(has_debt, "сплата боргу видна в прогнозі")
+	# Переманювання старшини суперника.
+	var s := RuinaGame.new(d)
+	s.start("somko", "pereiaslav", 9)
+	s.pending_split = true
+	s.event_queue.clear()
+	s.begin_year()
+	s.choose_option(0)
+	s.event_queue.clear()
+	check(s.rival_council.size() == 3, "у суперника три урядники для переманювання")
+	var oid := str(s.rival_council.keys()[0])
+	s.rival_council[oid]["loyalty"] = 0.0
+	s.power_points = 3
+	s.stats["money"] = 40.0
+	var rg := s.rival_grip
+	var tries := 0
+	while s.rival_council.has(oid) and tries < 6:
+		s.rival_council[oid]["lured"] = -1
+		s.power_points = 3
+		CouncilEvents.lure(s, oid)
+		tries += 1
+	check(not s.rival_council.has(oid) and s.rival_grip < rg, "урядника суперника переманено, його булава слабша")
+	return true

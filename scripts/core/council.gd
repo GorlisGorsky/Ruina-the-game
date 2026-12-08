@@ -122,6 +122,8 @@ static func task_effects(game: RuinaGame, o: Dictionary) -> Dictionary:
 		var v := float(t["effects"][key])
 		# Витрати не ростуть із вправністю: платимо стільки, скільки сказано.
 		out[key] = v if (key == "money" and v < 0.0) else v * m
+	if str(t.get("special", "")) == "debt" and game.council_debt >= float(CouncilEvents.er(game, "debt_cap", 20)):
+		out.erase("money")
 	return out
 
 

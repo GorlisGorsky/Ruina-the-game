@@ -76,6 +76,8 @@ var rival_council: Dictionary = {}
 ## Змістені особи: на уряд не вертаються.
 var council_dismissed: Dictionary = {}
 var council_ready: bool = false
+## Борг купцям від доручення скарбника «Позичати в купців» (CouncilEvents).
+var council_debt: float = 0.0
 ## Скільки сезонів після Возз'єднання вигнаний гетьман ще може повернутися.
 var fragile_seasons: int = 0
 var patron_switched: bool = false
@@ -264,6 +266,7 @@ func begin_season() -> void:
 		concession_seasons -= 1
 	TwoBanks.queue_events(self)
 	Grip.queue_events(self)
+	CouncilEvents.queue_events(self)
 	for p: String in pending_war_news:
 		event_queue.append(_war_declared_event(p))
 	pending_war_news.clear()
@@ -378,6 +381,7 @@ func end_turn() -> void:
 			add_stat(key, float(p[1]))
 	Grip.season_tick(self, grip_delta)
 	Council.season_tick(self)
+	CouncilEvents.season_tick(self)
 	report.append("єдність %+d" % roundi(_sum_parts(parts.get("unity", []))))
 	report.append("скарбниця %+.1f" % _sum_parts(parts.get("money", [])))
 	if year_end and not active_wars().is_empty():
@@ -660,6 +664,7 @@ func season_parts() -> Dictionary:
 			if absf(v) >= 0.01:
 				_part(out, key, str(p[0]), v)
 	Council.season_parts(self, out)
+	CouncilEvents.season_parts(self, out)
 	return out
 
 
@@ -896,6 +901,8 @@ func choose_option(index: int) -> void:
 			TwoBanks.after_rival_revolt(self)
 		"bank_lost":
 			_lose("Булаву втрачено", "Рада вашого берега покликала гетьманом %s. Обидва береги тепер слухають його." % rival_character.get("name", "суперника"))
+		"council_expose", "council_soothe", "council_arrest", "council_ignore", "council_side", "council_reconcile", "council_service", "council_loyalty":
+			CouncilEvents.resolve(self, opt)
 		"grip_force", "grip_concede", "grip_gamble", "grip_bribe":
 			Grip.resolve(self, str(opt.get("special", "")))
 		"deposition_risk":
@@ -2031,6 +2038,8 @@ func _dynamic_still_valid(ev: Dictionary) -> bool:
 	if ev.has("requires_war") and not at_war(str(ev["requires_war"])):
 		return false
 	if ev.has("requires_flag") and not flags.has(str(ev["requires_flag"])):
+		return false
+	if not CouncilEvents.still_valid(self, ev):
 		return false
 	return true
 

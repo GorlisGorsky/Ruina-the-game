@@ -876,6 +876,19 @@ func _fill_council(box: VBoxContainer) -> void:
 			card.add_child(row)
 		card.add_child(HSeparator.new())
 		box.add_child(card)
+	if TwoBanks.active(game) and not game.rival_council.is_empty():
+		_add_text(box, "[b]Старшина гетьмана %s[/b]\n[i]Переманений урядник ослабить булаву суперника й схилить терези до вас, а на вакантний уряд перейде до вас. Невдача коштує авторитету.[/i]" % game.rival_character.get("name", ""), 21)
+		for oid: String in game.rival_council:
+			var ro: Dictionary = game.rival_council[oid]
+			var why := CouncilEvents.lure_reason(game, oid)
+			var b := UiUtil.make_button("Переманити (1 ОВ, %d тис. зл., успіх %d %%): %s — %s" % [roundi(CouncilEvents.lure_cost(game)), roundi(CouncilEvents.lure_chance(game, oid) * 100.0),
+				Council.office_title(game, oid), Council.officer_line(game, ro)])
+			b.disabled = not orders or why != ""
+			b.tooltip_text = why
+			b.pressed.connect(func() -> void: CouncilEvents.lure(game, oid))
+			box.add_child(b)
+	if game.council_debt > 0.0:
+		_add_text(box, "[i]Борг купцям: %d тис. зл. Щосезону віддаємо %s тис. зл.[/i]" % [roundi(game.council_debt), Council.signed1(-CouncilEvents.debt_payment(game)).trim_prefix("−")], 19)
 
 
 func _add_action_row(box: VBoxContainer, a: Dictionary, fixed_target: String = "", use_fixed: bool = false) -> void:

@@ -271,7 +271,7 @@ func _council_orders(g: RuinaGame, bot: String, rng: RandomNumberGenerator) -> v
 		return
 	var split := TwoBanks.active(g)
 	var want := {
-		"treasurer": "tolls" if g.stat("money") < 25 and g.stat("commoners") > 35 else ("merchants" if g.stat("money") < 10 else ("save" if g.stat("cossacks") > 50 else "tolls")),
+		"treasurer": "tolls" if g.stat("money") < 25 and g.stat("commoners") > 35 else ("merchants" if g.stat("money") < 10 and g.council_debt < 6.0 and OS.get_environment("NOMERCH") == "" else ("save" if g.stat("cossacks") > 50 else "tolls")),
 		"suddia": "judge_willful" if g.stat("commoners") < 40 else ("land_disputes" if g.stat("gentry") < 35 or g.stat("starshyna") < 40 else "audit_estates"),
 		"pysar": "hunt_plotters" if g.stat("grip") < 40 or Council.avg_loyalty(g) < 45 else ("watch_rival" if split else ("calm_banks" if not g.flags.has("split") else "correspondence")),
 		"obozny": "fortify" if g.stat("ruined_regiments") > 0 and g.stat("money") > 15 else ("train_camp" if g.stat("glory") < 45 else "cannons"),
@@ -282,6 +282,11 @@ func _council_orders(g: RuinaGame, bot: String, rng: RandomNumberGenerator) -> v
 	for oid: String in want:
 		if not skip.has(oid):
 			Council.set_task(g, oid, str(want[oid]))
+	if OS.get_environment("NOLURE") == "" and TwoBanks.active(g) and g.power_points >= 2 and g.stat("money") > 25.0:
+		for oid: String in g.rival_council.keys():
+			if CouncilEvents.lure_chance(g, oid) >= 0.4:
+				CouncilEvents.lure(g, oid)
+				break
 	for oid: String in g.council:
 		if OS.get_environment("NOREWARD") == "" and float(g.council[oid]["loyalty"]) < 40.0 and g.stat("money") > 18.0:
 			Council.reward(g, oid)

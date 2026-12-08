@@ -155,9 +155,10 @@
           "title": "Позичати в купців",
           "effects": {
             "money": 2.5,
-            "authority": -1.0,
-            "gentry": -0.8
-          }
+            "authority": -0.5
+          },
+          "text": "Позика: потім щосезону віддаєте купцям 12 % боргу, а борг меншає на 10 %. Понад 20 тис. боргу купці не позичають.",
+          "special": "debt"
         },
         {
           "id": "save",
@@ -665,5 +666,25 @@
       "Коваленко",
       "Зарицький"
     ]
+  },
+  "events_rules": {
+    "plot_below": 20,
+    "plot_seasons": 2,
+    "personal_chance": 0.25,
+    "expose_base": 0.35,
+    "expose_per_skill": 0.08,
+    "expose_grip": 4,
+    "expose_fail_grip": 6,
+    "plot_bribe": 12,
+    "plot_bribe_loyalty": 30,
+    "ignore_grip": 10,
+    "quarrel_shift": 15,
+    "debt_repay": 0.1,
+    "debt_pay": 0.12,
+    "lure_money": 8,
+    "lure_base": 0.25,
+    "lure_rival_grip": 6,
+    "lure_scales": 3,
+    "debt_cap": 20
   }
 }
