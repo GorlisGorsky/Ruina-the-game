@@ -895,7 +895,7 @@ func _fill_council(box: VBoxContainer) -> void:
 ## Ласка й привілеї станів: прохання без очок влади, надання й скасування привілеїв.
 func _fill_estates(box: VBoxContainer) -> void:
 	_add_header(box, "Стани: ласка й привілеї")
-	_add_text(box, "[i]Поки стан задоволений (настрій понад %d), копиться його ласка. Її витрачають на прохання без очок влади. Привілей дає стану постійні вигоди й ласку, але часто коштує булави; надати можна один на рік, скасувати — за очко влади й ціною гніву.[/i]" % int(Estates.r(game, "favour_from", 55)), 19)
+	_add_text(box, "[i]Поки стан задоволений (настрій понад %d), копиться його ласка. Її витрачають на прохання без очок влади. Привілей дає стану постійні вигоди й ласку, але часто послаблює булаву; надати можна один на рік, скасувати — за очко влади й ціною гніву.[/i]" % int(Estates.r(game, "favour_from", 50)), 19)
 	var orders := game.phase() == "orders"
 	for e: String in Estates.ids(game):
 		var card := VBoxContainer.new()
@@ -905,8 +905,8 @@ func _fill_estates(box: VBoxContainer) -> void:
 			var why := Estates.request_reason(game, str(q["id"]))
 			var fx := UiUtil.effects_text(data, q.get("effects", {}))
 			if str(q.get("special", "")) == "rebuild":
-				fx = "найрозоренішій полк відбудовано на ступінь"
-			var b := UiUtil.make_button("Попросити (ласка %d): %s\n%s; настрій %s" % [int(q.get("cost", 0)), q.get("title", ""), fx, UiUtil.signed(float(Estates.r(game, "request_mood", -3)))])
+				fx = "найрозореніший полк відбудовано на ступінь"
+			var b := UiUtil.make_button("Попросити (ласка %d): %s\n%s; настрій %s" % [int(q.get("cost", 0)), q.get("title", ""), fx, UiUtil.signed(float(Estates.r(game, "request_mood", -5)))])
 			b.disabled = not orders or why != ""
 			b.tooltip_text = why
 			var qid := str(q["id"])
@@ -922,7 +922,7 @@ func _fill_estates(box: VBoxContainer) -> void:
 			var label := ""
 			var why2 := ""
 			if on:
-				label = "Скасувати привілей (1 ОВ): «%s»\nзараз %s; скасування — настрій %s, ласка в нуль" % [p.get("title", ""), "; ".join(lines), UiUtil.signed(float(Estates.r(game, "revoke_mood", -20)))]
+				label = "Скасувати привілей (1 ОВ): «%s»\nзараз %s; скасування — настрій %s, ласку втрачено" % [p.get("title", ""), "; ".join(lines), UiUtil.signed(float(Estates.r(game, "revoke_mood", -20)))]
 				why2 = Estates.revoke_reason(game, pid)
 			else:
 				label = "Надати привілей: «%s»\n%s; одразу %s" % [p.get("title", ""), "; ".join(lines), UiUtil.effects_text(data, p.get("grant", {}))]

@@ -1803,7 +1803,7 @@ func test_estates() -> bool:
 	check(Grip.target(g) < t0, "привілей знижує ціль булави")
 	var seen := false
 	for p: Array in g.year_parts().get("cossacks", []):
-		if str(p[0]).contains("Вільний вибір"):
+		if str(p[0]).contains("Вільне обрання"):
 			seen = true
 	check(seen, "привілей дає щорічну статтю")
 	check(not Estates.grant(g, "magdeburg"), "другий привілей того самого року — ні")

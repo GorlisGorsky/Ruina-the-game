@@ -23,9 +23,9 @@ static func favour(game: RuinaGame, e: String) -> float:
 
 ## Зміна ласки за сезон.
 static func favour_delta(game: RuinaGame, e: String) -> float:
-	var from := float(r(game, "favour_from", 55))
-	var gain := maxf(game.stat(e) - from, 0.0) * float(r(game, "favour_k", 0.12))
-	return gain - favour(game, e) * float(r(game, "favour_decay", 0.03))
+	var from := float(r(game, "favour_from", 50))
+	var gain := maxf(game.stat(e) - from, 0.0) * float(r(game, "favour_k", 0.10))
+	return gain - favour(game, e) * float(r(game, "favour_decay", 0.04))
 
 
 static func season_tick(game: RuinaGame) -> void:
@@ -65,7 +65,7 @@ static func ask(game: RuinaGame, id: String) -> bool:
 	var e := str(q["estate"])
 	game.favour[e] = favour(game, e) - float(q.get("cost", 0))
 	game.apply_effects(q.get("effects", {}))
-	game.add_stat(e, float(r(game, "request_mood", -3)))
+	game.add_stat(e, float(r(game, "request_mood", -5)))
 	if str(q.get("special", "")) == "rebuild":
 		var best := ""
 		for rid: String in game.regiments:
@@ -73,7 +73,7 @@ static func ask(game: RuinaGame, id: String) -> bool:
 				best = rid
 		if best != "":
 			game.regiments[best]["ruin"] = int(game.regiments[best]["ruin"]) - 1
-	game.log_line("%s: %s." % [game.data.stat_name(e).get_slice(" (", 0), str(q.get("title", "")).to_lower()])
+	game.log_line("Прохання до стану «%s»: %s." % [game.data.stat_name(e).get_slice(" (", 0).to_lower(), str(q.get("title", ""))])
 	game.changed.emit()
 	return true
 
@@ -142,7 +142,7 @@ static func revoke(game: RuinaGame, id: String) -> bool:
 	game.privileges.erase(id)
 	game.add_stat(e, float(r(game, "revoke_mood", -20)))
 	game.favour[e] = 0.0
-	game.log_line("[b]Привілей скасовано:[/b] %s. %s обурені." % [p.get("title", ""), game.data.stat_name(e).get_slice(" (", 0)])
+	game.log_line("[b]Привілей скасовано:[/b] %s. %s — у гніві." % [p.get("title", ""), game.data.stat_name(e).get_slice(" (", 0)])
 	game.changed.emit()
 	return true
 
