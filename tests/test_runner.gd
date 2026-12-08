@@ -254,7 +254,7 @@ func test_windows() -> bool:
 	var windows := ["internal", "foreign", "military", "economy"]
 	for a: Dictionary in d.actions:
 		check(windows.has(a.get("window", "")), "%s розкладено по вікну" % a["id"])
-	check((d.windows.get("tabs", []) as Array).size() == 5, "5 вкладок")
+	check((d.windows.get("tabs", []) as Array).size() == 6, "6 вкладок")
 	check((d.windows.get("estates", []) as Array).size() == 4, "4 стани у внутрішній політиці")
 	var g := RuinaGame.new(d)
 	g.start("samoilovych", "nizhyn", 4)
