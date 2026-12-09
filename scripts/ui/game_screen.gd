@@ -100,11 +100,18 @@ func _ready() -> void:
 	_regiment_actions = VBoxContainer.new()
 	_regiment_actions.add_theme_constant_override("separation", 4)
 	vb.add_child(_regiment_actions)
-	for c: Control in [ruler_portrait, ruler_label]:
+	# Ціль для пальця — портрет разом із датою: сам портрет надто малий для телефона.
+	ruler_portrait.custom_minimum_size = Vector2(44, 48)
+	year_label.tooltip_text = "Торкніться — біографія й правління гетьмана."
+	for c: Control in [year_label, ruler_portrait, ruler_label]:
 		c.mouse_filter = Control.MOUSE_FILTER_STOP
 		c.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		c.gui_input.connect(func(ev: InputEvent) -> void:
-			if (ev is InputEventMouseButton and not ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or (ev is InputEventScreenTouch and not ev.pressed):
+			# Лише миша: на телефоні дотик приходить і як ScreenTouch, і як емульована миша,
+			# тож вікно відкривалося й одразу закривалося.
+			if ev is InputEventMouseButton and not ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+				Audio.play_sfx("ui_tap")
+				UiFeel.bump(ruler_portrait, 0.9)
 				_show_hetman_panel())
 	map_view.regiment_pressed.connect(_on_regiment_pressed)
 	_build_foreign_tab()
