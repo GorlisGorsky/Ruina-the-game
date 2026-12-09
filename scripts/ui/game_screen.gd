@@ -55,7 +55,7 @@ var _last_phase: String = ""
 ## Полк, обраний на карті.
 var _selected_regiment: String = ""
 ## Відкритий лист події та чи гравець його згорнув.
-var _letter: LetterView
+var _letter: Control  # LetterView або BattleView
 var _letter_event_id: String = ""
 var _letter_hidden: bool = false
 var _letter_sound_id: String = ""  # лист, для якого вже шурхнув папір
@@ -80,6 +80,9 @@ var _drawer_tween: Tween
 var _sheet_tween: Tween
 var _card_full: bool = false
 var _coach: Coach
+var _hud_prev := {}
+## Тон карти за порою року: зима (0) холодна, весна свіжа, літо тепле, осінь бурштинова.
+const SEASON_TINT := [Color(0.88, 0.93, 1.0), Color(0.95, 1.0, 0.93), Color(1.0, 0.98, 0.9), Color(1.0, 0.92, 0.8)]
 ## Перше натискання «Завершити рік» з невитраченою владою лише попереджає.
 var _confirm_end: bool = false
 ## Графік партії над літописом.
@@ -541,6 +544,10 @@ func _refresh() -> void:
 	_update_seal_tabs(phase)
 	_refresh_letter(phase)
 	_maybe_coach.call_deferred()
+	_hud_float()
+	var tint: Color = SEASON_TINT[clampi(game.season, 0, 3)]
+	if not map_view.modulate.is_equal_approx(tint):
+		create_tween().tween_property(map_view, "modulate", tint, 1.2)
 	# Під час листів печатка не завершує сезон, а відкриває шухляду з листами.
 	end_year_button.disabled = phase == "over"
 	_confirm_end = false
@@ -638,15 +645,19 @@ func _refresh_letter(phase: String) -> void:
 	if id != _letter_sound_id:
 		_letter_sound_id = id
 		Audio.play_sfx("letter_open")
+	var want_battle := BattleView.handles(ev)
+	if _letter != null and (_letter is BattleView) != want_battle:
+		_letter.queue_free()
+		_letter = null
 	if _letter == null:
 		_hide_card()
-		_letter = LetterView.new()
-		_letter.option_chosen.connect(_on_letter_option)
-		_letter.closed.connect(func() -> void:
+		_letter = BattleView.new() if want_battle else LetterView.new()
+		_letter.connect("option_chosen", _on_letter_option)
+		_letter.connect("closed", func() -> void:
 			_letter_hidden = true
 			_refresh_letter(game.phase()))
 		letter_layer.add_child(_letter)
-	_letter.show_event(game, ev)
+	_letter.call("show_event", game, ev)
 	_update_handle()
 
 
@@ -2130,3 +2141,58 @@ func _details(box: VBoxContainer, title: String, bbcode: String) -> void:
 		t.visible = not t.visible
 		_details_open[title] = t.visible
 		b.text = ("▾ " if t.visible else "▸ ") + title)
+
+
+## Мікроанімація: після рішення зміни показників спливають під смугою HUD («[іконка] +10») і тануть.
+func _hud_float() -> void:
+	var keys := ["grip", "money", "unity", "population", "authority"]
+	var now := {}
+	for k: String in keys:
+		now[k] = game.stat(k)
+	var parts: PackedStringArray = []
+	if not _hud_prev.is_empty():
+		for k: String in keys:
+			var d := float(now[k]) - float(_hud_prev.get(k, now[k]))
+			if absf(d) >= 0.5:
+				parts.append("[img=26x26]res://ui/icons/%s.svg[/img] [color=%s][b]%s[/b][/color]" % [k,
+					"#b9e48c" if d > 0 else "#ffb39c", _signed_num(d)])
+	_hud_prev = now
+	if parts.is_empty() or not is_inside_tree():
+		return
+	var chip := PanelContainer.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.2, 0.12, 0.05, 0.92)
+	st.border_color = Color(0.79, 0.63, 0.25)
+	st.set_border_width_all(2)
+	st.set_corner_radius_all(16)
+	st.content_margin_left = 16
+	st.content_margin_right = 16
+	st.content_margin_top = 4
+	st.content_margin_bottom = 4
+	chip.add_theme_stylebox_override("panel", st)
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := RichTextLabel.new()
+	l.bbcode_enabled = true
+	l.fit_content = true
+	l.scroll_active = false
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("normal_font_size", 22)
+	l.add_theme_font_size_override("bold_font_size", 22)
+	l.add_theme_color_override("default_color", Color(0.95, 0.9, 0.78))
+	l.text = "    ".join(parts)
+	chip.add_child(l)
+	add_child(chip)
+	chip.reset_size()
+	await get_tree().process_frame
+	if not is_instance_valid(chip):
+		return
+	chip.reset_size()
+	chip.position = Vector2(resources_label.global_position.x, 92)
+	chip.modulate.a = 0.0
+	var tw := create_tween()
+	tw.tween_property(chip, "modulate:a", 1.0, 0.18)
+	tw.parallel().tween_property(chip, "position:y", 62.0, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(1.4)
+	tw.tween_property(chip, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(chip.queue_free)

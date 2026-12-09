@@ -129,6 +129,25 @@ def main():
         x = ping(1900 + 300 * i, 0.4, 0.12) + 0.3 * bandpass(noise(0.4), 3000, 9000) * env(int(SR * 0.4), 0.0005, 0.01)
         save(f"reg_select_{i + 1}", x, -10)
 
+    # Бій: литаври/барабан перед наказом і зіткнення лав.
+    for i in range(2):
+        buf = np.zeros(int(SR * 1.1))
+        for k, at in enumerate([0.0, 0.18, 0.36, 0.45, 0.54, 0.72]):
+            f = (70 if k % 3 == 0 else 95) + 6 * i
+            d = 0.35
+            hit = 1.1 * np.sin(2 * np.pi * f * t(d) * (1 - 0.25 * t(d))) * env(int(SR * d), 0.002, 0.12)
+            hit += 0.35 * lowpass(noise(d), 900) * env(int(SR * d), 0.001, 0.03)
+            place(buf, hit * (1.0 if k % 3 == 0 else 0.7), at)
+        save(f"drums_{i + 1}", buf, -4)
+    for i in range(2):
+        d = 0.9
+        buf = 0.8 * lowpass(noise(d), 1200) * env(int(SR * d), 0.01, 0.35)
+        for at in rng.uniform(0.02, 0.5, 6):
+            place(buf, 0.45 * ping(rng.uniform(1800, 3200), 0.3, 0.05), at)
+        for at in rng.uniform(0.0, 0.4, 3):
+            place(buf, 0.6 * lowpass(noise(0.12), 2500) * env(int(SR * 0.12), 0.0005, 0.02), at)
+        save(f"clash_{i + 1}", buf, -4)
+
 
 if __name__ == "__main__":
     main()
