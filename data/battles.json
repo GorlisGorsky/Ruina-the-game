@@ -314,5 +314,233 @@
         "artillery": 0.9
       }
     }
+  },
+  "incidents": {
+    "_note": "Випадкові події бою. phase: start (перед першим раундом) або round (між раундами). Умови: enemy_sides, terrains, seasons, line_min/line_max, needs_ally, sich_min, our_tactic (наш минулий наказ). Наслідки: line, enemy_mult (сила ворога), ally_mult, ally_add, our_losses, enemy_losses, morale (показник), intel_exact, ours/theirs — множники тактик до кінця бою. order — додатковий наказ у цьому раунді: chance успіху, win/fail — зсув лінії, win_enemy_losses, fail_losses.",
+    "chance_start": 0.35,
+    "chance_round": 0.3,
+    "max": 2,
+    "list": [
+      {
+        "id": "fog",
+        "phase": "start",
+        "weight": 2,
+        "seasons": [
+          "autumn",
+          "spring"
+        ],
+        "title": "Густий туман",
+        "text": "На світанку поле затягло густим туманом: розвідка не бачить ворожих лав, зате засідка тепер страшніша.",
+        "intel_fog": true,
+        "ours": {
+          "ambush": 1.3
+        },
+        "theirs": {
+          "ambush": 1.3
+        }
+      },
+      {
+        "id": "rain",
+        "phase": "start",
+        "weight": 2,
+        "seasons": [
+          "spring",
+          "summer",
+          "autumn"
+        ],
+        "title": "Злива",
+        "text": "Уночі пройшла злива: порох у гарматах і рушницях відсирів, кінь грузне в багні.",
+        "ours": {
+          "artillery": 0.6,
+          "charge": 0.85
+        },
+        "theirs": {
+          "artillery": 0.6,
+          "charge": 0.85
+        }
+      },
+      {
+        "id": "heat",
+        "phase": "start",
+        "weight": 1,
+        "seasons": [
+          "summer"
+        ],
+        "title": "Спека",
+        "text": "Пекуче сонце й спрага виснажують піших: натиск дається важко, і втрати вже до бою.",
+        "our_losses": 0.3,
+        "ours": {
+          "assault": 0.85
+        },
+        "theirs": {
+          "assault": 0.85
+        }
+      },
+      {
+        "id": "frost",
+        "phase": "start",
+        "weight": 1,
+        "seasons": [
+          "winter"
+        ],
+        "title": "Лютий мороз",
+        "text": "Мороз такий, що руки примерзають до мушкетів; кінь ковзає на кризі.",
+        "ours": {
+          "charge": 0.8
+        },
+        "theirs": {
+          "charge": 0.8
+        },
+        "our_losses": 0.2
+      },
+      {
+        "id": "defector",
+        "phase": "start",
+        "weight": 1.5,
+        "title": "Перебіжчик",
+        "text": "До табору прибіг перебіжчик із ворожого війська: розповідає, що задумав ворог, і береться провести сотні балкою в тил.",
+        "intel_exact": true,
+        "order": {
+          "text": "Ударити в тил стежкою перебіжчика",
+          "hint": "Успіх 65 %: лінія +30 і великі ворожі втрати. Якщо це пастка — лінія −20.",
+          "chance": 0.65,
+          "win": 30,
+          "fail": -20,
+          "win_enemy_losses": 1.0,
+          "fail_losses": 0.8
+        }
+      },
+      {
+        "id": "blessing",
+        "phase": "start",
+        "weight": 1,
+        "title": "Благословення",
+        "text": "Полковий священник обходить лави з хрестом і кропилом; козаки співають «Боже, царю небесний».",
+        "morale": 4
+      },
+      {
+        "id": "enemy_late",
+        "phase": "start",
+        "weight": 1.5,
+        "title": "Ворог забарився",
+        "text": "Розвідка доносить: частина ворожого війська ще в дорозі. Б'ємося з тими, хто прийшов.",
+        "enemy_mult": 0.85
+      },
+      {
+        "id": "ally_late",
+        "phase": "start",
+        "weight": 1,
+        "needs_ally": true,
+        "title": "Союзники спізнюються",
+        "text": "Союзне військо стало табором за кілька миль і не поспішає: пів сили ще не на полі.",
+        "ally_mult": 0.5
+      },
+      {
+        "id": "zaporozhians",
+        "phase": "start",
+        "weight": 1,
+        "sich_min": 40,
+        "title": "Ватага запорожців",
+        "text": "Напередодні бою надійшла ватага запорожців-охочих: «Де бій, там і ми!»",
+        "ally_add": 2
+      },
+      {
+        "id": "colonel_charge",
+        "phase": "round",
+        "weight": 2,
+        "title": "Полковник веде сотні",
+        "text": "Полковник сам повів сотні в контратаку, і ворожа лава подалася.",
+        "line": 12
+      },
+      {
+        "id": "panic",
+        "phase": "round",
+        "weight": 1.5,
+        "line_max": 0,
+        "title": "Паніка в обозі",
+        "text": "У обозі хтось крикнув, що ворог зайшов з тилу: челядь кинулася тікати, лави захиталися.",
+        "line": -10,
+        "our_losses": 0.3
+      },
+      {
+        "id": "enemy_wounded",
+        "phase": "round",
+        "weight": 1,
+        "title": "Поранено ворожого воєводу",
+        "text": "Козацька куля влучила у ворожого воєводу: його винесли з поля, і накази у ворога плутаються.",
+        "line": 15,
+        "enemy_losses": 0.5
+      },
+      {
+        "id": "colonel_killed",
+        "phase": "round",
+        "weight": 1,
+        "title": "Загинув полковник",
+        "text": "Упав, пробитий кулею, один із полковників. Козаки б'ються люто, але без нього лава слабне.",
+        "line": -8,
+        "morale": -3
+      },
+      {
+        "id": "our_powder",
+        "phase": "round",
+        "weight": 1,
+        "our_tactic": "artillery",
+        "title": "Вибухнув пороховий віз",
+        "text": "Біля наших гармат вибухнув пороховий віз: убиті пушкарі, гармати змовкли.",
+        "line": -10,
+        "our_losses": 0.5,
+        "ours": {
+          "artillery": 0.7
+        }
+      },
+      {
+        "id": "enemy_powder",
+        "phase": "round",
+        "weight": 1,
+        "title": "Вибух у ворожому таборі",
+        "text": "Наше ядро влучило у ворожий пороховий віз: вибух розкидав обоз.",
+        "line": 12,
+        "enemy_losses": 0.8
+      },
+      {
+        "id": "wind",
+        "phase": "round",
+        "weight": 1,
+        "title": "Вітер у лице ворогові",
+        "text": "Повернув вітер: пороховий дим застеляє ворожі лави, їхні пушкарі б'ють навмання.",
+        "ours": {
+          "artillery": 1.2
+        },
+        "theirs": {
+          "artillery": 0.8
+        }
+      },
+      {
+        "id": "night_sortie",
+        "phase": "round",
+        "weight": 1,
+        "title": "Нічна вилазка",
+        "text": "Смеркає. Сотники просяться вночі вдарити по ворожому табору, поки там варять кашу.",
+        "order": {
+          "text": "Нічна вилазка на ворожий табір",
+          "hint": "Успіх 55 %: лінія +25. Невдача — лінія −15 і втрати.",
+          "chance": 0.55,
+          "win": 25,
+          "fail": -15,
+          "win_enemy_losses": 0.6,
+          "fail_losses": 0.6
+        }
+      },
+      {
+        "id": "reinforcement",
+        "phase": "round",
+        "weight": 1,
+        "line_max": 10,
+        "title": "Надійшла сотня",
+        "text": "На поміч надійшла сотня з ближнього містечка, що відстала в поході.",
+        "line": 6,
+        "ally_add": 1
+      }
+    ]
   }
 }

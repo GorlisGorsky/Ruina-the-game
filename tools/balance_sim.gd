@@ -159,6 +159,11 @@ func _battle_order(g: RuinaGame, ev: Dictionary, avail: Array) -> int:
 	var best := -1
 	var best_score := -1e9
 	for i: int in avail:
+		if opts[i].has("incident_order"):
+			if 1.0 > best_score:
+				best_score = 1.0
+				best = i
+			continue
 		var tid := str(opts[i].get("tactic", ""))
 		if tid == "":
 			continue

@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip", "test_council", "test_council_events", "test_estates", "test_buildings", "test_negative_money", "test_campaign_armies", "test_arms_and_customs", "test_weariness_and_allies", "test_capitals_09", "test_hetmans_09", "test_season_pools"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip", "test_council", "test_council_events", "test_estates", "test_buildings", "test_negative_money", "test_campaign_armies", "test_arms_and_customs", "test_weariness_and_allies", "test_capitals_09", "test_hetmans_09", "test_season_pools", "test_battle_incidents"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -347,7 +347,9 @@ func test_battles() -> bool:
 	check(not g.option_available(g.current_event(), ids.find("ambush")), "засідка потребує моралі ≥ 50")
 	check(not g.option_available(g.current_event(), ids.find("artillery")), "гармати потребують вишколу")
 	g.event_queue.clear()
-	# Тактика, що б'є задум ворога, зсуває лінію на нашу користь
+	# Тактика, що б'є задум ворога, зсуває лінію на нашу користь (без випадкових подій бою)
+	var saved_inc: Variant = d.battles.get("incidents", {})
+	d.battles["incidents"] = {}
 	var better := 0
 	for i in 40:
 		var g2 := RuinaGame.new(d)
@@ -377,6 +379,7 @@ func test_battles() -> bool:
 		if float(g2.current_event()["battle"].get("line", 0)) > float(g3.current_event()["battle"].get("line", 0)):
 			better += 1
 	check(better >= 38, "контртактика краща за слабку (%d з 40)" % better)
+	d.battles["incidents"] = saved_inc
 	# Ворожа Січ послаблює військо
 	var b := {"enemy": 10}
 	g.stats["sich"] = 50.0
@@ -2147,4 +2150,34 @@ func test_season_pools() -> bool:
 			g.end_year()
 	check(max_in_season <= 1, "щонайбільше один сезонний лист за сезон")
 	check(seen.size() >= 15, "за 6 партій трапилося щонайменше 15 різних сезонних листів (%d)" % seen.size())
+	return true
+
+
+## 0.9: випадкові події бою — трапляються, міняють бій, додатковий наказ розв'язується.
+func test_battle_incidents() -> bool:
+	var d := _data()
+	var seen := {}
+	var orders := 0
+	for i in 300:
+		var g := RuinaGame.new(d)
+		g.start("bohun", "chyhyryn", 500 + i)
+		g.event_queue.clear()
+		g.season = i % 4
+		var ev := g.battle_event({"enemy": 12, "enemy_side": "poland", "win": {"glory": 2}, "loss": {}}, "Пробний бій")
+		g.event_queue.push_front(ev)
+		var guard := 0
+		while not g.event_queue.is_empty() and str(g.current_event().get("id", "")) == "battle" and guard < 6:
+			guard += 1
+			var cur := g.current_event()
+			var inc: Dictionary = (cur["battle"] as Dictionary).get("incident", {})
+			if not inc.is_empty():
+				seen[inc["id"]] = true
+			var pick := 0
+			for k in (cur["options"] as Array).size():
+				if (cur["options"][k] as Dictionary).has("incident_order"):
+					pick = k
+					orders += 1
+			g.choose_option(pick)
+	check(seen.size() >= 12, "у 300 боях трапилося щонайменше 12 різних несподіванок (%d)" % seen.size())
+	check(orders > 0, "додатковий наказ із несподіванки можна віддати")
 	return true

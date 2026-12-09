@@ -1060,7 +1060,88 @@ func battle_event(b: Dictionary, title: String) -> Dictionary:
 	battle["title"] = title
 	battle["enemy_plan"] = _enemy_tactic(battle)
 	battle["intel"] = _scout(battle)
+	_battle_incident(battle, "start")
 	return _battle_round_event(battle)
+
+
+## Випадкова подія бою (data/battles.json incidents): туман, злива, перебіжчик, загибель полковника…
+## Діє одразу (лінія, втрати, сила) або до кінця бою (множники тактик); може дати додатковий наказ.
+func _battle_incident(b: Dictionary, phase_id: String) -> void:
+	b.erase("incident")
+	var inc: Dictionary = data.battles.get("incidents", {})
+	if int(b.get("incident_count", 0)) >= int(inc.get("max", 2)):
+		return
+	if rng.randf() >= float(inc.get("chance_" + phase_id, 0.3)):
+		return
+	var pool: Array = []
+	var total := 0.0
+	var used: Array = b.get("incidents_used", [])
+	for it: Dictionary in inc.get("list", []):
+		if str(it.get("phase", "")) != phase_id or used.has(it["id"]) or not _incident_fits(it, b):
+			continue
+		pool.append(it)
+		total += float(it.get("weight", 1.0))
+	if pool.is_empty():
+		return
+	var r := rng.randf() * total
+	var pick: Dictionary = pool[-1]
+	for it: Dictionary in pool:
+		r -= float(it.get("weight", 1.0))
+		if r <= 0.0:
+			pick = it
+			break
+	used.append(pick["id"])
+	b["incidents_used"] = used
+	b["incident_count"] = int(b.get("incident_count", 0)) + 1
+	b["line"] = clampf(float(b.get("line", 0)) + float(pick.get("line", 0)), -100.0, 100.0)
+	b["our_losses"] = float(b.get("our_losses", 0)) + float(pick.get("our_losses", 0))
+	b["enemy_losses"] = float(b.get("enemy_losses", 0)) + float(pick.get("enemy_losses", 0))
+	if pick.has("enemy_mult"):
+		b["enemy_value"] = float(b.get("enemy_value", 10)) * float(pick["enemy_mult"])
+	if pick.has("ally_mult"):
+		b["ally"] = float(b.get("ally", 0)) * float(pick["ally_mult"])
+	if pick.has("ally_add"):
+		b["ally"] = float(b.get("ally", 0)) + float(pick["ally_add"])
+	if pick.has("morale"):
+		add_stat("morale", float(pick["morale"]))
+	if bool(pick.get("intel_exact", false)):
+		b["intel"] = [str(b.get("enemy_plan", ""))]
+	if bool(pick.get("intel_fog", false)) and (b.get("intel", []) as Array).size() == 1:
+		var others: Array = []
+		for t: Dictionary in battle_tactics():
+			if t["id"] != b.get("enemy_plan", ""):
+				others.append(t["id"])
+		b["intel"] = [b["enemy_plan"], others[rng.randi_range(0, others.size() - 1)]]
+		(b["intel"] as Array).shuffle()
+	for side: String in ["ours", "theirs"]:
+		var m: Dictionary = b.get("inc_" + side, {})
+		for tid: String in (pick.get(side, {}) as Dictionary):
+			m[tid] = float(m.get(tid, 1.0)) * float(pick[side][tid])
+		b["inc_" + side] = m
+	b["incident"] = {"title": pick.get("title", ""), "text": pick.get("text", ""), "order": pick.get("order", {}), "id": pick["id"]}
+	log_line("[i]У бою: %s.[/i]" % str(pick.get("title", "")).to_lower())
+
+
+func _incident_fits(it: Dictionary, b: Dictionary) -> bool:
+	if it.has("enemy_sides") and not (it["enemy_sides"] as Array).has(str(b.get("enemy_side", ""))):
+		return false
+	if it.has("terrains") and not (it["terrains"] as Array).has(str(b.get("terrain", ""))):
+		return false
+	if it.has("seasons") and not (it["seasons"] as Array).has(season_id()):
+		return false
+	if it.has("line_min") and float(b.get("line", 0)) < float(it["line_min"]):
+		return false
+	if it.has("line_max") and float(b.get("line", 0)) > float(it["line_max"]):
+		return false
+	if bool(it.get("needs_ally", false)) and float(b.get("ally", 0)) <= 0.0:
+		return false
+	if it.has("sich_min") and stat("sich") < float(it["sich_min"]):
+		return false
+	if it.has("our_tactic"):
+		var hist: Array = b.get("history", [])
+		if hist.is_empty() or str((hist[-1] as Dictionary).get("ours", "")) != str(it["our_tactic"]):
+			return false
+	return true
 
 
 ## Місцевість бою: полк, де б'ються, або чужі землі; фортеця — коли захищаємо фортечний полк.
@@ -1201,6 +1282,9 @@ func _battle_round_event(battle: Dictionary) -> Dictionary:
 		var last: Dictionary = (battle.get("history", []) as Array)[-1]
 		lines.append(str(last.get("text", "")))
 		lines.append("Втрати досі: наші %.1f тис., ворожі %.1f тис." % [float(battle.get("our_losses", 0)), float(battle.get("enemy_losses", 0))])
+	var incident: Dictionary = battle.get("incident", {})
+	if not incident.is_empty():
+		lines.append("\n[b]Несподіванка — %s.[/b] %s" % [str(incident.get("title", "")).to_lower(), incident.get("text", "")])
 	lines.append("\n" + battle_line_text(float(battle.get("line", 0))))
 	var intel: Array = battle.get("intel", [])
 	var tnames: PackedStringArray = []
@@ -1222,6 +1306,9 @@ func _battle_round_event(battle: Dictionary) -> Dictionary:
 		if not reqs.is_empty():
 			opt["requires"] = reqs
 		options.append(opt)
+	var extra: Dictionary = incident.get("order", {})
+	if not extra.is_empty():
+		options.append({"text": extra.get("text", ""), "hint": extra.get("hint", ""), "incident_order": incident.get("id", "")})
 	for o: Dictionary in bt.get("orders", []):
 		options.append({"text": o.get("text", ""), "hint": o.get("hint", ""), "order": o.get("id", "")})
 	return {
@@ -1246,6 +1333,11 @@ func _tactic_hint(t: Dictionary, battle: Dictionary) -> String:
 		parts.append("наш рід війська сприяє (+%d %%)" % roundi((am - 1.0) * 100))
 	elif am < 0.99:
 		parts.append("бракує свого роду війська (−%d %%)" % roundi((1.0 - am) * 100))
+	var im := float((battle.get("inc_ours", {}) as Dictionary).get(str(t["id"]), 1.0))
+	if im > 1.01:
+		parts.append("несподіванка сприяє (+%d %%)" % roundi((im - 1.0) * 100))
+	elif im < 0.99:
+		parts.append("несподіванка заважає (−%d %%)" % roundi((1.0 - im) * 100))
 	var tm := _terrain_mult(t, battle)
 	if tm > 1.01:
 		parts.append("місцевість сприяє (+%d %%)" % roundi((tm - 1.0) * 100))
@@ -1341,6 +1433,9 @@ func _resolve_battle(ev: Dictionary, index: int) -> void:
 			key = "loss"  # відступ з програного поля — це поразка
 		_finish_battle(ev, b, key, losses, "відступ")
 		return
+	if opt.has("incident_order"):
+		_resolve_incident_order(ev, b)
+		return
 	var ours_id := str(opt.get("tactic", "assault"))
 	var theirs_id := str(b.get("enemy_plan", "assault"))
 	var ours_t := _tactic(ours_id)
@@ -1349,6 +1444,8 @@ func _resolve_battle(ev: Dictionary, index: int) -> void:
 	var ours := our_strength(b) * _terrain_mult(ours_t, b) * Campaign.arm_mult(self, ours_id, "ours") * (1.0 + step * (roll("2d6") - 7.0))
 	var enemy_now := maxf(float(b.get("enemy_value", 10)) - float(b.get("enemy_losses", 0)), 0.5)
 	var theirs := enemy_now * _terrain_mult(theirs_t, b) * Campaign.arm_mult(self, theirs_id, str(b.get("enemy_side", ""))) * (1.0 + step * (roll("2d6") - 7.0))
+	ours *= float((b.get("inc_ours", {}) as Dictionary).get(ours_id, 1.0))
+	theirs *= float((b.get("inc_theirs", {}) as Dictionary).get(theirs_id, 1.0))
 	var verdict := "even"
 	if (ours_t.get("beats", []) as Array).has(theirs_id):
 		ours *= _brule("counter_win", 1.35)
@@ -1378,6 +1475,27 @@ func _resolve_battle(ev: Dictionary, index: int) -> void:
 		_:
 			text += "Билися на рівних (%+d)." % roundi(shift)
 	(b["history"] as Array).append({"ours": ours_id, "theirs": theirs_id, "shift": shift, "text": text})
+	_battle_after_round(ev, b, ours_id)
+
+
+## Додатковий наказ із випадкової події бою: кидок на успіх замість звичайного раунду.
+func _resolve_incident_order(ev: Dictionary, b: Dictionary) -> void:
+	var order: Dictionary = (b.get("incident", {}) as Dictionary).get("order", {})
+	var ok := rng.randf() < float(order.get("chance", 0.5))
+	var shift := float(order.get("win" if ok else "fail", 0))
+	b["line"] = clampf(float(b.get("line", 0)) + shift, -100.0, 100.0)
+	if ok:
+		b["enemy_losses"] = float(b.get("enemy_losses", 0)) + float(order.get("win_enemy_losses", 0))
+	else:
+		b["our_losses"] = float(b.get("our_losses", 0)) + float(order.get("fail_losses", 0))
+	var text := "Раунд %d: «%s» — %s (%+d)." % [int(b["round"]), order.get("text", ""), "вдалося!" if ok else "не вдалося, ворог чекав", roundi(shift)]
+	(b["history"] as Array).append({"ours": "", "theirs": "", "shift": shift, "text": text})
+	_battle_after_round(ev, b, "")
+
+
+## Після раунду: чи бій скінчено, або наступний раунд (з можливою несподіванкою).
+func _battle_after_round(ev: Dictionary, b: Dictionary, ours_id: String) -> void:
+	b.erase("incident")
 	var line := float(b["line"])
 	var rounds := int(_brule("rounds", 3))
 	var brk := _brule("break_line", 60)
@@ -1386,6 +1504,7 @@ func _resolve_battle(ev: Dictionary, index: int) -> void:
 		b["round"] = int(b["round"]) + 1
 		b["enemy_plan"] = _enemy_tactic(b)
 		b["intel"] = _scout(b)
+		_battle_incident(b, "round")
 		event_queue.push_front(_battle_round_event(b))
 		return
 	var key := "draw"
