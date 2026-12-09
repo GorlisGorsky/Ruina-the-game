@@ -15,22 +15,30 @@ func _run() -> void:
 	var game := RuinaGame.new(session.data)
 	game.start("vyhovsky", "chyhyryn", 7)
 	session.game = game
+	session.settings["tutorial"] = true
+	session.settings["tutorial_seen"] = []
 	change_scene_to_file("res://scenes/game.tscn")
 	await process_frame
 	await process_frame
 	var screen := current_scene
+	for k in 3:
+		await _shot("00-coach-letters-%d" % k)
+		if screen._coach != null: screen._coach._advance()
 	await _shot("01-letter-drawer")
 	for sc in screen._letter.find_children("*", "ScrollContainer", true, false):
 		sc.scroll_vertical = 10000
 	await _shot("01b-letter-answers")
-	screen._set_drawer(false)
-	await _shot("02-drawer-closed")
+	screen._letter.closed.emit()
+	await _shot("02-letter-folded")
 	screen._on_regiment_pressed("kyiv")
 	await _shot("03-card-events")
 	while game.phase() == "events":
 		var ev := game.current_event()
 		if game.option_available(ev, 0): game.choose_option(0)
 		else: game.event_queue.pop_front()
+	for k in 4:
+		await _shot("00-coach-orders-%d" % k)
+		if screen._coach != null: screen._coach._advance()
 	await _shot("04-report")
 	screen._on_regiment_pressed("chyhyryn")
 	await _shot("05-card-capital")

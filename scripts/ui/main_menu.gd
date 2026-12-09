@@ -186,3 +186,13 @@ func _add_sound_settings() -> void:
 		Session.save_settings()
 		Audio.apply_settings())
 	_box.add_child(mute)
+	var tips := CheckButton.new()
+	tips.text = "Поради для новачка"
+	tips.tooltip_text = "Підказки по кроках у першій партії. Увімкнути знову — поради покажуться ще раз."
+	tips.button_pressed = bool(Session.settings.get("tutorial", true))
+	tips.toggled.connect(func(on: bool) -> void:
+		Session.settings["tutorial"] = on
+		if on:
+			Session.settings["tutorial_seen"] = []
+		Session.save_settings())
+	_box.add_child(tips)

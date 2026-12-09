@@ -79,6 +79,7 @@ var _drawer_open: bool = true
 var _drawer_tween: Tween
 var _sheet_tween: Tween
 var _card_full: bool = false
+var _coach: Coach
 ## Перше натискання «Завершити рік» з невитраченою владою лише попереджає.
 var _confirm_end: bool = false
 ## Графік партії над літописом.
@@ -160,9 +161,8 @@ func _ready() -> void:
 
 func _on_end_year() -> void:
 	if game.phase() == "events":
-		tabs.current_tab = 0
 		_letter_hidden = false
-		_set_drawer(true)
+		_refresh_letter("events")
 		return
 	var left := _available_total()
 	if not _confirm_end and game.power_points > 0 and left > 0:
@@ -441,15 +441,17 @@ func _refresh() -> void:
 		if w != "foreign":
 			_fill_actions(w)
 
-	# Нові листи сезону відкривають карту й шухляду; після останнього листа в шухляді — звіт канцелярії.
+	# Нові листи сезону: лист по центру, шухляда схована. Після останнього листа в шухляді — звіт канцелярії.
 	if phase != _last_phase:
-		if phase != "orders":
-			tabs.current_tab = 0
-		if tabs.current_tab == 0:
+		if phase == "events":
+			_letter_hidden = false
+			_set_drawer(false, true)
+		elif tabs.current_tab == 0:
 			_set_drawer(true)
 	_last_phase = phase
 	_update_seal_tabs(phase)
 	_refresh_letter(phase)
+	_maybe_coach.call_deferred()
 	# Під час листів печатка не завершує сезон, а відкриває шухляду з листами.
 	end_year_button.disabled = phase == "over"
 	_confirm_end = false
@@ -529,32 +531,32 @@ func _show_event(_ev: Dictionary) -> void:
 	year_box.add_child(open)
 
 
-## Лист поточної події — у лівій шухляді. Нова подія відкриває шухляду знову.
+## Лист поточної події — по центру над картою (HUD і печатки видно). «Згорнути» ховає його
+## в язичок біля лівого краю: можна пройтися вкладками й повернутися до листа.
 func _refresh_letter(phase: String) -> void:
 	var ev := game.current_event() if phase == "events" else {}
 	var id := str(ev.get("id", ""))
 	if id != _letter_event_id and id != "":
 		_letter_hidden = false
-		if not _drawer_open and tabs.current_tab == 0:
-			_set_drawer(true)
 	_letter_event_id = id
-	report_panel.visible = ev.is_empty()
-	if ev.is_empty():
+	report_panel.visible = true
+	if ev.is_empty() or _letter_hidden:
 		if _letter != null:
 			_letter.queue_free()
 			_letter = null
 		_update_handle()
 		return
-	if id != _letter_sound_id and _drawer_open:
+	if id != _letter_sound_id:
 		_letter_sound_id = id
 		Audio.play_sfx("letter_open")
 	if _letter == null:
-		_letter = LetterView.new(true)
+		_hide_card()
+		_letter = LetterView.new()
 		_letter.option_chosen.connect(_on_letter_option)
 		_letter.closed.connect(func() -> void:
 			_letter_hidden = true
-			_set_drawer(false))
-		drawer_box.add_child(_letter)
+			_refresh_letter(game.phase()))
+		letter_layer.add_child(_letter)
 	_letter.show_event(game, ev)
 	_update_handle()
 
@@ -827,10 +829,12 @@ func _build_layout() -> void:
 		drawer_handle.add_theme_color_override(k, LetterView.seal_color("chancery").lightened(0.15))
 	card_title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	drawer_handle.pressed.connect(func() -> void:
-		_letter_hidden = false
 		_hide_card()
-		_set_drawer(true)
-		_refresh_letter(game.phase()))
+		if game.phase() == "events":
+			_letter_hidden = false
+			_refresh_letter("events")
+		else:
+			_set_drawer(true))
 	%CardClose.pressed.connect(_hide_card)
 	%CardClose.tooltip_text = "Закрити картку полку"
 	%CardMore.tooltip_text = "Усе про полк: будови, особливості, столиця"
@@ -842,7 +846,15 @@ func _build_layout() -> void:
 
 
 func _on_seal_tab(i: int) -> void:
+	if _letter != null:
+		# Під час листа печатка відкриває розділ, а лист згортається в язичок.
+		_letter_hidden = true
+		_refresh_letter(game.phase())
 	if i == 0 and tabs.current_tab == 0:
+		if game.phase() == "events":
+			_letter_hidden = false
+			_refresh_letter("events")
+			return
 		# Повторний дотик до «Карти» — шухляда то відкривається, то ховається.
 		_set_drawer(not _drawer_open)
 		return
@@ -890,9 +902,6 @@ func _set_drawer(open: bool, quick: bool = false) -> void:
 		_drawer_tween.tween_property(drawer, "position:x", target, 0.24)
 		if not open:
 			_drawer_tween.tween_callback(func() -> void: drawer.visible = false)
-	if open and _letter != null and _letter_event_id != _letter_sound_id:
-		_letter_sound_id = _letter_event_id
-		Audio.play_sfx("letter_open")
 	_update_handle()
 
 
@@ -900,7 +909,10 @@ func _set_drawer(open: bool, quick: bool = false) -> void:
 func _update_handle() -> void:
 	if drawer_handle == null or game == null:
 		return
-	drawer_handle.visible = not _drawer_open and tabs.current_tab == 0
+	if game.phase() == "events":
+		drawer_handle.visible = _letter == null
+	else:
+		drawer_handle.visible = not _drawer_open and tabs.current_tab == 0
 	if game.phase() == "events":
 		var n := game.event_queue.size()
 		drawer_handle.text = "%d\n%s" % [n, RuinaGame.plural(n, "лист", "листи", "листів")]
@@ -950,14 +962,14 @@ func _show_overview() -> void:
 	if sdesc.size() == 4:
 		lines.append("[i]%s[/i]" % sdesc[game.season])
 	lines.append("")
-	lines.append("[b]Очок влади:[/b] %d. Розпорядження розкладено по вікнах:" % game.power_points)
+	lines.append("[b]Очок влади:[/b] %d. Розпорядження — у розділах (печатки внизу):" % game.power_points)
 	var tab_list: Array = data.windows.get("tabs", [])
 	for i in range(1, tab_list.size()):
 		var id: String = tab_list[i]["id"]
 		if id == "council":
-			lines.append("• %s — урядники й доручення, без очок влади" % tab_list[i]["title"])
+			lines.append("• %s — урядники й доручення, без очок влади" % _tab_caption(i))
 			continue
-		lines.append("• %s — доступно %d" % [tab_list[i]["title"], _available_count(id)])
+		lines.append("• %s — доступно %d" % [_tab_caption(i), _available_count(id)])
 	lines.append("")
 	lines.append("[b]Прогноз на кінець сезону[/b] [i](якщо нічого не робити)[/i]:")
 	var fc := game.forecast()
@@ -972,6 +984,13 @@ func _show_overview() -> void:
 		for w in warnings:
 			lines.append("• " + w)
 	_add_text(year_box, "\n".join(lines))
+
+
+## Назва розділу так, як на печатці внизу (і повна в дужках).
+func _tab_caption(i: int) -> String:
+	if i < SEAL_TABS.size():
+		return "[b]%s[/b] (%s)" % [SEAL_TABS[i][0], str(SEAL_TABS[i][2]).to_lower()]
+	return ""
 
 
 func _warnings() -> PackedStringArray:
@@ -1789,3 +1808,58 @@ func _pulse_end_button(on: bool) -> void:
 	_end_pulse.tween_property(end_year_button, "scale", Vector2(1.04, 1.04), 0.7).set_trans(Tween.TRANS_SINE)
 	_end_pulse.tween_property(end_year_button, "scale", Vector2.ONE, 0.7).set_trans(Tween.TRANS_SINE)
 	_end_pulse.tween_interval(1.2)
+
+
+# ---------------------------------------------------------------- порадник
+
+## Поради першої партії (data/tutorial.json): листи — коли відкрито перший лист, розпорядження — у першу фазу наказів.
+func _maybe_coach() -> void:
+	if _coach != null or not bool(Session.settings.get("tutorial", true)):
+		return
+	var group := ""
+	match game.phase():
+		"events":
+			if _letter != null:
+				group = "letters"
+		"orders":
+			group = "orders"
+	var seen: Array = Session.settings.get("tutorial_seen", [])
+	if group == "" or seen.has(group):
+		return
+	var steps: Array = data.tutorial.get("groups", {}).get(group, [])
+	if steps.is_empty():
+		return
+	seen = seen.duplicate()
+	seen.append(group)
+	Session.settings["tutorial_seen"] = seen
+	Session.save_settings()
+	if group == "orders":
+		tabs.current_tab = 0
+		_set_drawer(true, true)
+	_coach = Coach.new()
+	_coach.target_rect = _coach_rect
+	_coach.finished.connect(func() -> void: _coach = null)
+	add_child(_coach)
+	_coach.start(steps)
+
+
+## Що підсвітити для кроку порадника (у координатах екрана).
+func _coach_rect(target: String) -> Rect2:
+	match target:
+		"letter":
+			if _letter != null and _letter.get_child_count() > 1:
+				return (_letter.get_child(1) as Control).get_global_rect().intersection(letter_layer.get_global_rect())
+		"hud":
+			return resources_label.get_global_rect().merge(%RulerPortrait.get_global_rect()).grow_individual(0, 4, 0, 4)
+		"portrait":
+			return year_label.get_global_rect().merge(ruler_portrait.get_global_rect())
+		"report":
+			return Rect2(Vector2(0, drawer.global_position.y), drawer.size)
+		"tabs":
+			return seal_tabs.get_global_rect()
+		"map":
+			_set_drawer(false, true)
+			return map_view.get_global_rect()
+		"end":
+			return end_year_button.get_global_rect()
+	return Rect2()

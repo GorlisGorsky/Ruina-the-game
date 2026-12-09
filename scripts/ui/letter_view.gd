@@ -39,18 +39,22 @@ func _init(drawer: bool = false) -> void:
 		dim.color = Color(0.12, 0.07, 0.02, 0.55)
 		dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		add_child(dim)
-		var center := CenterContainer.new()
-		center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		add_child(center)
-		sheet.custom_minimum_size = Vector2(760, 660)
-		center.add_child(sheet)
+		# Аркуш по центру, на всю висоту між HUD і печатками.
+		sheet.anchor_left = 0.5
+		sheet.anchor_right = 0.5
+		sheet.anchor_bottom = 1.0
+		sheet.offset_left = -420
+		sheet.offset_right = 420
+		sheet.offset_top = 6
+		sheet.offset_bottom = -6
+		add_child(sheet)
 	var style := StyleBoxTexture.new()
 	style.texture = PAPER
 	style.set_texture_margin_all(48)
 	style.content_margin_left = 44 if drawer else 54
 	style.content_margin_right = 40 if drawer else 54
-	style.content_margin_top = 26 if drawer else 34
-	style.content_margin_bottom = 18 if drawer else 22
+	style.content_margin_top = 26
+	style.content_margin_bottom = 18
 	sheet.add_theme_stylebox_override("panel", style)
 	_box = VBoxContainer.new()
 	_box.add_theme_constant_override("separation", 6)
