@@ -80,6 +80,12 @@ var council_ready: bool = false
 var council_debt: float = 0.0
 ## 0.9: рік останньої особистої події урядників за видом (service, estate, …) — щоб не повторювались.
 var council_event_years: Dictionary = {}
+## Лічильники партії для статистики й бот-симуляції: битви, війни, облоги, міста, несподіванки.
+var tally: Dictionary = {}
+
+
+func tally_add(key: String, n: float = 1.0) -> void:
+	tally[key] = float(tally.get(key, 0.0)) + n
 ## Ласка станів (Estates): стан -> 0–100; надані привілеї: id -> рік.
 var favour: Dictionary = {}
 var privileges: Dictionary = {}
@@ -1120,6 +1126,7 @@ func _battle_incident(b: Dictionary, phase_id: String) -> void:
 		for tid: String in (pick.get(side, {}) as Dictionary):
 			m[tid] = float(m.get(tid, 1.0)) * float(pick[side][tid])
 		b["inc_" + side] = m
+	tally_add("incident")
 	b["incident"] = {"title": pick.get("title", ""), "text": pick.get("text", ""), "order": pick.get("order", {}), "id": pick["id"]}
 	log_line("[i]У бою: %s.[/i]" % str(pick.get("title", "")).to_lower())
 
@@ -1539,6 +1546,15 @@ func _finish_battle(ev: Dictionary, b: Dictionary, key: String, losses: float, l
 		"retreat":
 			outcome = "retreat"
 	add_stat("army", -losses)
+	var force := str(b.get("force", "hetman"))
+	if force == "":
+		force = "hetman"
+	var side := str(b.get("enemy_side", "?"))
+	tally_add("battle")
+	tally_add("battle_" + key)
+	tally_add("battle_%s_%s" % [force, outcome])
+	tally_add("battle_vs_%s_%s" % [side, outcome])
+	tally_add("battle_our_losses", losses)
 	Campaign.arms_after_battle(self, key, losses)
 	if outcome == "win":
 		add_stat("battles_won", 1)
@@ -2461,6 +2477,8 @@ func clear_flag(f: String) -> void:
 	flags.erase(f)
 	if f.begins_with("war_"):
 		var p := f.trim_prefix("war_")
+		tally_add("war_end_%s" % ("won" if int(war_score.get(p, 0)) > 0 else ("lost" if int(war_score.get(p, 0)) < 0 else "even")))
+		tally_add("war_years_" + p, float(year - int(war_started.get(p, year))))
 		war_score.erase(p)
 		war_started.erase(p)
 		war_goal.erase(p)
@@ -2470,6 +2488,8 @@ func clear_flag(f: String) -> void:
 func _start_war(power: String) -> void:
 	war_score[power] = 0
 	war_started[power] = year
+	tally_add("war")
+	tally_add("war_" + power)
 	war_goal[power] = "defend"
 	var treaties: Dictionary = data.diplomacy.get("treaties", {})
 	for t: String in treaties:
@@ -3341,6 +3361,7 @@ func describe_battle(b: Dictionary) -> String:
 # ---------------------------------------------------------------- окупація й бунти
 
 func _occupy(id: String, power: String) -> void:
+	tally_add("city_lost")
 	regiments[id]["owner"] = power
 	regiments[id]["rebel"] = false
 	add_stat("glory", float((Grip.r(self, "glory", {}) as Dictionary).get("occupied", -6)))
@@ -3350,6 +3371,7 @@ func _occupy(id: String, power: String) -> void:
 func _liberate(id: String) -> void:
 	if occupier(id) == "":
 		return
+	tally_add("city_regained")
 	regiments[id]["owner"] = PLAYER
 	regiments[id]["loyalty"] = maxi(int(regiments[id]["loyalty"]), 50)
 	add_stat("glory", float((Grip.r(self, "glory", {}) as Dictionary).get("liberated", 5)))
@@ -3359,6 +3381,7 @@ func _liberate(id: String) -> void:
 func _rebel(id: String, reason: String) -> void:
 	if not regiments.has(id) or regiments[id]["owner"] != PLAYER or id == capital_id or bool(regiments[id].get("rebel", false)):
 		return
+	tally_add("rebellion")
 	regiments[id]["rebel"] = true
 	regiments[id]["loyalty"] = mini(int(regiments[id]["loyalty"]), int(data.rules.get("regiment_status", {}).get("rebel_loyalty", 15)))
 	add_stat("army", -1)

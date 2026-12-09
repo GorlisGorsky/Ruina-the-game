@@ -683,6 +683,7 @@ static func siege_need_for(game: RuinaGame, power: String, id: String) -> int:
 static func _begin_siege(game: RuinaGame, a: Dictionary, id: String) -> void:
 	a["siege"] = 0
 	a["siege_need"] = siege_need_for(game, str(a["power"]), id)
+	game.tally_add("siege")
 	game.regiments[id]["siege"] = str(a["power"])
 	game.log_line("[b]Облога![/b] %s стало під %s." % [army_name(game, str(a["power"])), str(game.data.regiment(id).get("city_ins", ""))])
 	game.event_queue.append(siege_event(game, a, id))
