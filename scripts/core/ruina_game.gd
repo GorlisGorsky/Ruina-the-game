@@ -124,6 +124,8 @@ var rival_news: Dictionary = {}
 var pending_rebellions: Array = []
 var low_estate_years: int = 0
 var per_year_bonus: Dictionary = {}
+## Рівень складності (rules.difficulty): easy / normal / hard.
+var difficulty: String = "normal"
 ## Особиста мета гетьмана: "" — триває, "done" — досягнуто, "failed" — час минув.
 var goal_state: String = ""
 ## Лист про досягнуту мету (наступного року).
@@ -215,6 +217,7 @@ func start(character_id: String, capital: String, seed_value: int = -1) -> void:
 			per_year_bonus[base] = float(per_year_bonus.get(base, 0)) + float(capital_bonus[key])
 		else:
 			apply_effects({key: capital_bonus[key]})
+	apply_effects(difficulty_info().get("bonuses", {}))
 	Council.seat_start(self)
 	stats["grip"] = Grip.target(self)
 	_year_start()
@@ -513,15 +516,17 @@ func end_turn() -> void:
 ## множники *_mult перемножуються, прапорці — «або».
 func char_rule(key: String, default_value: Variant) -> Variant:
 	var v: Variant = (character.get("rules", {}) as Dictionary).get(key, default_value)
-	var cr := capital_rules()
-	if not cr.has(key):
-		return v
-	var c: Variant = cr[key]
-	if typeof(c) == TYPE_BOOL:
-		return bool(v) or bool(c)
-	if key.ends_with("_mult"):
-		return float(v) * float(c)
-	return float(v) + float(c)
+	for layer: Dictionary in [capital_rules(), difficulty_info().get("rules", {})]:
+		if not layer.has(key):
+			continue
+		var c: Variant = layer[key]
+		if typeof(c) == TYPE_BOOL:
+			v = bool(v) or bool(c)
+		elif key.ends_with("_mult"):
+			v = float(v) * float(c)
+		else:
+			v = float(v) + float(c)
+	return v
 
 
 ## Умовні правила гетьмана (characters.json conditional): діють, поки виконано умови if
@@ -551,6 +556,19 @@ func _compare(value: float, op: String, target: float) -> bool:
 		"<":
 			return value < target
 	return is_equal_approx(value, target)
+
+
+## Утримання війська понад реєстр: rules.army_muster.upkeep тис. зл. за кожну тисячу понад cap_per_regiment × полків.
+func army_upkeep() -> float:
+	var muster: Dictionary = data.rules.get("army_muster", {})
+	var cap := float(muster.get("cap_per_regiment", 2.0)) * TwoBanks.muster_regiments(self, controlled_count())
+	return maxf(stat("army") - cap, 0.0) * float(muster.get("upkeep", 0.0))
+
+
+## Опис рівня складності з rules.difficulty.levels.
+func difficulty_info() -> Dictionary:
+	var levels: Dictionary = (data.rules.get("difficulty", {}) as Dictionary).get("levels", {})
+	return levels.get(difficulty, levels.get("normal", {}))
 
 
 func capital_rules() -> Dictionary:
@@ -736,13 +754,19 @@ func year_parts() -> Dictionary:
 	var decline := int(rules.get("unity_decline_after_split", 5)) if split else int(rules.get("unity_decline", 3))
 	_part(parts, "unity", "Руїна" + (" після розколу" if split else ""), -decline)
 	_part(parts, "unity", "ім'я гетьмана", -float(char_rule("unity_decline_delta", 0)))
+	var pb: Dictionary = rules.get("peace_borders", {})
+	var calm := 0.0
+	for p: String in ["moscow", "poland", "crimea", "ottomans"]:
+		if stat(p) >= float(pb.get("from", 60)) and not at_war(p):
+			calm += float(pb.get("per_power", 0.5))
+	_part(parts, "unity", "мир на кордонах", minf(calm, float(pb.get("max", 2))))
 	var inc := income_breakdown()
-	var money_names := {"taxes": "податки з полків", "base": "митá й оренди", "upkeep": "утримання полків",
+	var money_names := {"army": "військо понад реєстр", "taxes": "податки з полків", "base": "митá й оренди", "upkeep": "утримання полків",
 		"mercenaries": "найманці", "cavalry": "кіннота", "war": "війни", "treaties": "договори", "relations": "дружба держав", "patron": "покровитель"}
 	for k: String in money_names:
 		_part(parts, "money", str(money_names[k]), float(inc.get(k, 0)))
 	var muster: Dictionary = rules.get("army_muster", {})
-	var regs := controlled_count()
+	var regs := TwoBanks.muster_regiments(self, controlled_count())
 	var room := float(muster.get("cap_per_regiment", 2.5)) * regs - stat("army")
 	_part(parts, "army", "козаки з полків", clampf(float(muster.get("per_regiment", 0.3)) * regs, 0.0, maxf(room, 0.0)))
 	var at_war := not active_wars().is_empty()
@@ -755,6 +779,9 @@ func year_parts() -> Dictionary:
 		_part(parts, "commoners", "московські воєводи", -2.0)
 	for key: String in per_year_bonus:
 		_part(parts, key, "гетьман і столиця", float(per_year_bonus[key]))
+	var dpy: Dictionary = difficulty_info().get("per_year", {})
+	for key: String in dpy:
+		_part(parts, key, "рівень складності", float(dpy[key]))
 	for c: Dictionary in active_conditionals():
 		for key: String in (c.get("per_year", {}) as Dictionary):
 			_part(parts, key, str(c.get("label", "гетьман")), float(c["per_year"][key]))
@@ -1054,6 +1081,8 @@ func battle_event(b: Dictionary, title: String) -> Dictionary:
 	var battle := b.duplicate(true)
 	var enemy := TwoBanks.rival_strength(self) if str(b.get("enemy", "")) == "rival" else float(b.get("enemy", 10))
 	enemy *= float(b.get("fortress_mult", 1.0))
+	enemy *= float((data.battles.get("enemy_quality", {}) as Dictionary).get(str(b.get("enemy_side", "")), 1.0))
+	enemy *= float(char_rule("enemy_strength_mult", 1.0))
 	battle["enemy_value"] = enemy
 	var treaty_allies := treaty_allies_for(str(b.get("enemy_side", "")))
 	var ally := float(b.get("ally", 0)) + float(treaty_allies.get("total", 0))
@@ -1069,6 +1098,11 @@ func battle_event(b: Dictionary, title: String) -> Dictionary:
 	battle["enemy_plan"] = _enemy_tactic(battle)
 	battle["intel"] = _scout(battle)
 	_battle_incident(battle, "start")
+	tally_add("battle_ratio_sum", our_strength(battle) / maxf(float(battle["enemy_value"]), 0.1))
+	tally_add("battle_enemy_sum", float(battle["enemy_value"]))
+	tally_add("battle_army_sum", float(battle.get("our_army", stat("army"))))
+	tally_add("battle_ally_sum", float(battle.get("ally", 0)))
+	tally_add("battle_letters")
 	return _battle_round_event(battle)
 
 
@@ -1408,7 +1442,7 @@ func our_strength(b: Dictionary) -> float:
 	var base := stat("army") + sich_army()
 	if b.has("our_army"):
 		base = float(b["our_army"]) + (sich_army() if str(b.get("force", "hetman")) == "hetman" else 0.0)
-	var ours := (base + float(b.get("ally", 0))) * (1.0 + stat("training") / 10.0) * (stat("morale") / 50.0)
+	var ours := (base + float(b.get("ally", 0))) * (1.0 + stat("training") / _brule("training_div", 10.0)) * (_brule("morale_base", 0.0) + stat("morale") / _brule("morale_div", 50.0))
 	ours *= float(b.get("commander_mult", 1.0))
 	if bool(b.get("sortie", false)):
 		ours *= float(Campaign.sub(self, "siege", "sortie_mult", 1.15))
@@ -1608,6 +1642,8 @@ func _finish_battle(ev: Dictionary, b: Dictionary, key: String, losses: float, l
 		effects = (b.get(outcome, {}) as Dictionary).duplicate()
 		if outcome == "win" and b.has("gain_regiment"):
 			effects["gain_regiment"] = b["gain_regiment"]
+	if float(effects.get("unity", 0)) < 0.0:
+		effects["unity"] = float(effects["unity"]) * _brule("loss_unity_mult", 1.0)
 	apply_effects(effects)
 	var outcome_name := str((bt.get("outcome_names", {}) as Dictionary).get(key, key))
 	var narrative := str((bt.get("narratives", {}) as Dictionary).get(key, ""))
@@ -1922,6 +1958,7 @@ func income_breakdown() -> Dictionary:
 		"patron": TwoBanks.patron_money(self),
 		"upkeep": -float(rules.get("upkeep_per_regiment", 2.4)) * own,
 		"mercenaries": -float(rules.get("mercenary_upkeep", 4)) * stat("mercenaries"),
+		"army": -army_upkeep(),
 		"cavalry": -Campaign.cavalry_upkeep(self),
 		"war": -float(rules.get("war_cost", 6)) * active_wars().size(),
 		"treaties": treaty_income(),
@@ -1931,7 +1968,7 @@ func income_breakdown() -> Dictionary:
 	for key: String in result:
 		core += float(result[key])
 	result["core"] = core
-	result["bonus"] = float(per_year_bonus.get("money", 0))
+	result["bonus"] = float(per_year_bonus.get("money", 0)) + float((difficulty_info().get("per_year", {}) as Dictionary).get("money", 0))
 	result["total"] = core + float(result["bonus"])
 	return result
 
@@ -2045,8 +2082,17 @@ func stat(key: String) -> float:
 
 
 func add_stat(key: String, delta: float) -> void:
-	stats[key] = stat(key) + delta
+	var old := stat(key)
+	stats[key] = old + delta
+	if key == "army" and delta > 0.0:
+		stats[key] = minf(stat(key), maxf(army_cap(), old))
 	_clamp(key)
+
+
+## Найбільше війська, яке край може виставити: rules.army_muster.max_per_regiment тис. з полку під булавою.
+func army_cap() -> float:
+	var muster: Dictionary = data.rules.get("army_muster", {})
+	return float(muster.get("max_per_regiment", 99.0)) * maxf(TwoBanks.muster_regiments(self, controlled_count()), 1.0)
 
 
 func apply_effects(effects: Dictionary) -> void:
@@ -2517,6 +2563,10 @@ func _make_peace(power: String, return_land: bool = true, terms: String = "") ->
 		var g2: Dictionary = (data.diplomacy.get("war_goals", {}) as Dictionary).get(goal, {})
 		add_stat("authority", -float(_war_rule("goal_failed_authority", 3)))
 		log_line("Мети війни («%s») не досягнуто: авторитет −%d." % [g2.get("title", goal), int(_war_rule("goal_failed_authority", 3))])
+	if power != "other_bank" and war_score_of(power) >= int(_war_rule("victory_score", 40)):
+		var vu := float(_war_rule("victory_unity", 4))
+		add_stat("unity", vu)
+		log_line("Переможний мир згуртував край: єдність +%d." % roundi(vu))
 	clear_flag(str(_war_info(power).get("flag", "war_" + power)))
 	if power == "other_bank":
 		TwoBanks.after_peace(self)
@@ -2822,7 +2872,10 @@ func _ai_declare_wars() -> void:
 	var wars: Dictionary = data.diplomacy.get("wars", {})
 	var treaties: Dictionary = data.diplomacy.get("treaties", {})
 	for p: String in wars:
-		if at_war(p) or stat(p) >= float(wars[p].get("declare_below", 15)):
+		var below := float(wars[p].get("declare_below", 15))
+		if flags.has("split") and TwoBanks.patron(self) == p:
+			below = float(wars[p].get("declare_below_patron", below))  # покровитель не воює з підданим берегом, а тисне
+		if at_war(p) or stat(p) >= below:
 			continue
 		var protected := false
 		for t: String in active_treaties():

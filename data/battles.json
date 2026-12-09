@@ -42,22 +42,26 @@
   "rules": {
     "rounds": 3,
     "break_line": 60,
-    "win_line": 20,
+    "win_line": 25,
     "rout_line": 45,
     "shift_k": 55,
     "max_shift": 40,
-    "counter_win": 1.35,
-    "counter_lose": 0.8,
+    "counter_win": 1.2,
+    "counter_lose": 0.85,
     "dice_step": 0.05,
     "loss_per_round": 0.8,
     "enemy_loss_per_round": 1.0,
-    "intel_base": 0.4,
-    "intel_per_training": 0.08,
+    "intel_base": 0.3,
+    "intel_per_training": 0.05,
     "intel_sich": 0.1,
-    "intel_max": 0.9,
-    "adapt_chance": 0.35,
+    "intel_max": 0.7,
+    "adapt_chance": 0.5,
     "retreat_losses": 1.0,
-    "crushed_extra_losses": 2.0
+    "crushed_extra_losses": 2.0,
+    "training_div": 20,
+    "morale_base": 0.5,
+    "morale_div": 125,
+    "loss_unity_mult": 0.6
   },
   "tactics": [
     {
@@ -559,5 +563,15 @@
         "morale": -2
       }
     ]
+  },
+  "enemy_quality": {
+    "_note": "Вишкіл ворожого війська: множник його сили в бою (рейтари й солдатські полки, гусарія, яничари).",
+    "moscow": 1.1,
+    "poland": 1.2,
+    "ottomans": 1.3,
+    "crimea": 1.0,
+    "rival": 1.05,
+    "other_bank": 1.0,
+    "rebels": 0.85
   }
 }

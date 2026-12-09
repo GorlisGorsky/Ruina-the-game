@@ -20,7 +20,7 @@ func _ready() -> void:
 		character_list.add_child(b)
 		_buttons.append(b)
 	next_button.pressed.connect(func() -> void: Session.go_to(Session.CAPITAL_SELECT))
-	_add_continue_buttons()
+	_add_menu_button()
 	if Session.character_id != "":
 		var index := 0
 		for c: Dictionary in data.characters:
@@ -76,20 +76,15 @@ func _on_character_pressed(id: String, button: Button) -> void:
 	info.scroll_to_line(0)
 
 
-## «Продовжити» (автозбереження) і ручні слоти — перед кнопкою «Далі».
-func _add_continue_buttons() -> void:
+## «До меню» — перед кнопкою «Далі»; поруч — обраний рівень складності.
+func _add_menu_button() -> void:
 	var footer := next_button.get_parent()
-	var idx := next_button.get_index()
-	for slot: String in Session.SLOTS:
-		var info := Session.slot_info(slot)
-		if info.is_empty() or bool(info.get("over", false)):
-			continue
-		var title := ("Продовжити: %s" if slot == "auto" else "Слот " + slot + ": %s") % str(info.get("label", ""))
-		var b := Button.new()
-		b.text = title
-		b.custom_minimum_size = Vector2(0, 60)
-		b.theme_type_variation = &"SelectedButton" if slot == "auto" else &""
-		b.pressed.connect(func() -> void: Session.continue_from(slot))
-		footer.add_child(b)
-		footer.move_child(b, idx)
-		idx += 1
+	var b := Button.new()
+	b.text = "До меню"
+	b.custom_minimum_size = Vector2(180, 60)
+	b.pressed.connect(func() -> void: Session.go_to(Session.MAIN_MENU))
+	footer.add_child(b)
+	footer.move_child(b, 0)
+	var hint := footer.get_node_or_null("Hint") as Label
+	if hint != null:
+		hint.text += " Складність: %s (змінити — у налаштуваннях меню)." % Session.difficulty_name()

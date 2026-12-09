@@ -1,6 +1,6 @@
 extends "res://tools/balance_sim.gd"
 ## Масова симуляція для глобального ребалансу: боти-тестери п'яти стилів і двох рівнів.
-##   godot --headless --path . --script res://tools/mass_sim.gd -- <партій_на_комбінацію> <файл.csv> [гетьмани через кому] [зерно]
+##   godot --headless --path . --script res://tools/mass_sim.gd -- <партій_на_комбінацію> <файл.csv> [гетьмани через кому] [зерно] [easy|normal|hard]
 ## Комбінація = гетьман × стиль × рівень; столиці йдуть по колу. Рядок CSV — одна партія.
 ##
 ## Стилі (що бот цінує в листах і що робить першим у розпорядженнях):
@@ -25,7 +25,7 @@ const STYLE_W := {
 	"politician": {"starshyna": 1.0, "cossacks": 1.0, "gentry": 0.8, "commoners": 0.8, "sich": 0.6, "grip": 1.5, "legitimacy": 1.0},
 	"balanced": {},
 }
-const COLS := ["hetman", "capital", "style", "skill", "seed", "result", "cause", "end_year", "union", "union_year", "split_year", "path",
+const COLS := ["hetman", "capital", "style", "skill", "difficulty", "seed", "result", "cause", "end_year", "union", "union_year", "split_year", "path",
 	"score", "goal", "unity", "money", "grip", "legitimacy", "glory", "authority", "army", "population", "min_grip", "rada_letters",
 	"battle", "battle_win", "battle_rout", "battle_draw", "battle_loss", "battle_crushed", "battle_retreat",
 	"battle_hetman_win", "battle_hetman_lose", "battle_detachment_win", "battle_detachment_lose", "battle_our_losses",
@@ -35,6 +35,7 @@ const COLS := ["hetman", "capital", "style", "skill", "seed", "result", "cause",
 
 var style := "balanced"
 var skill := "veteran"
+var diff := "normal"
 var letters := {}
 var rada_letters := 0
 
@@ -45,6 +46,7 @@ func _initialize() -> void:
 	var out_path := str(args[1]) if args.size() > 1 else "user://mass_sim.csv"
 	var only: Array = str(args[2]).split(",") if args.size() > 2 and str(args[2]) != "all" else []
 	var seed_base := int(args[3]) if args.size() > 3 else 1
+	diff = str(args[4]) if args.size() > 4 else "normal"
 	var d := GameData.new()
 	d.load_all()
 	var f := FileAccess.open(out_path, FileAccess.WRITE)
@@ -74,6 +76,7 @@ func _play(d: GameData, cid: String, cap: String, seed_value: int, rng: RandomNu
 	letters = {}
 	rada_letters = 0
 	var g := RuinaGame.new(d)
+	g.difficulty = diff
 	g.start(cid, cap, seed_value)
 	g.set_meta("want_path", STYLE_PATH[style])
 	var bot := "smart"
@@ -110,7 +113,7 @@ func _play(d: GameData, cid: String, cap: String, seed_value: int, rng: RandomNu
 	for k: String in top.slice(0, 12):
 		top_s.append("%s:%d" % [k, letters[k]])
 	var row: Dictionary = {
-		"hetman": cid, "capital": cap, "style": style, "skill": skill, "seed": seed_value, "result": result, "cause": cause,
+		"hetman": cid, "capital": cap, "style": style, "skill": skill, "difficulty": diff, "seed": seed_value, "result": result, "cause": cause,
 		"end_year": g.year, "union": 1 if g.flags.has("united") else 0, "union_year": union_year, "split_year": split_year,
 		"path": g.split_path, "score": g.score()["total"], "goal": g.goal_state, "unity": roundi(g.stat("unity")),
 		"money": roundi(g.stat("money")), "grip": roundi(g.stat("grip")), "legitimacy": roundi(g.stat("legitimacy")),
@@ -187,6 +190,11 @@ func _style_score(g: RuinaGame, opt: Dictionary) -> float:
 	for k: String in e:
 		if typeof(e[k]) in [TYPE_INT, TYPE_FLOAT] and w.has(k):
 			sc += float(e[k]) * float(w[k])
+	# Бувалий гравець знає: війна з великою державою без союзників — біда.
+	if skill == "veteran" and style != "aggressive":
+		for f: String in opt.get("set_flags", []):
+			if f in ["war_moscow", "war_poland", "war_ottomans"]:
+				sc -= 12.0
 	if style == "aggressive":
 		if opt.has("battle") or str(opt.get("special", "")) == "pursue":
 			sc += 4.0

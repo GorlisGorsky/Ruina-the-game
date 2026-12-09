@@ -5,10 +5,10 @@
       "flag": "war_moscow",
       "name": "Московське царство",
       "army": [
-        18,
-        28
+        40,
+        60
       ],
-      "army_per_war_year": 2,
+      "army_per_war_year": 3,
       "front": [
         "chernihiv",
         "nizhyn",
@@ -21,14 +21,15 @@
       "offensive_chance": 0.8,
       "declare_below": 15,
       "offensive_title": "Московський наступ на {regiment} полк",
-      "offensive_text": "Воєводи ведуть московську рать на {regiment} полк. Не спинимо їх — полк буде сплюндровано."
+      "offensive_text": "Воєводи ведуть московську рать на {regiment} полк. Не спинимо їх — полк буде сплюндровано.",
+      "declare_below_patron": 5
     },
     "poland": {
       "flag": "war_poland",
       "name": "Річ Посполита",
       "army": [
-        16,
-        26
+        32,
+        48
       ],
       "army_per_war_year": 2,
       "front": [
@@ -42,14 +43,15 @@
       "offensive_chance": 0.7,
       "declare_below": 12,
       "offensive_title": "Коронне військо йде на {regiment} полк",
-      "offensive_text": "Гетьман коронний перейшов рубіж і йде на {regiment} полк, аби вернути королеві «Задніпров'я»."
+      "offensive_text": "Гетьман коронний перейшов рубіж і йде на {regiment} полк, аби вернути королеві «Задніпров'я».",
+      "declare_below_patron": 5
     },
     "crimea": {
       "flag": "war_crimea",
       "name": "Кримське ханство",
       "army": [
-        12,
-        20
+        22,
+        34
       ],
       "army_per_war_year": 1,
       "front": [
@@ -69,10 +71,10 @@
       "flag": "war_ottomans",
       "name": "Османська держава",
       "army": [
-        30,
-        45
+        60,
+        85
       ],
-      "army_per_war_year": 2,
+      "army_per_war_year": 3,
       "front": [
         "chyhyryn",
         "uman",
@@ -137,7 +139,9 @@
     "score_occupied_per_year": -5,
     "score_max": 100,
     "white_peace_min": -10,
-    "goal_failed_authority": 3
+    "goal_failed_authority": 3,
+    "victory_unity": 4,
+    "victory_score": 40
   },
   "treaties": {
     "pereiaslav": {

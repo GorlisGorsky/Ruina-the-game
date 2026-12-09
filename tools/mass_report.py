@@ -3,7 +3,7 @@
 
 Запуск:  python3 tools/mass_report.py <вихід.xlsx> <csv> [<csv> ...]
 """
-import csv, sys
+import csv, os, sys
 from collections import Counter, defaultdict
 from openpyxl import Workbook
 from openpyxl.formatting.rule import ColorScaleRule
@@ -26,7 +26,7 @@ for p in sys.argv[2:]:
         rows += [r for r in csv.DictReader(f) if None not in r.values() and r.get("top_letters") is not None]
 for r in rows:
     for k, v in list(r.items()):
-        if k not in ("hetman", "capital", "style", "skill", "result", "cause", "path", "goal", "top_letters"):
+        if k not in ("hetman", "capital", "style", "skill", "difficulty", "result", "cause", "path", "goal", "top_letters"):
             try:
                 r[k] = float(v)
             except ValueError:
@@ -150,7 +150,7 @@ by = lambda key: (lambda rs: defaultdict(list, {k: [r for r in rs if r[key] == k
 # ---- 1. Зведення
 ws = wb.active
 ws.title = "Зведення"
-ws.append([f"Масова симуляція «Руїни» 0.9.0: {N} партій. 10 гетьманів × 5 стилів × 2 рівні гравця, столиці по колу. Відсотки — частка партій або битв."])
+ws.append([f"Масова симуляція «Руїни» {os.environ.get('RUINA_VER', '0.9.0')}: {N} партій. 10 гетьманів × 5 стилів × 2 рівні гравця, столиці по колу. Відсотки — частка партій або битв."])
 ws["A1"].font = Font(bold=True, size=13)
 ws.append([])
 table(ws, ["Усі партії"] + MCOLS, [["Усі"] + metrics(rows)])

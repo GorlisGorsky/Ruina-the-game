@@ -85,6 +85,14 @@ static func rival_corps(game: RuinaGame) -> float:
 	return float(dependency_effects(game, game.rival_dependency).get("corps", 0))
 
 
+## Полки для набору війська після розколу: різницю берегів (9 полків проти 7) згладжено shock_equalize, щоб Лівобережжя не було приречене.
+static func muster_regiments(game: RuinaGame, n: int) -> float:
+	if not active(game):
+		return float(n)
+	var half := float(game.data.regiments.size()) / 2.0
+	return half + (float(n) - half) * float(r(game, "shock_equalize", 1.0))
+
+
 ## Вся сила суперника в бою: його військо й корпус покровителя.
 static func rival_strength(game: RuinaGame) -> float:
 	return game.rival_army + rival_corps(game)
@@ -104,7 +112,8 @@ static func tax_mult(game: RuinaGame) -> float:
 static func base_income_share(game: RuinaGame) -> float:
 	if not active(game):
 		return 1.0
-	return float(game.own_regiment_count()) / maxf(float(game.data.regiments.size()), 1.0)
+	var real := float(game.own_regiment_count()) / maxf(float(game.data.regiments.size()), 1.0)
+	return 0.5 + (real - 0.5) * float(r(game, "shock_equalize", 1.0))
 
 
 # ---------------------------------------------------------------- розкол
@@ -165,8 +174,10 @@ static func split_shock(game: RuinaGame) -> Dictionary:
 			lost += 1
 			lost_cossacks += float(reg.get("registered_cossacks", 2000))
 			lost_pop += float(reg.get("population", 70))
-	var share := lost_cossacks / maxf(all_cossacks, 1.0)
-	var pop_share := lost_pop / maxf(all_pop, 1.0)
+	# Береги нерівні (правий більший), тож шок розколу зближено до половини: rules.two_banks.shock_equalize.
+	var k := float(r(game, "shock_equalize", 1.0))
+	var share := 0.5 + (lost_cossacks / maxf(all_cossacks, 1.0) - 0.5) * k
+	var pop_share := 0.5 + (lost_pop / maxf(all_pop, 1.0) - 0.5) * k
 	return {"regiments": lost, "share": share, "army": game.stat("army") * share,
 		"money": maxf(game.stat("money"), 0.0) * float(r(game, "treasury_loss", 0.3)),
 		"population": game.stat("population") * pop_share}
@@ -332,7 +343,7 @@ static func season_tick(game: RuinaGame) -> void:
 		own += 2.0
 	game.add_stat("dependency", own * q)
 	# військо суперника: козаки з його полків, доки є місце
-	var regs := game.rival_regiment_count()
+	var regs := muster_regiments(game, game.rival_regiment_count())
 	var room := float(r(game, "rival_army_cap_per_regiment", 2.5)) * regs - game.rival_army
 	game.rival_army += clampf(float(r(game, "rival_muster_per_regiment", 0.15)) * regs * q, 0.0, maxf(room, 0.0))
 

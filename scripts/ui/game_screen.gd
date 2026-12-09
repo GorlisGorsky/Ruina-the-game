@@ -150,8 +150,13 @@ func _on_logged(text: String) -> void:
 
 
 func _on_new_game() -> void:
+	Session.start_new_game_flow()
+
+
+func _on_main_menu() -> void:
+	Session.autosave()
 	Session.game = null
-	Session.go_to(Session.CHARACTER_SELECT)
+	Session.go_to(Session.MAIN_MENU)
 
 
 ## Дотик до показників угорі: панель із повним розкладом (на телефоні спливних підказок немає).
@@ -271,6 +276,8 @@ static func hetman_text(g: RuinaGame) -> String:
 		lines.append("[color=#2f5a1a]▲ %s[/color]" % t)
 	for t: String in c.get("cons", []):
 		lines.append("[color=#8b1a10]▼ %s[/color]" % t)
+	var dl := g.difficulty_info()
+	lines.append("[i]Рівень складності: %s. %s[/i]" % [dl.get("name", g.difficulty), dl.get("desc", "")])
 	var active: PackedStringArray = []
 	for cnd: Dictionary in g.active_conditionals():
 		active.append(str(cnd.get("label", "")))
@@ -345,6 +352,9 @@ func _on_menu() -> void:
 	var new_b := UiUtil.make_button("Нова гра", 52)
 	new_b.pressed.connect(_on_new_game)
 	box.add_child(new_b)
+	var menu_b := UiUtil.make_button("Головне меню", 52)
+	menu_b.pressed.connect(_on_main_menu)
+	box.add_child(menu_b)
 	var close_b := UiUtil.make_button("Повернутися до гри", 52)
 	close_b.pressed.connect(_on_menu)
 	box.add_child(close_b)

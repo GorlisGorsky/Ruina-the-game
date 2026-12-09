@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip", "test_council", "test_council_events", "test_estates", "test_buildings", "test_negative_money", "test_campaign_armies", "test_arms_and_customs", "test_weariness_and_allies", "test_capitals_09", "test_hetmans_09", "test_season_pools", "test_battle_incidents", "test_council_personal_09"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip", "test_council", "test_council_events", "test_estates", "test_buildings", "test_negative_money", "test_campaign_armies", "test_arms_and_customs", "test_weariness_and_allies", "test_capitals_09", "test_hetmans_09", "test_season_pools", "test_battle_incidents", "test_council_personal_09", "test_difficulty_and_menu_091"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -66,7 +66,7 @@ func test_start_values() -> bool:
 		check(str(r.get("city_gen", "")) != "" and str(r.get("city_ins", "")) != "", "%s: є родовий і орудний відмінки міста" % r["id"])
 	var g2 := RuinaGame.new(_data())
 	g2.start("samoilovych", "nizhyn", 1)
-	check(is_equal_approx(float(g2.per_year_bonus.get("money", 0)), 5.0), "Самойлович +3 і Ніжин +2 грошей щороку")
+	check(is_equal_approx(float(g2.per_year_bonus.get("money", 0)), 6.0), "Самойлович +3 і Ніжин +3 грошей щороку")
 	return true
 
 
@@ -805,6 +805,7 @@ func test_event_consistency() -> bool:
 			for seed_value in 8:
 				games += 1
 				var g := RuinaGame.new(d)
+				g.difficulty = "easy"  # легкий рівень: партії доживають до пізніх подій
 				g.start(c["id"], capital, seed_value * 97 + games)
 				var groups: Dictionary = {}
 				var once_seen: Dictionary = {}
@@ -847,7 +848,7 @@ func test_event_consistency() -> bool:
 						# Розхитуємо стан, щоб пройти різні гілки, і тримаємо партію живою до 1686.
 						if rng.randf() < 0.4:
 							g.stats[powers[rng.randi_range(0, 3)]] = float(rng.randi_range(0, 100))
-						for k: String in ["unity", "starshyna", "cossacks"]:
+						for k: String in ["unity", "starshyna", "cossacks", "grip"]:
 							g.stats[k] = maxf(g.stat(k), 35.0)
 						g.stats["dependency"] = minf(g.stat("dependency"), 80.0)
 						if g.flags.has("split"):
@@ -2206,4 +2207,33 @@ func test_council_personal_09() -> bool:
 	check(ok, "нагорода й маєтність урядникові — не частіше разу на 4 роки (%s)" % str(reward_years))
 	check(kinds.has("council_illness") and kinds.has("council_foreign") and kinds.has("council_kin"), "нові особисті події урядників: хвороба, чужі дарунки, уряд для родича")
 	check(float(CouncilEvents.er(g, "personal_chance", 1.0)) <= 0.15, "особисті події рідші (≤ 15 % на сезон)")
+	return true
+
+
+## 0.9.1: рівні складності, ліміт війська, вступ і головне меню.
+func test_difficulty_and_menu_091() -> bool:
+	var d := _data()
+	var levels: Dictionary = (d.rules.get("difficulty", {}) as Dictionary).get("levels", {})
+	check(levels.has("easy") and levels.has("normal") and levels.has("hard"), "три рівні складності")
+	var easy := RuinaGame.new(d)
+	easy.difficulty = "easy"
+	easy.start("vyhovsky", "chyhyryn", 5)
+	var normal := RuinaGame.new(d)
+	normal.start("vyhovsky", "chyhyryn", 5)
+	var hard := RuinaGame.new(d)
+	hard.difficulty = "hard"
+	hard.start("vyhovsky", "chyhyryn", 5)
+	check(float(easy.char_rule("enemy_strength_mult", 1.0)) < 1.0 and float(hard.char_rule("enemy_strength_mult", 1.0)) > 1.0, "вороги слабші на легкій і сильніші на важкій")
+	check(easy.stat("money") > normal.stat("money") and hard.stat("money") < normal.stat("money"), "стартова скарбниця за рівнем")
+	check(easy.year_parts().get("unity", []).any(func(p: Array) -> bool: return str(p[0]) == "рівень складності"), "легкий рівень видно в прогнозі єдності")
+	# ліміт війська: понад max_per_regiment × полків військо не росте
+	normal.stats["army"] = normal.army_cap()
+	normal.add_stat("army", 5)
+	check(is_equal_approx(normal.stat("army"), normal.army_cap()), "військо не перевищує ліміту полків")
+	var save := normal.to_save()
+	check(str(hard.to_save().get("difficulty", "")) == "hard" and save.has("difficulty"), "рівень складності зберігається")
+	# вступ і меню
+	check((d.intro.get("pages", []) as Array).size() >= 3 and str(d.intro.get("final", "")) != "", "вступ має сторінки й заключний рядок")
+	check(ResourceLoader.exists("res://scenes/main_menu.tscn") and ResourceLoader.exists("res://scenes/intro.tscn"), "сцени меню й вступу є")
+	check(str(ProjectSettings.get_setting("application/run/main_scene", "")) == "res://scenes/main_menu.tscn", "гра починається з головного меню")
 	return true
