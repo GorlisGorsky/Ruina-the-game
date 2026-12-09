@@ -1,5 +1,5 @@
 {
-  "_note": "Реєстр звуку. sfx: короткі звуки (files — варіації, обирається випадкова; volume_db; pitch — випадковий розкид висоти, частка). music: треки (file, loop задається в імпорті .ogg). ambience: фонова атмосфера. Тимчасові звуки синтезує tools/audio/gen_sfx.py; справжні записи підставляються сюди ж. Музики ще немає: порожні записи music просто мовчать.",
+  "_note": "Реєстр звуку. sfx: короткі звуки (files — варіації, обирається випадкова; volume_db; pitch — випадковий розкид висоти, частка). music: треки (file, loop задається в імпорті .ogg). ambience: фонова атмосфера. Тимчасові звуки синтезує tools/audio/gen_sfx.py; справжні записи підставляються сюди ж. Музику пише tools/audio/compose.py (власні аранжування, FluidR3_GM), атмосферу — tools/audio/gen_ambience.py; обидва CC0 і тимчасові до живого запису.",
   "sfx": {
     "ui_tap": {
       "files": [
@@ -81,8 +81,54 @@
       "pitch": 0.05
     }
   },
-  "music": {},
-  "ambience": {},
+  "music": {
+    "theme": {
+      "file": "res://audio/music/theme.ogg",
+      "volume_db": -4
+    },
+    "intro": {
+      "file": "res://audio/music/intro.ogg",
+      "volume_db": -3
+    },
+    "peace": {
+      "file": "res://audio/music/peace.ogg",
+      "volume_db": -6
+    },
+    "war": {
+      "file": "res://audio/music/war.ogg",
+      "volume_db": -6
+    },
+    "crisis": {
+      "file": "res://audio/music/crisis.ogg",
+      "volume_db": -5
+    },
+    "battle": {
+      "file": "res://audio/music/battle.ogg",
+      "volume_db": -5
+    }
+  },
+  "ambience": {
+    "winter": {
+      "file": "res://audio/ambience/winter.ogg",
+      "volume_db": -10
+    },
+    "spring": {
+      "file": "res://audio/ambience/spring.ogg",
+      "volume_db": -12
+    },
+    "summer": {
+      "file": "res://audio/ambience/summer.ogg",
+      "volume_db": -12
+    },
+    "autumn": {
+      "file": "res://audio/ambience/autumn.ogg",
+      "volume_db": -10
+    },
+    "camp": {
+      "file": "res://audio/ambience/camp.ogg",
+      "volume_db": -10
+    }
+  },
   "screens": {
     "_note": "Який трек грає на екрані: ключ — сцена, значення — id з music.",
     "main_menu": "theme",
@@ -91,6 +137,7 @@
     "capital_select": "theme",
     "game_peace": "peace",
     "game_war": "war",
-    "game_crisis": "crisis"
+    "game_crisis": "crisis",
+    "game_battle": "battle"
   }
 }

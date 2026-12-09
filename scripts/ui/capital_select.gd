@@ -8,6 +8,8 @@ extends Control
 @onready var back_button: Button = %BackButton
 
 func _ready() -> void:
+	Audio.music_for("capital_select")
+	Audio.play_ambience("")
 	var data := Session.data
 	var c := data.character(Session.character_id)
 	title_label.text = "%s: оберіть столицю" % c.get("name", "Гетьмане")

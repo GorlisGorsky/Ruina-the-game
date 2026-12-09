@@ -10,6 +10,8 @@ var _buttons: Array = []
 
 
 func _ready() -> void:
+	Audio.music_for("character_select")
+	Audio.play_ambience("")
 	var data := Session.data
 	for c: Dictionary in data.characters:
 		var b := UiUtil.make_button("%s\nСкладність: %s" % [c["name"], UiUtil.difficulty(c)], 72)

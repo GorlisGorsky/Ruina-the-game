@@ -641,6 +641,7 @@ func _refresh_letter(phase: String) -> void:
 			_letter.queue_free()
 			_letter = null
 		_update_handle()
+		_update_sound()
 		return
 	if id != _letter_sound_id:
 		_letter_sound_id = id
@@ -659,6 +660,25 @@ func _refresh_letter(phase: String) -> void:
 		letter_layer.add_child(_letter)
 	_letter.call("show_event", game, ev)
 	_update_handle()
+	_update_sound()
+
+
+const SEASON_AMBIENCE := ["winter", "spring", "summer", "autumn"]
+
+
+## Музика за станом держави, атмосфера за сезоном; під листом музика тихіша.
+func _update_sound() -> void:
+	var battle := _letter is BattleView
+	var mood := "peace"
+	if battle:
+		mood = "battle"
+	elif not game.active_wars().is_empty():
+		mood = "war"
+	elif game.deposition_warning() != "" or game.stat("unity") < 30.0:
+		mood = "crisis"
+	Audio.music_for("game_" + mood)
+	Audio.play_ambience("camp" if battle or mood == "war" else SEASON_AMBIENCE[clampi(game.season, 0, 3)])
+	Audio.duck(_letter != null and not battle)
 
 
 func _on_letter_option(index: int) -> void:
