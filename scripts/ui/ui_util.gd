@@ -82,7 +82,7 @@ static func capital_bonus_parts(data: GameData, r: Dictionary) -> PackedStringAr
 			start[key] = bonus[key]
 	var out: PackedStringArray = []
 	if not start.is_empty():
-		out.append("на старті: " + effects_text(data, start))
+		out.append("На старті: " + effects_text(data, start))
 	if not yearly.is_empty():
-		out.append("щороку: " + effects_text(data, yearly))
+		out.append("Щороку: " + effects_text(data, yearly))
 	return out

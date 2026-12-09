@@ -2105,7 +2105,7 @@ func test_hetmans_09() -> bool:
 	br.start("briukhovetsky", "chyhyryn", 1)
 	check(br.active_conditionals().is_empty(), "Брюховецький: до 1667 року Андрусово не діє")
 	br.year = 1668
-	check(br.active_conditionals().size() == 1, "Брюховецький: з 1667 року Москва й Січ щороку −2")
+	check(br.active_conditionals().size() == 1, "Брюховецький: з 1667 року Москва −1 і Січ −2 щороку")
 	var s1 := RuinaGame.new(d)
 	s1.start("somko", "chyhyryn", 1)
 	var s2 := RuinaGame.new(d)

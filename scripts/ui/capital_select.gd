@@ -45,7 +45,7 @@ func _on_regiment_pressed(id: String) -> void:
 		lines.append(str(r["capital_text"]))
 	var parts := UiUtil.capital_bonus_parts(data, r)
 	if not parts.is_empty():
-		lines.append("[color=#5a4a2a]%s[/color]" % ", ".join(parts))
+		lines.append("[color=#5a4a2a]%s[/color]" % ". ".join(parts))
 	info.text = "\n".join(lines)
 
 
