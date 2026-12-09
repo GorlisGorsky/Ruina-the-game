@@ -116,7 +116,7 @@ static func short_name(o: Dictionary) -> String:
 ## Ефекти доручення урядника за сезон: {показник: зміна}.
 static func task_effects(game: RuinaGame, o: Dictionary) -> Dictionary:
 	var t := task_info(game, str(o.get("office", "")), str(o.get("task", "")))
-	var m := task_mult(game, o)
+	var m := task_mult(game, o) * float(game.char_rule("council_task_mult", 1.0))
 	var out := {}
 	for key: String in (t.get("effects", {}) as Dictionary):
 		var v := float(t["effects"][key])

@@ -32,13 +32,13 @@ powers = set(actions["powers"]) - {"sich", "other_bank"}
 
 START = rules["start_year"]
 END = START + rules["turns"] - 1
-STATS = set(rules["start"]) | {"army_ratio"}
+STATS = set(rules["start"]) | {"army_ratio", "cavalry", "cannons"}
 SPECIAL_EFFECTS = {"ruin", "loyalty", "lose_regiment", "gain_regiment", "defect_check", "rebel_regiment", "pacify", "liberate"}
 SEALS = {"starshyna", "poland", "moscow", "crimea", "porte", "church", "commoners", "secret", "chancery", "cossacks"}
 TRIGGER_KEYS = {"year_from", "year_to", "regiments_owned", "characters", "characters_forbidden", "rival_characters",
                 "player_bank", "flags_required", "flags_forbidden", "flags_any", "conditions", "conditions_any", "chance"}
 EVENT_KEYS = {"id", "title", "kind", "season", "letter", "once", "mandatory", "cooldown", "text", "history", "triggers",
-              "options", "figures", "hostile", "friendly", "group"}
+              "options", "figures", "hostile", "friendly", "group", "pool", "weight"}
 OPTION_KEYS = {"text", "effects", "requires", "requires_flags_absent", "requires_union", "set_flags", "clear_flags",
                "chance_flags", "set_timed_flags", "battle", "special", "other_bank", "power", "return_land",
                "repeat_next_year_chance"}

@@ -11,7 +11,7 @@
     "reward_money": 5,
     "reward_loyalty": 20,
     "reward_starshyna": 2,
-    "appoint_pp": 1,
+    "appoint_pp": 0,
     "dismiss_starshyna": -4,
     "dismiss_grip": -2,
     "candidates": 3,
@@ -36,9 +36,11 @@
           "id": "cannons",
           "title": "Лити гармати",
           "effects": {
-            "morale": 1.0,
+            "cannons": 0.5,
+            "morale": 0.5,
             "money": -1.0
-          }
+          },
+          "text": "Пів гармати за сезон (вправніший обозний — більше): гармати потрібні для обстрілу й облог."
         },
         {
           "id": "fortify",
@@ -670,7 +672,7 @@
   "events_rules": {
     "plot_below": 20,
     "plot_seasons": 2,
-    "personal_chance": 0.25,
+    "personal_chance": 0.15,
     "expose_base": 0.35,
     "expose_per_skill": 0.08,
     "expose_grip": 4,
@@ -685,6 +687,14 @@
     "lure_base": 0.25,
     "lure_rival_grip": 6,
     "lure_scales": 3,
-    "debt_cap": 20
+    "debt_cap": 20,
+    "kind_cooldown": {
+      "reward": 4,
+      "bribe": 3,
+      "quarrel": 2,
+      "illness": 3,
+      "foreign": 3,
+      "kin": 3
+    }
   }
 }

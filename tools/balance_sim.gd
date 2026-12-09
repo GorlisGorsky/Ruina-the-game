@@ -11,7 +11,10 @@ extends SceneTree
 ##   smart  — читає прогноз і загрози: латає найслабший стан, гальмує напругу,
 ##            після розколу йде до Возз'єднання (шлях за розпорядженням гетьмана).
 
-const CAPITALS := ["chyhyryn", "kyiv", "pereiaslav", "poltava"]
+const CAPITALS := ["chyhyryn", "kyiv", "pereiaslav", "poltava", "cherkasy", "kaniv", "korsun", "bila_tserkva",
+	"uman", "bratslav", "vinnytsia", "kropyvna", "myrhorod", "pryluky", "nizhyn", "chernihiv"]
+## Підсумки за столицями: id → {win, lost, games}.
+var by_capital := {}
 const PATHS_ALL := ["war", "patron", "scales"]
 const PATH_BY_STYLE := {"bohun": "war", "sirko": "war", "doroshenko": "war", "briukhovetsky": "war",
 	"teteria": "patron", "samoilovych": "patron", "mnohohrishny": "patron", "somko": "patron",
@@ -71,6 +74,11 @@ func _run_bot(d: GameData, bot: String) -> void:
 				row["causes"][ck] = int(row["causes"].get(ck, 0)) + 1
 			row[key] += 1
 			row["games"] += 1
+			var cap: Dictionary = by_capital.get(g.capital_id, {"win": 0, "lost": 0, "games": 0})
+			cap["games"] = int(cap["games"]) + 1
+			if key == "win" or key == "lost":
+				cap[key] = int(cap[key]) + 1
+			by_capital[g.capital_id] = cap
 			if min_grip < 15.0:
 				row["rada"] = int(row.get("rada", 0)) + 1
 			row["grip_end"] = float(row.get("grip_end", 0.0)) + g.stat("grip")
@@ -93,6 +101,11 @@ func _run_bot(d: GameData, bot: String) -> void:
 			_pct(r["win"], r["games"]), _pct(r["kept"], r["games"]), _pct(r["lost"], r["games"]), _pct(r["union"], r["games"]),
 			_pct(int(r.get("rada", 0)), r["games"]), roundi(float(r.get("grip_end", 0.0)) / n), roundi(float(r.get("loyal_end", 0.0)) / n),
 			float(r.get("vacant_end", 0)) / n, str(r["causes"])])
+	print("  — за столицями:")
+	for cap_id: String in by_capital:
+		var cr: Dictionary = by_capital[cap_id]
+		print("  %-14s партій %3d  перемога %5s  поразка %5s" % [cap_id, cr["games"], _pct(cr["win"], cr["games"]), _pct(cr["lost"], cr["games"])])
+	by_capital = {}
 
 
 # ---------------------------------------------------------------- листи
@@ -146,6 +159,11 @@ func _battle_order(g: RuinaGame, ev: Dictionary, avail: Array) -> int:
 	var best := -1
 	var best_score := -1e9
 	for i: int in avail:
+		if opts[i].has("incident_order"):
+			if 1.0 > best_score:
+				best_score = 1.0
+				best = i
+			continue
 		var tid := str(opts[i].get("tactic", ""))
 		if tid == "":
 			continue
@@ -175,6 +193,8 @@ func _score_option(g: RuinaGame, opt: Dictionary) -> float:
 		return 200.0
 	if str(opt.get("special", "")) == "rival_revolt":
 		return 50.0 + float((opt.get("effects", {}) as Dictionary).get("other_bank", 0))
+	if str(opt.get("special", "")) == "pursue":
+		return 3.0 if g.stat("army") > 12 else -1.0
 	if str(opt.get("special", "")) == "bank_lost":
 		return -500.0
 	if str(opt.get("special", "")) == "peace" and str(opt.get("power", "")) == "other_bank":
@@ -242,6 +262,8 @@ func _orders(g: RuinaGame, bot: String, rng: RandomNumberGenerator) -> void:
 				g.do_action("embassy", "other_bank")
 			g.do_action("embassy", "poland")
 		"smart":
+			if OS.get_environment("NOCAMPAIGN") == "":
+				Campaign.bot_orders(g)
 			_smart_orders(g)
 
 
@@ -446,6 +468,8 @@ func _smart_plan(g: RuinaGame) -> Array:
 	plan.append(["recruit", ""])
 	plan.append(["drill", ""])
 	plan.append(["elders_council", ""])
+	if not g.active_wars().is_empty() and g.stat("cavalry") < g.stat("army") * 0.15 and g.stat("money") > 40 and g.stat("unity") > 50:
+		plan.append(["hire_cavalry", ""])
 	return plan
 
 

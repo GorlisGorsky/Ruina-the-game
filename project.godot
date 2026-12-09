@@ -4,11 +4,11 @@ config_version=5
 
 [application]
 
-config/version="0.7.8"
+config/version="0.9.1"
 
 config/name="Руїна"
 config/description="Глобальна стратегія: виведіть Гетьманщину з Руїни за 30 років."
-run/main_scene="res://scenes/character_select.tscn"
+run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 

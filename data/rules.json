@@ -58,9 +58,11 @@
   "unity_decline_after_split": 3,
   "base_income": 7,
   "army_muster": {
-    "_note": "Щороку полки під булавою дають козаків: per_regiment тис. з полку, доки військо менше cap_per_regiment × полків.",
+    "_note": "Щороку полки під булавою дають козаків: per_regiment тис. з полку, доки військо менше cap_per_regiment × полків. Понад цю межу кожна тисяча коштує upkeep тис. зл. на рік. Більше max_per_regiment × полків край не виставить.",
     "per_regiment": 0.15,
-    "cap_per_regiment": 2.0
+    "cap_per_regiment": 2.0,
+    "upkeep": 0.6,
+    "max_per_regiment": 3.0
   },
   "upkeep_per_regiment": 2.4,
   "mercenary_upkeep": 4,
@@ -149,7 +151,10 @@
     "dependency": "Залежність від покровителя",
     "grip": "Булава",
     "legitimacy": "Легітимність",
-    "glory": "Військова слава"
+    "glory": "Військова слава",
+    "cavalry": "Кіннота, тис.",
+    "cannons": "Гармати",
+    "war_weariness": "Утома від війни"
   },
   "max_training": 6,
   "sich_battle": {
@@ -347,7 +352,12 @@
           "note": "переднівок — чернь бідує, чернь −2"
         }
       }
-    }
+    },
+    "pool_skip": 0.15,
+    "pool_recent": [
+      0.15,
+      0.5
+    ]
   },
   "two_banks": {
     "_note": "Розкол 2.0 (0.6.0). other_bank — «Терези»: 0 — уся Україна хилиться до гетьмана з-за Дніпра, 50 — рівновага, 100 — до вас. dependency — залежність від покровителя (Ліво — Москва, Право — Корона). Шляхи після розколу: war — оголосити суперника зрадником, patron — просити помочі покровителя, scales — відкласти рішення й схиляти берег. treasury_loss — частка скарбниці, що лишилась за Дніпром.",
@@ -657,7 +667,8 @@
         "advice": "Залежності в нього майже немає, тож повстання проти покровителя не чекайте.",
         "grip": 0
       }
-    }
+    },
+    "shock_equalize": 0.0
   },
   "grip": {
     "_note": "Булава (scripts/core/grip.gd): тягнеться до цілі на pull частку різниці щосезону. sources — ваги джерел цілі; treasury_full — скарбниця, що дає 100; levels — пороги від найвищого: bonus_pp (очки влади в сезони bonus_pp_seasons), bad_news (множник частки лихих звісток); rada_below — лист «Рада проти гетьмана»; glory — зміна військової слави за наслідок бою й полки; rival — булава суперника.",
@@ -719,15 +730,16 @@
     ],
     "hetman": {
       "_note": "Вдача гетьмана: постійний зсув цілі булави.",
-      "yurii_khmelnytsky": -11,
-      "briukhovetsky": -3,
+      "yurii_khmelnytsky": -13,
+      "briukhovetsky": -1,
       "mnohohrishny": -1,
-      "samoilovych": 5,
-      "doroshenko": 5,
-      "somko": -9,
+      "samoilovych": -1,
+      "doroshenko": 8,
+      "somko": -11,
       "sirko": -9,
-      "bohun": -4,
-      "vyhovsky": -2
+      "bohun": -6,
+      "vyhovsky": -4,
+      "teteria": -3
     },
     "crisis": {
       "_note": "Негаразди, що знижують ціль булави: losing_war — за кожну війну з від'ємним рахунком; rebel_regiment, occupied_regiment (до occupied_max) — за полк; unity_k — за кожне очко єдності нижче unity_below; estate_k — за очко кожного стану нижче estate_below; broke — скарбниця нижче broke_below.",
@@ -753,7 +765,7 @@
       "concede_seasons": 2,
       "gamble_lose": 0.5,
       "gamble_grip": 6,
-      "bribe_growth": 1.5
+      "bribe_growth": 1.8
     },
     "glory": {
       "rout": 10,
@@ -781,6 +793,60 @@
       "overthrow_army": 0.7,
       "new_grip": 45,
       "overthrow_scales": 8
+    }
+  },
+  "peace_borders": {
+    "_note": "Мир на кордонах: за кожну державу з відносинами ≥ from без війни — єдність +per_power щороку (не більше max).",
+    "from": 60,
+    "per_power": 0.5,
+    "max": 2
+  },
+  "difficulty": {
+    "_note": "Рівні складності: обирають на екрані нової гри. rules — правила як у гетьмана (числа додаються, *_mult множаться), per_year — щорічні статті, bonuses — на старті.",
+    "default": "normal",
+    "order": [
+      "easy",
+      "normal",
+      "hard"
+    ],
+    "levels": {
+      "easy": {
+        "name": "Легка",
+        "desc": "Для першого знайомства: вороги слабші, край згуртованіший, булава тримається міцніше.",
+        "rules": {
+          "enemy_strength_mult": 0.8,
+          "grip_bonus": 5
+        },
+        "per_year": {
+          "unity": 1,
+          "money": 2
+        },
+        "bonuses": {
+          "money": 10,
+          "unity": 5
+        }
+      },
+      "normal": {
+        "name": "Звичайна",
+        "desc": "Як було насправді: великі держави сильніші за Гетьманщину, без союзників з ними не воювати.",
+        "rules": {},
+        "per_year": {},
+        "bonuses": {}
+      },
+      "hard": {
+        "name": "Важка",
+        "desc": "Справжня Руїна: вороги лютіші, край розпадається швидше, старшина зрадливіша.",
+        "rules": {
+          "enemy_strength_mult": 1.15,
+          "grip_bonus": -3
+        },
+        "per_year": {
+          "unity": -1
+        },
+        "bonuses": {
+          "money": -5
+        }
+      }
     }
   }
 }

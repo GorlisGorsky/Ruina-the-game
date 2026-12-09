@@ -2,6 +2,8 @@ extends Node
 ## Автозавантаження «Session»: живе весь час, поки працює гра,
 ## передає вибір гравця між екранами і зберігає партії.
 
+const MAIN_MENU := "res://scenes/main_menu.tscn"
+const INTRO := "res://scenes/intro.tscn"
 const CHARACTER_SELECT := "res://scenes/character_select.tscn"
 const CAPITAL_SELECT := "res://scenes/capital_select.tscn"
 const GAME := "res://scenes/game.tscn"
@@ -15,6 +17,8 @@ var character_id: String = ""
 var capital_id: String = ""
 ## Тека збережень (тести підміняють її).
 var save_dir: String = "user://"
+## Налаштування гравця (user://settings.cfg): рівень складності, показ вступу.
+var settings := {"difficulty": "normal", "show_intro": true}
 
 
 ## Шрифти гри й запасний шрифт зі значками (●▲★✘…): у браузері системних шрифтів немає,
@@ -27,6 +31,48 @@ const SYMBOLS_FONT := "res://fonts/DejaVuSans-Symbols.ttf"
 func _ready() -> void:
 	add_symbol_fallback()
 	data.load_all()
+	load_settings()
+
+
+func settings_path() -> String:
+	return save_dir.path_join("settings.cfg")
+
+
+func load_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(settings_path()) != OK:
+		return
+	for k: String in settings:
+		settings[k] = cfg.get_value("game", k, settings[k])
+
+
+func save_settings() -> void:
+	var cfg := ConfigFile.new()
+	for k: String in settings:
+		cfg.set_value("game", k, settings[k])
+	cfg.save(settings_path())
+
+
+## Назва рівня складності для підписів.
+func difficulty_name(id: String = "") -> String:
+	if id == "":
+		id = str(settings.get("difficulty", "normal"))
+	var levels: Dictionary = (data.rules.get("difficulty", {}) as Dictionary).get("levels", {})
+	return str((levels.get(id, {}) as Dictionary).get("name", id))
+
+
+## «Нова гра» з меню: вступ (якщо не вимкнено), далі вибір гетьмана.
+func start_new_game_flow() -> void:
+	game = null
+	character_id = ""
+	capital_id = ""
+	go_to(INTRO if bool(settings.get("show_intro", true)) else CHARACTER_SELECT)
+
+
+## Чи є що продовжувати: незавершена автозбережена партія.
+func has_continue() -> bool:
+	var info := slot_info("auto")
+	return not info.is_empty() and not bool(info.get("over", false))
 
 
 func _notification(what: int) -> void:
@@ -53,6 +99,7 @@ func add_symbol_fallback() -> void:
 
 func new_game() -> void:
 	game = RuinaGame.new(data)
+	game.difficulty = str(settings.get("difficulty", "normal"))
 	game.start(character_id, capital_id)
 	autosave()
 	get_tree().change_scene_to_file(GAME)
