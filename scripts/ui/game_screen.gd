@@ -952,7 +952,7 @@ func _fill_council_tab() -> void:
 	t.append("• Доручення діють щосезону без очок влади й видні в прогнозі; змінюють їх раз на рік.")
 	t.append("• Нагорода — %d тис. зл., вірність +%d, раз на рік. Зміщення — старшина %s, булава %s." % [int(Council.r(game, "reward_money", 5)), int(Council.r(game, "reward_loyalty", 20)),
 		UiUtil.signed(float(Council.r(game, "dismiss_starshyna", -4))), UiUtil.signed(float(Council.r(game, "dismiss_grip", -2)))])
-	t.append("• Вакантний уряд обсаджують за %d очко влади з трьох кандидатів; ★ — історична постать." % int(Council.r(game, "appoint_pp", 1)))
+	t.append("• Вакантний уряд обсаджують без очок влади, обравши з трьох кандидатів; ★ — історична постать.")
 	t.append("• Урядник із вірністю нижче %d саботує доручення, а нижче %d кілька сезонів поспіль — іде на змову." % [int(Council.r(game, "sabotage_below", 30)), int(CouncilEvents.er(game, "plot_below", 20))])
 	if game.council_debt > 0.0:
 		t.append("")
@@ -983,7 +983,7 @@ func _fill_council(box: VBoxContainer) -> void:
 			for i in cands.size():
 				var c: Dictionary = cands[i]
 				var tr := Council.trait_info(game, str(c.get("trait", "")))
-				var b := UiUtil.make_button("Призначити (%d ОВ): %s%s\n%s" % [int(Council.r(game, "appoint_pp", 1)), Council.officer_line(game, c),
+				var b := UiUtil.make_button("Призначити: %s%s\n%s" % [Council.officer_line(game, c),
 					" ★" if str(c.get("figure", "")) != "" else "", tr.get("text", "")])
 				b.disabled = not orders or why != ""
 				b.tooltip_text = why
