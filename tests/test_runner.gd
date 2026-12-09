@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip", "test_council", "test_council_events", "test_estates", "test_buildings", "test_negative_money", "test_campaign_armies", "test_arms_and_customs", "test_weariness_and_allies", "test_capitals_09", "test_hetmans_09", "test_season_pools", "test_battle_incidents"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip", "test_council", "test_council_events", "test_estates", "test_buildings", "test_negative_money", "test_campaign_armies", "test_arms_and_customs", "test_weariness_and_allies", "test_capitals_09", "test_hetmans_09", "test_season_pools", "test_battle_incidents", "test_council_personal_09"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -2180,4 +2180,30 @@ func test_battle_incidents() -> bool:
 			g.choose_option(pick)
 	check(seen.size() >= 12, "у 300 боях трапилося щонайменше 12 різних несподіванок (%d)" % seen.size())
 	check(orders > 0, "додатковий наказ із несподіванки можна віддати")
+	return true
+
+
+## 0.9: особисті події урядників — нагороди й маєтності не частіше разу на 4 роки, є нові види.
+func test_council_personal_09() -> bool:
+	var d := _data()
+	var g := RuinaGame.new(d)
+	g.start("samoilovych", "nizhyn", 7)
+	var kinds := {}
+	var reward_years: Array = []
+	for y in 30:
+		g.year = 1657 + y
+		for s in 4:
+			var ev := CouncilEvents.personal_event(g)
+			if ev.is_empty():
+				continue
+			kinds[str(ev["id"])] = true
+			if str(ev["id"]) in ["council_service", "council_estate"]:
+				reward_years.append(g.year)
+	var ok := true
+	for i in range(1, reward_years.size()):
+		if int(reward_years[i]) - int(reward_years[i - 1]) < 4:
+			ok = false
+	check(ok, "нагорода й маєтність урядникові — не частіше разу на 4 роки (%s)" % str(reward_years))
+	check(kinds.has("council_illness") and kinds.has("council_foreign") and kinds.has("council_kin"), "нові особисті події урядників: хвороба, чужі дарунки, уряд для родича")
+	check(float(CouncilEvents.er(g, "personal_chance", 1.0)) <= 0.15, "особисті події рідші (≤ 15 % на сезон)")
 	return true

@@ -115,10 +115,21 @@ static func personal_event(game: RuinaGame) -> Dictionary:
 	var ids := game.council.keys()
 	if ids.is_empty():
 		return {}
-	var kinds: Array = ["service", "estate", "bribe"]
-	if ids.size() >= 2:
-		kinds.append("quarrel")
+	# Вид події: кожен вид має свій відбій у роках (events_rules.kind_cooldown), нагороди — найдовший.
+	var cds: Dictionary = er(game, "kind_cooldown", {})
+	var kinds: Array = []
+	# reward — «Видатна служба» або «Прохання про маєтність»: обидві про нагороду, тож відбій спільний.
+	for k: String in ["reward", "bribe", "quarrel", "illness", "foreign", "kin"]:
+		if k == "quarrel" and ids.size() < 2:
+			continue
+		var last := int(game.council_event_years.get(k, -100))
+		if game.year - last < int(cds.get(k, 2)):
+			continue
+		kinds.append(k)
+	if kinds.is_empty():
+		return {}
 	var kind := str(kinds[game.rng.randi_range(0, kinds.size() - 1)])
+	game.council_event_years[kind] = game.year
 	var oid := str(ids[game.rng.randi_range(0, ids.size() - 1)])
 	match kind:
 		"quarrel":
@@ -126,9 +137,9 @@ static func personal_event(game: RuinaGame) -> Dictionary:
 			while other == oid:
 				other = str(ids[game.rng.randi_range(0, ids.size() - 1)])
 			return quarrel_event(game, oid, other)
-		"service":
+		"reward":
 			var o := Council.officer(game, oid)
-			if int(o.get("skill", 3)) >= 5 or float(o.get("loyalty", 0)) < 45.0:
+			if int(o.get("skill", 3)) >= 5 or float(o.get("loyalty", 0)) < 45.0 or game.rng.randf() < 0.5:
 				return estate_event(game, oid)
 			return service_event(game, oid)
 		"bribe":
@@ -136,7 +147,71 @@ static func personal_event(game: RuinaGame) -> Dictionary:
 				if str(game.council[k].get("trait", "")) == "kharbar":
 					oid = k
 			return bribe_event(game, oid)
+		"illness":
+			return illness_event(game, oid)
+		"foreign":
+			return foreign_event(game, oid)
+		"kin":
+			return kin_event(game, oid)
 	return estate_event(game, oid)
+
+
+static func illness_event(game: RuinaGame, oid: String) -> Dictionary:
+	var o := Council.officer(game, oid)
+	return {
+		"id": "council_illness", "kind": "special", "title": "Урядник занедужав",
+		"letter": _letter(game, "pysar" if oid != "pysar" else "suddia"),
+		"requires_officers": [_req(game, oid)],
+		"text": "Ясновельможний гетьмане! %s %s тяжко занедужав: лежить у гарячці, а справи його уряду стоять. Родина просить прислати лікаря з Києва чи навіть із Варшави." % [Council.office_title(game, oid), o.get("name", "")],
+		"history": "Лікарів-«дохторів» гетьмани й старшина виписували з Києва, Польщі, Німеччини; утримання лікаря при дворі було ознакою багатства.",
+		"options": [
+			{"text": "Виписати лікаря коштом скарбу", "special": "council_loyalty", "office": oid, "loyalty": 12,
+				"requires": [["money", ">=", 3]], "effects": {"money": -3}, "hint": "Вірність урядника +12."},
+			{"text": "Послати листа з добрими побажаннями", "special": "council_loyalty", "office": oid, "loyalty": 2,
+				"effects": {}, "hint": "Вірність урядника +2."},
+			{"text": "Доручити справи заступникові", "special": "council_loyalty", "office": oid, "loyalty": -6,
+				"effects": {"grip": 1}, "hint": "Вірність урядника −6, але справи не стоятимуть."},
+		],
+	}
+
+
+static func foreign_event(game: RuinaGame, oid: String) -> Dictionary:
+	var o := Council.officer(game, oid)
+	var courts := {"moscow": "московський двір", "poland": "королівський двір", "crimea": "ханський двір", "ottomans": "Порта"}
+	var keys := courts.keys()
+	var power := str(keys[game.rng.randi_range(0, keys.size() - 1)])
+	return {
+		"id": "council_foreign", "kind": "special", "title": "Чужі дарунки урядникові",
+		"letter": _letter(game, "pysar" if oid != "pysar" else "osaul"),
+		"requires_officers": [_req(game, oid)],
+		"text": "Ясновельможний гетьмане! Вірні люди доносять: %s шле %s %s соболі, срібло й ласкаві листи. Сам урядник дарунків не ховає й каже, що це лише честь його уряду." % [courts[power], Council.office_title(game, oid).to_lower(), o.get("name", "")],
+		"history": "Сусідні двори щедро обдаровували гетьманську старшину, купуючи прихильність: московські «государеві жалування» соболями, королівські маєтності й шляхетство.",
+		"options": [
+			{"text": "Забрати дарунки до військового скарбу", "special": "council_loyalty", "office": oid, "loyalty": -12,
+				"effects": {"money": 4, power: -3}, "hint": "Вірність урядника −12."},
+			{"text": "Хай бере, аби служив Війську", "special": "council_loyalty", "office": oid, "loyalty": 6,
+				"effects": {power: 2, "legitimacy": -1}, "hint": "Вірність урядника +6."},
+			{"text": "Наказати писати чужим дворам лише через гетьмана", "special": "council_loyalty", "office": oid, "loyalty": -4,
+				"effects": {"authority": 1}, "hint": "Вірність урядника −4."},
+		],
+	}
+
+
+static func kin_event(game: RuinaGame, oid: String) -> Dictionary:
+	var o := Council.officer(game, oid)
+	return {
+		"id": "council_kin", "kind": "special", "title": "Уряд для родича",
+		"letter": _letter(game, oid),
+		"requires_officers": [_req(game, oid)],
+		"text": "Ясновельможний гетьмане! %s %s просить призначити його зятя сотником, а згодом і полковником: «Рід наш служить Війську вірно, хай служить і далі». Козаки ж того полку хочуть обрати свого." % [Council.office_title(game, oid), o.get("name", "")],
+		"history": "Старшинські уряди дедалі частіше переходили в родинах: так складалися династії Лизогубів, Кочубеїв, Полуботків, Миклашевських.",
+		"options": [
+			{"text": "Призначити зятя, як просить", "special": "council_loyalty", "office": oid, "loyalty": 12,
+				"effects": {"starshyna": 2, "cossacks": -3}, "hint": "Вірність урядника +12."},
+			{"text": "Хай козаки оберуть вільними голосами", "special": "council_loyalty", "office": oid, "loyalty": -8,
+				"effects": {"cossacks": 3}, "hint": "Вірність урядника −8."},
+		],
+	}
 
 
 static func quarrel_event(game: RuinaGame, a: String, b: String) -> Dictionary:

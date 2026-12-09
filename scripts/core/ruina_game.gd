@@ -78,6 +78,8 @@ var council_dismissed: Dictionary = {}
 var council_ready: bool = false
 ## Борг купцям від доручення скарбника «Позичати в купців» (CouncilEvents).
 var council_debt: float = 0.0
+## 0.9: рік останньої особистої події урядників за видом (service, estate, …) — щоб не повторювались.
+var council_event_years: Dictionary = {}
 ## Ласка станів (Estates): стан -> 0–100; надані привілеї: id -> рік.
 var favour: Dictionary = {}
 var privileges: Dictionary = {}
