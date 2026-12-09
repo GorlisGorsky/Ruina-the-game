@@ -727,15 +727,15 @@
     ],
     "hetman": {
       "_note": "Вдача гетьмана: постійний зсув цілі булави.",
-      "yurii_khmelnytsky": -8,
+      "yurii_khmelnytsky": -10,
       "briukhovetsky": -1,
       "mnohohrishny": -1,
-      "samoilovych": 2,
+      "samoilovych": -1,
       "doroshenko": 5,
       "somko": -9,
       "sirko": -6,
       "bohun": -2,
-      "vyhovsky": -4
+      "vyhovsky": -6
     },
     "crisis": {
       "_note": "Негаразди, що знижують ціль булави: losing_war — за кожну війну з від'ємним рахунком; rebel_regiment, occupied_regiment (до occupied_max) — за полк; unity_k — за кожне очко єдності нижче unity_below; estate_k — за очко кожного стану нижче estate_below; broke — скарбниця нижче broke_below.",
@@ -761,7 +761,7 @@
       "concede_seasons": 2,
       "gamble_lose": 0.5,
       "gamble_grip": 6,
-      "bribe_growth": 1.5
+      "bribe_growth": 1.8
     },
     "glory": {
       "rout": 10,

@@ -201,7 +201,7 @@ static func kin_event(game: RuinaGame, oid: String) -> Dictionary:
 	var o := Council.officer(game, oid)
 	return {
 		"id": "council_kin", "kind": "special", "title": "Уряд для родича",
-		"letter": _letter(game, oid),
+		"letter": _letter(game, "pysar" if oid != "pysar" else "suddia"),
 		"requires_officers": [_req(game, oid)],
 		"text": "Ясновельможний гетьмане! %s %s просить призначити його зятя сотником, а згодом і полковником: «Рід наш служить Війську вірно, хай служить і далі». Козаки ж тієї сотні хочуть обрати свого." % [Council.office_title(game, oid), o.get("name", "")],
 		"history": "Старшинські уряди дедалі частіше переходили в родинах: так складалися династії Лизогубів, Кочубеїв, Полуботків, Миклашевських.",

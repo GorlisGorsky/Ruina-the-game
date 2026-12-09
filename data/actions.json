@@ -583,7 +583,7 @@
       "money": 0,
       "per_year": 1,
       "effects": {
-        "money": 12,
+        "money": 8,
         "commoners": -4
       },
       "window": "economy",

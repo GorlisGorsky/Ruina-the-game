@@ -66,7 +66,7 @@ func test_start_values() -> bool:
 		check(str(r.get("city_gen", "")) != "" and str(r.get("city_ins", "")) != "", "%s: є родовий і орудний відмінки міста" % r["id"])
 	var g2 := RuinaGame.new(_data())
 	g2.start("samoilovych", "nizhyn", 1)
-	check(is_equal_approx(float(g2.per_year_bonus.get("money", 0)), 6.0), "Самойлович +3 і Ніжин +3 грошей щороку")
+	check(is_equal_approx(float(g2.per_year_bonus.get("money", 0)), 5.0), "Самойлович +3 і Ніжин +2 грошей щороку")
 	return true
 
 
@@ -1509,7 +1509,7 @@ func test_grip() -> bool:
 	g.stats["money"] = 50.0
 	g.choose_option(0)
 	check(not g.game_over and g.stat("grip") >= 24.0, "відкуп піднімає булаву (%.0f)" % g.stat("grip"))
-	check(is_equal_approx(Grip.bribe_cost(g), 30.0), "наступний відкуп дорожчий (%.0f)" % Grip.bribe_cost(g))
+	check(is_equal_approx(Grip.bribe_cost(g), 36.0), "наступний відкуп дорожчий (×1,8) (%.0f)" % Grip.bribe_cost(g))
 	# Поступка: два сезони без очок влади.
 	g.stats["grip"] = 10.0
 	g.event_queue = [Grip._rada_event(g)]
