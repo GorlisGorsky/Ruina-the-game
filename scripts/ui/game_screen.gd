@@ -1149,29 +1149,34 @@ func _show_result() -> void:
 # ---------------------------------------------------------------- вікна: показники
 
 func _fill_internal() -> void:
+	var box := _info_box("internal")
 	var t: PackedStringArray = []
 	_append_goal(t)
-	t.append("[b]Булава: %d — %s[/b]" % [roundi(game.stat("grip")), Grip.level_name(game)])
-	t.append("[i]%s[/i]" % Grip.effects_text(game))
-	t.append(Grip.breakdown_text(game))
-	t.append("%s. %s." % [_line("legitimacy"), _line("glory")])
-	t.append("Вірність генеральної старшини: %d (у середньому; вакантний уряд зараховується як %d). Урядники — у вкладці «Старшинська рада»." % [roundi(Council.avg_loyalty(game)), int(Council.r(game, "vacant_loyalty", 20))])
-	t.append("[i]Легітимність дають обрання на раді й затвердження царем чи королем, забирають порушені присяги й розігнані ради. Слава росте з перемог і взятих полків, падає з поразок і з часом забувається.[/i]")
-	t.append("")
-	t.append("[b]Стани[/b] (вага — вплив на єдність і булаву)")
+	_tile(box, "", "Гетьман і мета", "", -1.0, "\n".join(t).strip_edges())
+	var g := game.stat("grip")
+	var rada := float(Grip.r(game, "rada_below", 15))
+	_tile(box, "grip", "Булава", "%d · %s" % [roundi(g), Grip.level_name(game).to_lower()], g / 100.0,
+		"[i]%s[/i]\nЦіль: %d — до неї булава тягнеться щосезону." % [Grip.effects_text(game), roundi(Grip.target(game))],
+		Color("a8321b") if g < rada + 10.0 else Color("c9a040"))
+	var parts: PackedStringArray = []
+	for src: Array in Grip.sources(game):
+		parts.append("• %s — %d (вага %d %%)" % [src[0], roundi(float(src[1])), roundi(float(src[2]) * 100.0)])
+	for pr: Array in Grip.pressures(game):
+		parts.append("• %s %s" % [pr[0], UiUtil.signed(float(pr[1]))])
+	_details(box, "З чого складається булава", "\n".join(parts) + "\n\n[i]Легітимність — визнання гетьмана законним: дають обрання на раді й затвердження царем чи королем, забирають порушені присяги й розігнані ради. Військова слава росте з перемог і взятих полків, падає з поразок і з часом забувається. Вірність генеральної старшини — середня по урядниках (вакантний уряд рахується як %d); урядники — у розділі «Рада».[/i]" % int(Council.r(game, "vacant_loyalty", 20)))
+	_tile(box, "unity", "Єдність", str(roundi(game.stat("unity"))), game.stat("unity") / 100.0,
+		"Щороку зсувається від настрою станів і падає через Руїну. На нулі держава розпадається.", Color("a8321b") if game.stat("unity") < 30 else Color("4e7a3a"))
+	_section(box, "Стани")
 	var weights: Dictionary = data.rules.get("estate_weights", {})
 	for e: Dictionary in data.windows.get("estates", []):
 		var key: String = e["id"]
-		t.append("%s, вага %d%%" % [_line(key), roundi(float(weights.get(key, 0)) * 100.0)])
-		t.append("[i]Хоче: %s. Злить: %s.[/i]" % [e["wants"], e["angers"]])
-	t.append("")
-	t.append("[b]Єдність:[/b] %d. Щороку зсувається від настрою станів і падає через Руїну." % roundi(game.stat("unity")))
-	t.append("")
+		var v := game.stat(key)
+		_tile(box, "", data.stat_name(key).get_slice(" (", 0), "настрій %d · вага %d %%" % [roundi(v), roundi(float(weights.get(key, 0)) * 100.0)], v / 100.0,
+			"[font_size=16][color=#4e7a3a]Хоче:[/color] %s\n[color=#a8321b]Злить:[/color] %s[/font_size]" % [e["wants"], e["angers"]], _mood_color(v))
 	var sich: Dictionary = data.windows.get("sich", {})
-	t.append("[b]Запорозька Січ[/b]")
-	t.append(_line("sich"))
-	t.append("[i]%s %s[/i]" % [sich.get("text", ""), sich.get("drift", "")])
-	(infos["internal"] as RichTextLabel).text = "\n".join(t)
+	var sv := game.stat("sich")
+	_tile(box, "", "Запорозька Січ", "приязнь %d" % roundi(sv), sv / 100.0,
+		"[font_size=16][i]%s %s[/i][/font_size]" % [sich.get("text", ""), sich.get("drift", "")], _mood_color(sv))
 
 
 func _fill_foreign() -> void:
@@ -1242,88 +1247,75 @@ func _power_status(p: Dictionary) -> String:
 
 
 func _fill_military() -> void:
-	var t: PackedStringArray = []
-	t.append("[b]Військо[/b]")
-	t.append(_line("army"))
-	t.append(_line("morale"))
-	t.append(_line("training", "%d з %d" % [roundi(game.stat("training")), int(data.rules.get("max_training", 6))]))
-	t.append(_line("mercenaries"))
+	var box := _info_box("military")
+	var mt := int(data.rules.get("max_training", 6))
+	_tile(box, "regiments", "Військо", "%s тис." % _num(snappedf(game.stat("army"), 0.1)), -1.0,
+		"Найманців: %d загонів" % roundi(game.stat("mercenaries")))
+	_tile(box, "", "Мораль", str(roundi(game.stat("morale"))), game.stat("morale") / 100.0, "", _mood_color(game.stat("morale")))
+	_tile(box, "", "Вишкіл", "%d з %d" % [roundi(game.stat("training")), mt], game.stat("training") / maxf(1.0, mt), "", Color("c9a040"))
 	var wars := game.active_wars()
 	if wars.is_empty():
-		t.append("Війни немає.")
+		_tile(box, "", "Війни немає", "", -1.0, "[i]Мир — час вишколу, найму й будов.[/i]")
 	for p: String in wars:
-		t.append("[color=#a01010][b]Війна: %s[/b][/color]: %s" % [data.powers.get(p, p), game.war_summary(p)])
-		t.append("[code]%s[/code]" % game.war_score_bar(p))
+		var sc := float(game.war_score_of(p))
+		_tile(box, "", "Війна: %s" % data.powers.get(p, p), "рахунок %+d %%" % roundi(sc), (sc + 100.0) / 200.0,
+			game.war_summary(p), Color("4e7a3a") if sc >= 0 else Color("a8321b"))
 	if game.flags.has("split") and not game.flags.has("united"):
-		t.append("Військо суперника: ~%d тис.%s" % [roundi(game.rival_army), (" + корпус покровителя %d тис." % roundi(TwoBanks.rival_corps(game))) if TwoBanks.rival_corps(game) > 0.0 else ""])
+		var rt := "Військо суперника: ~%d тис.%s" % [roundi(game.rival_army), (" + корпус покровителя %d тис." % roundi(TwoBanks.rival_corps(game))) if TwoBanks.rival_corps(game) > 0.0 else ""]
 		if TwoBanks.patron_corps(game, "other_bank") > 0.0:
-			t.append("Наш покровитель дає в бої корпус ~%d тис. (залежність %d)." % [roundi(TwoBanks.patron_corps(game, "other_bank")), roundi(game.stat("dependency"))])
-	t.append("")
-	t.append("[b]Полковники[/b] (лояльність)")
+			rt += "\nНаш покровитель дає в бої корпус ~%d тис. (залежність %d)." % [roundi(TwoBanks.patron_corps(game, "other_bank")), roundi(game.stat("dependency"))]
+		_tile(box, "", "Суперник за Дніпром", "", -1.0, rt)
+	_section(box, "Полковники · вірність")
 	for r: Dictionary in data.regiments:
 		var state: Dictionary = game.regiments[r["id"]]
 		if state["owner"] != RuinaGame.PLAYER:
 			continue
-		var loyalty := int(state["loyalty"])
-		var value := str(loyalty)
-		if loyalty < 40:
-			value = "[color=#a01010][b]%d[/b][/color]" % loyalty
-		var rebel_mark := ", [color=#a01010][b]бунтує[/b][/color]" if bool(state.get("rebel", false)) else ""
-		t.append("%s — %s%s%s" % [_regiment_label(r), value, ", фортеця" if r["fortress"] else "", rebel_mark])
-	(infos["military"] as RichTextLabel).text = "\n".join(t)
+		var loyalty := float(state["loyalty"])
+		var note := "фортеця" if r["fortress"] else ""
+		if bool(state.get("rebel", false)):
+			note = "[color=#a8321b][b]бунтує[/b][/color]"
+		_mini_row(box, "%s полк" % r["name"], str(roundi(loyalty)), loyalty / 100.0, _mood_color(loyalty), note)
 
 
 func _fill_economy() -> void:
+	var box := _info_box("economy")
 	var b := game.income_breakdown()
 	var tax: Dictionary = (data.rules.get("tax_rates", {}) as Dictionary).get(game.tax_rate, {})
-	var t: PackedStringArray = []
-	t.append("[b]Скарбниця:[/b] %.1f тис. злотих" % game.stat("money"))
-	t.append("[b]Ставка податку:[/b] %s (×%s)" % [tax.get("name", ""), str(tax.get("mult", 1))])
-	t.append("")
-	t.append("[b]Цього сезону:[/b] скарбниця %s" % _money(game.forecast_change("money")))
-	t.append("")
-	t.append("[b]Річний розклад[/b] [i](податки збирають здебільшого восени)[/i]")
-	t.append("Податки з полків: %s" % _money(b["taxes"]))
-	t.append("Оренди й мито: %s" % _money(b["base"]))
-	t.append("Утримання полків і старшини: %s" % _money(b["upkeep"]))
-	if float(b["mercenaries"]) != 0.0:
-		t.append("Найманці: %s" % _money(b["mercenaries"]))
-	if float(b["war"]) != 0.0:
-		t.append("Війна: %s" % _money(b["war"]))
-	if float(b["treaties"]) != 0.0:
-		t.append("Договори: %s" % _money(b["treaties"]))
-	if float(b.get("relations", 0)) != 0.0:
-		t.append("Дружба держав: %s" % _money(b["relations"]))
-	if float(b["bonus"]) != 0.0:
-		t.append("Бонус гетьмана й столиці: %s" % _money(b["bonus"]))
-	t.append("[b]Разом: %s[/b]" % _money(b["total"]))
-	t.append("")
-	t.append(_line("population"))
-	t.append("")
-	t.append("[b]Будови[/b] [i](будують з картки полку на карті, без очок влади; водночас — до %d)[/i]" % int(Buildings.r(game, "max_projects", 2)))
-	var any_b := false
+	_tile(box, "money", "Скарбниця", "%s тис. зл." % _num(snappedf(game.stat("money"), 0.1)), -1.0,
+		"Цього сезону: %s\nСтавка податку: %s (×%s)" % [_money(game.forecast_change("money")), tax.get("name", ""), str(tax.get("mult", 1))])
+	_section(box, "Річний розклад · податки здебільшого восени")
+	var rows := [["Податки з полків", "taxes"], ["Оренди й мито", "base"], ["Утримання полків і старшини", "upkeep"],
+		["Найманці", "mercenaries"], ["Війна", "war"], ["Договори", "treaties"], ["Дружба держав", "relations"], ["Бонус гетьмана й столиці", "bonus"]]
+	var biggest := 1.0
+	for rw: Array in rows:
+		biggest = maxf(biggest, absf(float(b.get(rw[1], 0))))
+	for rw: Array in rows:
+		var v := float(b.get(rw[1], 0))
+		if v == 0.0 and rw[1] not in ["taxes", "upkeep"]:
+			continue
+		_mini_row(box, str(rw[0]), _num(snappedf(v, 0.1)), absf(v) / biggest, Color("4e7a3a") if v >= 0 else Color("a8321b"))
+	var total := float(b["total"])
+	_mini_row(box, "[b]Разом за рік[/b]", "[b]%s[/b]" % _num(snappedf(total, 0.1)), -1.0, Color.WHITE)
+	_tile(box, "population", "Люд", "%d тис." % roundi(game.stat("population")), -1.0, "")
+	var bl: PackedStringArray = []
 	for r: Dictionary in data.regiments:
 		var sm := Buildings.summary(game, str(r["id"]))
 		if sm != "":
-			any_b = true
-			t.append("%s полк: %s" % [r["name"], sm])
-	if not any_b:
-		t.append("[i]Поки нічого не збудовано.[/i]")
-	t.append("")
-	t.append("[b]Полки[/b] (податок, розорення)")
+			bl.append("%s полк: %s" % [r["name"], sm])
+	_tile(box, "", "Будови", "", -1.0, ("\n".join(bl) if not bl.is_empty() else "[i]Поки нічого не збудовано.[/i]") +
+		"\n[font_size=16][i]Будують з картки полку на карті, без очок влади; водночас — до %d.[/i][/font_size]" % int(Buildings.r(game, "max_projects", 2)))
+	_section(box, "Полки · податок")
 	for r: Dictionary in data.regiments:
 		var state: Dictionary = game.regiments[r["id"]]
 		if state["owner"] != RuinaGame.PLAYER:
 			continue
 		var ruin := int(state["ruin"])
-		var ruin_text := "розорення %d" % ruin if ruin > 0 else "цілий"
+		var note := "розорення %d" % ruin if ruin > 0 else ""
 		if bool(state.get("rebel", false)):
-			ruin_text += ", [color=#a01010]бунтує — податку немає[/color]"
-		t.append("%s — %d, %s" % [_regiment_label(r), maxi(0, int(r["tax"]) - ruin), ruin_text])
-	(infos["economy"] as RichTextLabel).text = "\n".join(t)
+			note = "[color=#a8321b]бунтує — податку немає[/color]"
+		_mini_row(box, "%s полк" % r["name"], str(maxi(0, int(r["tax"]) - ruin)), float(maxi(0, int(r["tax"]) - ruin)) / 6.0, Color("c9a040"), note)
 
 
-## «Чигиринський полк (Чигирин, столиця)».
 func _regiment_label(r: Dictionary) -> String:
 	var city := str(r.get("city", ""))
 	if r["id"] == game.capital_id:
@@ -1446,8 +1438,11 @@ func _fill_council(box: VBoxContainer) -> void:
 		_add_text(box, "[i]Спершу дайте відповідь на листи сезону (вкладка «Карта»).[/i]", 20)
 	var orders := game.phase() == "orders"
 	for oid: String in Council.office_ids(game):
+		var frame := PanelContainer.new()
+		frame.theme_type_variation = &"MapCard"
 		var card := VBoxContainer.new()
-		card.add_theme_constant_override("separation", 4)
+		card.add_theme_constant_override("separation", 5)
+		frame.add_child(card)
 		var o := Council.officer(game, oid)
 		var title := Council.office_title(game, oid)
 		if o.is_empty():
@@ -1457,8 +1452,8 @@ func _fill_council(box: VBoxContainer) -> void:
 			for i in cands.size():
 				var c: Dictionary = cands[i]
 				var tr := Council.trait_info(game, str(c.get("trait", "")))
-				var b := UiUtil.make_button("Призначити: %s%s\n%s" % [Council.officer_line(game, c),
-					" ★" if str(c.get("figure", "")) != "" else "", tr.get("text", "")])
+				var b := _action_button("Призначити: %s%s" % [Council.officer_line(game, c), " ★" if str(c.get("figure", "")) != "" else ""],
+					"без ОВ", "", str(tr.get("text", "")), "", &"SecondaryButton")
 				b.disabled = not orders or why != ""
 				b.tooltip_text = why
 				b.pressed.connect(func() -> void: Council.appoint(game, oid, i))
@@ -1481,7 +1476,19 @@ func _fill_council(box: VBoxContainer) -> void:
 				lp.append("%s %s" % [p[0], Council.signed1(float(p[1]))])
 			if not lp.is_empty():
 				lines.append("[i]Вірність за сезон: %s.[/i]" % "; ".join(lp))
-			_add_text(card, "\n".join(lines), 21)
+			_add_text(card, "\n".join(lines), 20)
+			var loy := float(o.get("loyalty", 50))
+			var lrow := HBoxContainer.new()
+			var ll := Label.new()
+			ll.text = "Вірність %d" % roundi(loy)
+			ll.add_theme_font_size_override("font_size", 17)
+			ll.custom_minimum_size = Vector2(120, 0)
+			lrow.add_child(ll)
+			var lb := _bar(loy / 100.0, _mood_color(loy))
+			lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			lb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			lrow.add_child(lb)
+			card.add_child(lrow)
 			var picker := OptionButton.new()
 			picker.custom_minimum_size = Vector2(0, 52)
 			picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1509,26 +1516,23 @@ func _fill_council(box: VBoxContainer) -> void:
 				_add_text(card, "[i]%s[/i]" % tw, 19)
 			var row := HBoxContainer.new()
 			var rw := Council.reward_reason(game, oid)
-			var rb := UiUtil.make_button("Нагородити (%d тис. зл.): вірність +%d" % [int(Council.r(game, "reward_money", 6)), int(Council.r(game, "reward_loyalty", 15))])
+			var rb := _action_button("Нагородити", "%d тис. зл." % int(Council.r(game, "reward_money", 6)), "вірність +%d" % int(Council.r(game, "reward_loyalty", 15)), "", "", &"SecondaryButton")
 			rb.disabled = not orders or rw != ""
 			rb.tooltip_text = rw if rw != "" else "Маєтність і гроші. Раз на рік, без очок влади."
-			rb.theme_type_variation = &"SecondaryButton"
 			rb.pressed.connect(func() -> void: Council.reward(game, oid))
 			row.add_child(rb)
-			var db := UiUtil.make_button("Змістити: %s" % UiUtil.effects_text(data, Council.dismiss_effects(game, oid)))
+			var db := _action_button("Змістити", "", UiUtil.effects_text(data, Council.dismiss_effects(game, oid)), "", "", &"SecondaryButton")
 			db.disabled = not orders
 			db.tooltip_text = "Уряд стане вакантним; змістений більше не повернеться."
-			db.theme_type_variation = &"SecondaryButton"
 			db.pressed.connect(func() -> void:
 				if db.has_meta("armed"):
 					Council.dismiss(game, oid)
 				else:
 					db.set_meta("armed", true)
-					db.text = "Справді змістити? (%s) Торкніться ще раз" % o.get("name", ""))
+					_set_action_button(db, "Справді змістити?", "", "", "%s. Торкніться ще раз" % o.get("name", ""), ""))
 			row.add_child(db)
 			card.add_child(row)
-		card.add_child(HSeparator.new())
-		box.add_child(card)
+		box.add_child(frame)
 	if TwoBanks.active(game) and not game.rival_council.is_empty():
 		_add_text(box, "[b]Генеральна старшина суперника (гетьман %s)[/b]\n[i]Переманений урядник ослабить булаву суперника й схилить терези до вас; якщо такий уряд у вас вакантний, він його обійме. Невдача коштує авторитету.[/i]" % game.rival_character.get("name", ""), 21)
 		for oid: String in game.rival_council:
@@ -1558,9 +1562,9 @@ func _fill_estates(box: VBoxContainer) -> void:
 			var fx := UiUtil.effects_text(data, q.get("effects", {}))
 			if str(q.get("special", "")) == "rebuild":
 				fx = "найрозореніший полк відбудовано на ступінь"
-			var b := UiUtil.make_button("Попросити (ласка %d): %s\n%s; настрій %s" % [int(q.get("cost", 0)), q.get("title", ""), fx, UiUtil.signed(float(Estates.r(game, "request_mood", -5)))])
+			var b := _action_button("Попросити: %s" % q.get("title", ""), "ласка %d" % int(q.get("cost", 0)),
+				"%s, настрій %s" % [fx, UiUtil.signed(float(Estates.r(game, "request_mood", -5)))], "", why if orders else "", &"SecondaryButton")
 			b.disabled = not orders or why != ""
-			b.tooltip_text = why
 			var qid := str(q["id"])
 			b.pressed.connect(func() -> void: Estates.ask(game, qid))
 			card.add_child(b)
@@ -1571,19 +1575,16 @@ func _fill_estates(box: VBoxContainer) -> void:
 			lines.append("щороку: " + UiUtil.effects_text(data, p.get("per_year", {})))
 			if float(p.get("grip", 0)) != 0.0:
 				lines.append("ціль булави %s" % UiUtil.signed(float(p["grip"])))
-			var label := ""
-			var why2 := ""
+			var why2 := Estates.revoke_reason(game, pid) if on else Estates.grant_reason(game, pid)
+			var pb: Button
 			if on:
-				label = "Скасувати привілей (1 ОВ): «%s»\nзараз %s; скасування — настрій %s, ласку втрачено" % [p.get("title", ""), "; ".join(lines), UiUtil.signed(float(Estates.r(game, "revoke_mood", -20)))]
-				why2 = Estates.revoke_reason(game, pid)
+				pb = _action_button("✔ Скасувати привілей «%s»" % p.get("title", ""), "1 ОВ",
+					"зараз %s; скасування: настрій %s, ласку втрачено" % ["; ".join(lines), UiUtil.signed(float(Estates.r(game, "revoke_mood", -20)))],
+					str(p.get("text", "")), why2 if orders else "", &"SecondaryButton")
 			else:
-				label = "Надати привілей: «%s»\n%s; одразу %s" % [p.get("title", ""), "; ".join(lines), UiUtil.effects_text(data, p.get("grant", {}))]
-				why2 = Estates.grant_reason(game, pid)
-			if str(p.get("text", "")) != "":
-				label += "\n" + str(p["text"])
-			var pb := UiUtil.make_button(("✔ " if on else "") + label)
+				pb = _action_button("Надати привілей «%s»" % p.get("title", ""), "",
+					"%s; одразу %s" % ["; ".join(lines), UiUtil.effects_text(data, p.get("grant", {}))], str(p.get("text", "")), why2 if orders else "")
 			pb.disabled = not orders or why2 != ""
-			pb.tooltip_text = why2
 			pb.pressed.connect(func() -> void:
 				if Estates.granted(game, pid):
 					Estates.revoke(game, pid)
@@ -1616,15 +1617,8 @@ func _add_action_row(box: VBoxContainer, a: Dictionary, fixed_target: String = "
 	var title := str(a["name"])
 	if not (a.get("characters", []) as Array).is_empty():
 		title = "★ " + title + " — лише ваш гетьман"
-	var button := UiUtil.make_button("%s (%s)\n%s" % [title, cost, details])
+	var button := UiUtil.rich_button("", &"", 19)
 	row.add_child(button)
-	if str(a.get("desc", "")) != "":
-		var desc := Label.new()
-		desc.text = str(a["desc"])
-		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		desc.add_theme_font_size_override("font_size", 19)
-		desc.add_theme_color_override("font_color", Color(0.29, 0.2, 0.1))
-		row.add_child(desc)
 
 	var target_kind := str(a.get("target", ""))
 	if target_kind != "" and not use_fixed:
@@ -1646,6 +1640,7 @@ func _add_action_row(box: VBoxContainer, a: Dictionary, fixed_target: String = "
 
 	var target := fixed_target if use_fixed else str(_targets.get(id, ""))
 	var reason := game.action_block_reason(id, target)
+	_set_action_button(button, title, cost, details, str(a.get("desc", "")), reason if game.phase() == "orders" else "", reason != "")
 	button.disabled = reason != ""
 	button.tooltip_text = reason
 	if use_fixed:
@@ -1653,14 +1648,29 @@ func _add_action_row(box: VBoxContainer, a: Dictionary, fixed_target: String = "
 	else:
 		button.pressed.connect(_on_action_pressed.bind(id))
 	box.add_child(row)
-	if reason != "" and game.phase() == "orders":
-		var why := Label.new()
-		why.text = "Недоступно. " + reason
-		why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		why.add_theme_font_size_override("font_size", 19)
-		why.add_theme_color_override("font_color", Color(0.55, 0.1, 0.06))
-		row.add_child(why)
-	row.add_child(HSeparator.new())
+
+
+## Кнопка-картка розпорядження: назва й ціна, наслідки іконками, опис дрібно, причина недоступності червоним.
+func _action_button(title: String, cost: String, effects: String, desc: String, reason: String, variation: StringName = &"") -> Button:
+	var b := UiUtil.rich_button("", variation, 19)
+	_set_action_button(b, title, cost, effects, desc, reason, reason != "")
+	b.disabled = reason != ""
+	b.tooltip_text = reason
+	return b
+
+
+func _set_action_button(b: Button, title: String, cost: String, effects: String, desc: String, reason: String, disabled: bool = false) -> void:
+	var dark := not disabled and b.theme_type_variation == &""
+	var text := "[b]%s[/b]" % title
+	if cost != "":
+		text += "  [font_size=16][color=%s]%s[/color][/font_size]" % ["#f0d27a" if dark else "#6b5233", cost]
+	if effects != "":
+		text += "\n[font_size=17]%s[/font_size]" % UiUtil.iconize(effects, 20, dark)
+	if desc != "":
+		text += "\n[font_size=16][i]%s[/i][/font_size]" % desc
+	if reason != "":
+		text += "\n[font_size=16][color=#8b1a10]%s[/color][/font_size]" % reason
+	(b.get_node("Rich") as RichTextLabel).text = text
 
 
 ## Ціль за замовчуванням: для відбудови — перший розорений полк.
@@ -1952,3 +1962,171 @@ func _coach_rect(target: String) -> Rect2:
 		"end":
 			return end_year_button.get_global_rect()
 	return Rect2()
+
+
+# ---------------------------------------------------------------- картки розділів (0.12)
+
+var _info_boxes := {}
+var _details_open := {}
+
+
+## Колонка карток замість стіни тексту: лівий стовпчик розділу.
+func _info_box(window: String) -> VBoxContainer:
+	if not _info_boxes.has(window):
+		var label: RichTextLabel = infos[window]
+		label.visible = false
+		var scroll := ScrollContainer.new()
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var vb := VBoxContainer.new()
+		vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		vb.add_theme_constant_override("separation", 8)
+		scroll.add_child(vb)
+		label.get_parent().add_child(scroll)
+		_info_boxes[window] = vb
+	var box: VBoxContainer = _info_boxes[window]
+	_clear(box)
+	return box
+
+
+func _mood_color(v: float) -> Color:
+	if v < 30.0:
+		return Color("a8321b")
+	if v < 50.0:
+		return Color("c9a040")
+	return Color("4e7a3a")
+
+
+## Заголовок групи карток.
+func _section(box: VBoxContainer, text: String) -> void:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_override("font", preload("res://fonts/RuslanDisplay-Regular.ttf"))
+	l.add_theme_font_size_override("font_size", 18)
+	l.add_theme_color_override("font_color", Color("8b1a10"))
+	box.add_child(l)
+
+
+## Картка: іконка, назва, значення праворуч, шкала (frac 0..1; −1 — без шкали) і пояснення дрібно.
+func _tile(box: VBoxContainer, icon: String, title: String, value: String, frac: float, sub: String, bar_color: Color = Color("c9a040")) -> void:
+	var card := PanelContainer.new()
+	card.theme_type_variation = &"MapCard"
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	card.add_child(row)
+	if icon != "":
+		var ic := TextureRect.new()
+		ic.texture = load("res://ui/icons/%s.svg" % icon)
+		ic.custom_minimum_size = Vector2(44, 44)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		row.add_child(ic)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 3)
+	row.add_child(col)
+	var head := RichTextLabel.new()
+	head.bbcode_enabled = true
+	head.fit_content = true
+	head.scroll_active = false
+	head.add_theme_font_size_override("normal_font_size", 20)
+	head.add_theme_font_size_override("bold_font_size", 20)
+	head.text = "[b]%s[/b]%s" % [title, ("   [color=#8b1a10]%s[/color]" % value) if value != "" else ""]
+	col.add_child(head)
+	if frac >= 0.0:
+		col.add_child(_bar(frac, bar_color))
+	if sub != "":
+		var t := RichTextLabel.new()
+		t.bbcode_enabled = true
+		t.fit_content = true
+		t.scroll_active = false
+		for k in ["normal_font_size", "bold_font_size", "italics_font_size"]:
+			t.add_theme_font_size_override(k, 17)
+		t.add_theme_color_override("default_color", Color("3b2410"))
+		t.text = sub
+		col.add_child(t)
+	box.add_child(card)
+
+
+## Рядок у списку: назва, число й коротка шкала.
+func _mini_row(box: VBoxContainer, title: String, value: String, frac: float, color: Color, note: String = "") -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var l := RichTextLabel.new()
+	l.bbcode_enabled = true
+	l.fit_content = true
+	l.scroll_active = false
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.custom_minimum_size = Vector2(250, 0)
+	l.add_theme_font_size_override("normal_font_size", 18)
+	l.add_theme_font_size_override("bold_font_size", 18)
+	l.text = title
+	row.add_child(l)
+	var v := RichTextLabel.new()
+	v.bbcode_enabled = true
+	v.fit_content = true
+	v.scroll_active = false
+	v.autowrap_mode = TextServer.AUTOWRAP_OFF
+	v.custom_minimum_size = Vector2(56, 0)
+	v.add_theme_font_size_override("normal_font_size", 18)
+	v.add_theme_font_size_override("bold_font_size", 18)
+	v.text = "[right]%s[/right]" % value
+	row.add_child(v)
+	if frac >= 0.0:
+		var b := _bar(frac, color)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(b)
+	else:
+		var sp := Control.new()
+		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(sp)
+	if note != "":
+		var n := RichTextLabel.new()
+		n.bbcode_enabled = true
+		n.fit_content = true
+		n.scroll_active = false
+		n.autowrap_mode = TextServer.AUTOWRAP_OFF
+		n.custom_minimum_size = Vector2(110, 0)
+		n.add_theme_font_size_override("normal_font_size", 16)
+		n.add_theme_font_size_override("bold_font_size", 16)
+		n.text = note
+		row.add_child(n)
+	box.add_child(row)
+
+
+## Шкала: темний жолоб і кольорове заповнення.
+func _bar(frac: float, color: Color) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(0, 12)
+	var f := clampf(frac, 0.0, 1.0)
+	c.draw.connect(func() -> void:
+		c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0.23, 0.14, 0.06, 0.18))
+		c.draw_rect(Rect2(Vector2.ZERO, Vector2(c.size.x * f, c.size.y)), color)
+		c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0.23, 0.14, 0.06, 0.6), false, 1.0))
+	return c
+
+
+## «▸ Докладніше»: формули й довгі пояснення сховано, доки гравець не попросить.
+func _details(box: VBoxContainer, title: String, bbcode: String) -> void:
+	var b := Button.new()
+	b.theme_type_variation = &"SecondaryButton"
+	b.text = "▸ " + title
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.custom_minimum_size = Vector2(0, 44)
+	box.add_child(b)
+	var t := RichTextLabel.new()
+	t.bbcode_enabled = true
+	t.fit_content = true
+	t.scroll_active = false
+	t.visible = bool(_details_open.get(title, false))
+	b.text = ("▾ " if t.visible else "▸ ") + title
+	for k in ["normal_font_size", "bold_font_size", "italics_font_size"]:
+		t.add_theme_font_size_override(k, 17)
+	t.text = bbcode
+	box.add_child(t)
+	b.pressed.connect(func() -> void:
+		t.visible = not t.visible
+		_details_open[title] = t.visible
+		b.text = ("▾ " if t.visible else "▸ ") + title)
