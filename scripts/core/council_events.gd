@@ -163,11 +163,11 @@ static func illness_event(game: RuinaGame, oid: String) -> Dictionary:
 		"letter": _letter(game, "pysar" if oid != "pysar" else "suddia"),
 		"requires_officers": [_req(game, oid)],
 		"text": "Ясновельможний гетьмане! %s %s тяжко занедужав: лежить у гарячці, а справи його уряду стоять. Родина просить прислати лікаря з Києва чи навіть із Варшави." % [Council.office_title(game, oid), o.get("name", "")],
-		"history": "Лікарів-«дохторів» гетьмани й старшина виписували з Києва, Польщі, Німеччини; утримання лікаря при дворі було ознакою багатства.",
+		"history": "Лікарів-«дохторів» гетьмани й старшина виписували з Києва, Польщі й німецьких земель; утримання лікаря при дворі було ознакою багатства.",
 		"options": [
 			{"text": "Виписати лікаря коштом скарбу", "special": "council_loyalty", "office": oid, "loyalty": 12,
 				"requires": [["money", ">=", 3]], "effects": {"money": -3}, "hint": "Вірність урядника +12."},
-			{"text": "Послати листа з добрими побажаннями", "special": "council_loyalty", "office": oid, "loyalty": 2,
+			{"text": "Послати лист із побажанням одужання", "special": "council_loyalty", "office": oid, "loyalty": 2,
 				"effects": {}, "hint": "Вірність урядника +2."},
 			{"text": "Доручити справи заступникові", "special": "council_loyalty", "office": oid, "loyalty": -6,
 				"effects": {"grip": 1}, "hint": "Вірність урядника −6, але справи не стоятимуть."},
@@ -177,15 +177,15 @@ static func illness_event(game: RuinaGame, oid: String) -> Dictionary:
 
 static func foreign_event(game: RuinaGame, oid: String) -> Dictionary:
 	var o := Council.officer(game, oid)
-	var courts := {"moscow": "московський двір", "poland": "королівський двір", "crimea": "ханський двір", "ottomans": "Порта"}
+	var courts := {"moscow": "московського двору", "poland": "королівського двору", "crimea": "ханського двору", "ottomans": "Порти"}
 	var keys := courts.keys()
 	var power := str(keys[game.rng.randi_range(0, keys.size() - 1)])
 	return {
 		"id": "council_foreign", "kind": "special", "title": "Чужі дарунки урядникові",
 		"letter": _letter(game, "pysar" if oid != "pysar" else "osaul"),
 		"requires_officers": [_req(game, oid)],
-		"text": "Ясновельможний гетьмане! Вірні люди доносять: %s шле %s %s соболі, срібло й ласкаві листи. Сам урядник дарунків не ховає й каже, що це лише честь його уряду." % [courts[power], Council.office_title(game, oid).to_lower(), o.get("name", "")],
-		"history": "Сусідні двори щедро обдаровували гетьманську старшину, купуючи прихильність: московські «государеві жалування» соболями, королівські маєтності й шляхетство.",
+		"text": "Ясновельможний гетьмане! Вірні люди доносять: від %s %s %s дістає соболі, срібло й ласкаві листи. Сам урядник дарунків не ховає й каже, що це лише честь його уряду." % [courts[power], Council.office_title(game, oid).to_lower(), o.get("name", "")],
+		"history": "Сусідні двори щедро обдаровували гетьманську старшину, купуючи її прихильність: Москва давала «государеве жалування» соболями, король — маєтності й шляхетство.",
 		"options": [
 			{"text": "Забрати дарунки до військового скарбу", "special": "council_loyalty", "office": oid, "loyalty": -12,
 				"effects": {"money": 4, power: -3}, "hint": "Вірність урядника −12."},
@@ -203,7 +203,7 @@ static func kin_event(game: RuinaGame, oid: String) -> Dictionary:
 		"id": "council_kin", "kind": "special", "title": "Уряд для родича",
 		"letter": _letter(game, oid),
 		"requires_officers": [_req(game, oid)],
-		"text": "Ясновельможний гетьмане! %s %s просить призначити його зятя сотником, а згодом і полковником: «Рід наш служить Війську вірно, хай служить і далі». Козаки ж того полку хочуть обрати свого." % [Council.office_title(game, oid), o.get("name", "")],
+		"text": "Ясновельможний гетьмане! %s %s просить призначити його зятя сотником, а згодом і полковником: «Рід наш служить Війську вірно, хай служить і далі». Козаки ж тієї сотні хочуть обрати свого." % [Council.office_title(game, oid), o.get("name", "")],
 		"history": "Старшинські уряди дедалі частіше переходили в родинах: так складалися династії Лизогубів, Кочубеїв, Полуботків, Миклашевських.",
 		"options": [
 			{"text": "Призначити зятя, як просить", "special": "council_loyalty", "office": oid, "loyalty": 12,
