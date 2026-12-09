@@ -226,25 +226,114 @@ func _toggle_info_panel() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_info_panel.add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(minf(1100.0, size.x - 40.0), 0)
+	panel.theme_type_variation = &"MapCard"
+	panel.custom_minimum_size = Vector2(minf(1200.0, size.x - 30.0), 0)
 	center.add_child(panel)
 	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
 	panel.add_child(box)
+	var head := Label.new()
+	head.text = "Показники держави · %s" % game.date_label().to_lower()
+	head.add_theme_font_override("font", preload("res://fonts/RuslanDisplay-Regular.ttf"))
+	head.add_theme_font_size_override("font_size", 24)
+	head.add_theme_color_override("font_color", Color("8b1a10"))
+	box.add_child(head)
+	var sub := Label.new()
+	sub.text = "Стрілка — зміна до кінця сезону, якщо нічого не робити. Нижче — чому."
+	sub.add_theme_font_size_override("font_size", 17)
+	sub.add_theme_color_override("font_color", Color("6b5233"))
+	box.add_child(sub)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, minf(520.0, size.y - 160.0))
+	scroll.custom_minimum_size = Vector2(0, minf(540.0, size.y - 170.0))
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	box.add_child(scroll)
-	var text := RichTextLabel.new()
-	text.bbcode_enabled = false
-	text.fit_content = true
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.add_theme_color_override("default_color", Color(0.17, 0.11, 0.05))
-	text.text = _resources_help
-	scroll.add_child(text)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	scroll.add_child(grid)
+	var fc := game.forecast()
+	var keys := ["power", "grip", "money", "unity", "population", "authority", "regiments"]
+	if TwoBanks.active(game):
+		keys.append_array(["scales", "dependency"])
+	for k: String in keys:
+		grid.add_child(_stat_card(k, fc))
 	var close_b := UiUtil.make_button("Закрити", 52)
 	close_b.pressed.connect(_toggle_info_panel)
 	box.add_child(close_b)
+
+
+## Картка показника у вікні показників: іконка, назва, число й зміна, що це, як змінюється, небезпека,
+## а нижче — з чого складається зміна цього сезону.
+func _stat_card(key: String, fc: Dictionary) -> Control:
+	var help: Dictionary = (data.windows.get("stat_help", {}) as Dictionary).get(key, {})
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	card.add_child(row)
+	var icon := TextureRect.new()
+	icon.texture = load("res://ui/icons/%s.svg" % key)
+	icon.custom_minimum_size = Vector2(52, 52)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(icon)
+	var t := RichTextLabel.new()
+	t.bbcode_enabled = true
+	t.fit_content = true
+	t.scroll_active = false
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.add_theme_font_size_override("normal_font_size", 18)
+	t.add_theme_font_size_override("bold_font_size", 18)
+	t.add_theme_font_size_override("italics_font_size", 18)
+	t.add_theme_color_override("default_color", Color(0.17, 0.11, 0.05))
+	var fkey := "other_bank" if key == "scales" else key
+	var value := ""
+	match key:
+		"power":
+			value = str(game.power_points)
+		"regiments":
+			value = "%d з %d" % [game.controlled_count(), game.regiments.size()]
+		"scales":
+			value = "%+d" % roundi((game.stat("other_bank") - 50.0) * 2.0)
+		"money":
+			value = "%.0f" % game.stat("money")
+		_:
+			value = str(roundi(game.stat(key)))
+	var lines: PackedStringArray = []
+	var top := "[font_size=22][b]%s[/b]  [color=#8b1a10]%s[/color][/font_size]" % [str(help.get("title", data.stat_name(key))), value]
+	if fc.has(fkey):
+		var d := game.forecast_change(fkey, fc)
+		var good := d >= 0.0 if fkey != "dependency" else d <= 0.0
+		if absf(d) >= 0.05:
+			top += "  [color=%s][b]%s %s[/b][/color]" % [UiUtil.GOOD if good else UiUtil.BAD, "▲" if d > 0 else "▼", _signed_num(d)]
+	if key == "grip":
+		top += "  [i](%s)[/i]" % Grip.level_name(game).to_lower()
+	lines.append(top)
+	if str(help.get("what", "")) != "":
+		lines.append(str(help["what"]))
+	if str(help.get("how", "")) != "":
+		lines.append("[i]%s[/i]" % help["how"])
+	if str(help.get("danger", "")) != "":
+		lines.append("[color=#a8321b][b]Небезпека:[/b] %s[/color]" % help["danger"])
+	if key == "grip":
+		var parts: PackedStringArray = []
+		for src: Array in Grip.sources(game):
+			parts.append("%s %d" % [src[0], roundi(float(src[1]))])
+		lines.append("[font_size=16]Складники цілі (зараз %d): %s. [i]Легітимність[/i] — визнання гетьмана законним: обрання, затвердження царем чи королем, дотримані присяги.[/font_size]" % [roundi(Grip.target(game)), ", ".join(parts)])
+		var eff := Grip.effects_text(game)
+		if eff != "":
+			lines.append("[font_size=16]%s[/font_size]" % eff)
+	if fc.has(fkey) and not (fc[fkey] as Array).is_empty():
+		var reasons: PackedStringArray = []
+		for p: Array in fc[fkey]:
+			reasons.append("%s %s" % [str(p[0]), _signed_num(float(p[1]))])
+		lines.append("[font_size=16][color=#5a4325]За сезон: %s[/color][/font_size]" % UiUtil.iconize(", ".join(reasons), 16))
+	t.text = "\n".join(lines)
+	row.add_child(t)
+	return card
 
 
 ## Вікно гетьмана (торкання портрета або імені вгорі): правління, столиця, мета й розширена біографія.
