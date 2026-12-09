@@ -56,10 +56,13 @@ func apply_settings() -> void:
 	AudioServer.set_bus_mute(0, bool(s.get("mute", false)))
 
 
-func _stream(path: String) -> AudioStream:
+func _stream(path: String, looped: bool = false) -> AudioStream:
 	if not _cache.has(path):
 		_cache[path] = load(path) if ResourceLoader.exists(path) else null
-	return _cache[path]
+	var st: AudioStream = _cache[path]
+	if looped and st is AudioStreamOggVorbis:
+		(st as AudioStreamOggVorbis).loop = true
+	return st
 
 
 ## Короткий звук за id з реєстру: випадкова варіація й легкий розкид висоти.
@@ -93,7 +96,7 @@ func play_music(id: String, fade: float = FADE) -> void:
 		return
 	_music_id = id
 	var e: Dictionary = (registry.get("music", {}) as Dictionary).get(id, {})
-	var stream := _stream(str(e.get("file", ""))) if e.has("file") else null
+	var stream := _stream(str(e.get("file", "")), true) if e.has("file") else null
 	var old := _music[_music_active]
 	_fade(old, -60.0, fade, true)
 	if stream == null:
@@ -127,7 +130,7 @@ func play_ambience(id: String, fade: float = FADE) -> void:
 		return
 	_ambience_id = id
 	var e: Dictionary = (registry.get("ambience", {}) as Dictionary).get(id, {})
-	var stream := _stream(str(e.get("file", ""))) if e.has("file") else null
+	var stream := _stream(str(e.get("file", "")), true) if e.has("file") else null
 	if stream == null:
 		_fade(_ambience, -60.0, fade, true)
 		return
@@ -142,8 +145,16 @@ func music_for(screen: String) -> void:
 	play_music(str((registry.get("screens", {}) as Dictionary).get(screen, "")))
 
 
+var _tweens := {}
+
+
 func _fade(p: AudioStreamPlayer, to_db: float, time: float, stop_after: bool) -> void:
+	# Новий перехід скасовує попередній на тому ж програвачі (інакше давнє «стихнути й зупинити»
+	# вимкне трек, який щойно знову запустили).
+	if _tweens.has(p) and (_tweens[p] as Tween).is_valid():
+		(_tweens[p] as Tween).kill()
 	var tw := create_tween()
+	_tweens[p] = tw
 	tw.tween_property(p, "volume_db", to_db, time)
 	if stop_after:
 		tw.tween_callback(p.stop)

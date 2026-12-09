@@ -13,3 +13,4 @@ build/
 # Системні
 .DS_Store
 Thumbs.db
+tools/audio/__pycache__/

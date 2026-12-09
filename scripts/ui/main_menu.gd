@@ -41,6 +41,8 @@ func _ready() -> void:
 	col.add_child(ver)
 	show_main()
 	Audio.music_for("main_menu")
+	Audio.play_ambience("")
+	Audio.duck(false)
 
 
 func _clear() -> void:
