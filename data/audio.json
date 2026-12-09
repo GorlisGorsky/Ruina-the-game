@@ -1,0 +1,96 @@
+{
+  "_note": "Реєстр звуку. sfx: короткі звуки (files — варіації, обирається випадкова; volume_db; pitch — випадковий розкид висоти, частка). music: треки (file, loop задається в імпорті .ogg). ambience: фонова атмосфера. Тимчасові звуки синтезує tools/audio/gen_sfx.py; справжні записи підставляються сюди ж. Музики ще немає: порожні записи music просто мовчать.",
+  "sfx": {
+    "ui_tap": {
+      "files": [
+        "res://audio/sfx/ui_tap_1.wav",
+        "res://audio/sfx/ui_tap_2.wav",
+        "res://audio/sfx/ui_tap_3.wav"
+      ],
+      "volume_db": 0,
+      "pitch": 0.05
+    },
+    "ui_tab": {
+      "files": [
+        "res://audio/sfx/ui_tab_1.wav",
+        "res://audio/sfx/ui_tab_2.wav"
+      ],
+      "volume_db": 0,
+      "pitch": 0.06
+    },
+    "ui_error": {
+      "files": [
+        "res://audio/sfx/ui_error_1.wav"
+      ],
+      "volume_db": 0,
+      "pitch": 0.03
+    },
+    "letter_open": {
+      "files": [
+        "res://audio/sfx/letter_open_1.wav",
+        "res://audio/sfx/letter_open_2.wav"
+      ],
+      "volume_db": 0,
+      "pitch": 0.05
+    },
+    "seal_stamp": {
+      "files": [
+        "res://audio/sfx/seal_stamp_1.wav",
+        "res://audio/sfx/seal_stamp_2.wav"
+      ],
+      "volume_db": 0,
+      "pitch": 0.04
+    },
+    "coins": {
+      "files": [
+        "res://audio/sfx/coins_1.wav",
+        "res://audio/sfx/coins_2.wav"
+      ],
+      "volume_db": -2,
+      "pitch": 0.05
+    },
+    "season_end": {
+      "files": [
+        "res://audio/sfx/season_end_1.wav"
+      ],
+      "volume_db": -2,
+      "pitch": 0.02
+    },
+    "reg_select": {
+      "files": [
+        "res://audio/sfx/reg_select_1.wav",
+        "res://audio/sfx/reg_select_2.wav"
+      ],
+      "volume_db": 0,
+      "pitch": 0.05
+    },
+    "drums": {
+      "files": [
+        "res://audio/sfx/drums_1.wav",
+        "res://audio/sfx/drums_2.wav"
+      ],
+      "volume_db": -2,
+      "pitch": 0.03
+    },
+    "clash": {
+      "files": [
+        "res://audio/sfx/clash_1.wav",
+        "res://audio/sfx/clash_2.wav"
+      ],
+      "volume_db": -1,
+      "pitch": 0.05
+    }
+  },
+  "music": {},
+  "ambience": {},
+  "screens": {
+    "_note": "Який трек грає на екрані: ключ — сцена, значення — id з music.",
+    "main_menu": "theme",
+    "intro": "intro",
+    "character_select": "theme",
+    "capital_select": "theme",
+    "game_peace": "peace",
+    "game_war": "war",
+    "game_crisis": "crisis"
+  }
+}

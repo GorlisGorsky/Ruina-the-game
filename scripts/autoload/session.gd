@@ -17,8 +17,10 @@ var character_id: String = ""
 var capital_id: String = ""
 ## Тека збережень (тести підміняють її).
 var save_dir: String = "user://"
-## Налаштування гравця (user://settings.cfg): рівень складності, показ вступу.
-var settings := {"difficulty": "normal", "show_intro": true}
+## Налаштування гравця (user://settings.cfg): рівень складності, показ вступу, гучність (0..1).
+var settings := {"difficulty": "normal", "show_intro": true,
+	"music_volume": 0.7, "sfx_volume": 0.8, "ambience_volume": 0.6, "mute": false,
+	"tutorial": true, "tutorial_seen": []}
 
 
 ## Шрифти гри й запасний шрифт зі значками (●▲★✘…): у браузері системних шрифтів немає,

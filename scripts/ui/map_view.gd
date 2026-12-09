@@ -6,6 +6,8 @@ extends Control
 ## Торкання полку випускає regiment_pressed(id).
 
 signal regiment_pressed(id: String)
+## Дотик у карту поза полками (закрити картку полку).
+signal empty_pressed
 
 const BASE := preload("res://ui/art/map_base.jpg")
 const RIVERS := preload("res://ui/art/map_rivers.png")
@@ -234,6 +236,8 @@ func _gui_input(event: InputEvent) -> void:
 				var id := regiment_at(mb.position)
 				if id != "":
 					regiment_pressed.emit(id)
+				else:
+					empty_pressed.emit()
 		accept_event()
 	elif event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
@@ -268,6 +272,13 @@ func _gui_input(event: InputEvent) -> void:
 			if before > 1.0:
 				zoom_at((sd.position + other) / 2.0, after / before)
 		_touches[sd.index] = sd.position
+
+
+## Де на екрані (у координатах цього контрола) полкове місто: для спливної картки полку.
+func town_position(id: String) -> Vector2:
+	if not _town.has(id):
+		return size / 2.0
+	return _fit() * (_town[id] as Vector2)
 
 
 ## Наближує карту в factor разів так, щоб точка focus лишилася на місці.

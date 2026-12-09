@@ -24,27 +24,38 @@ const SEAL_COLORS := {
 var _box: VBoxContainer
 
 
-func _init() -> void:
+## drawer = true: лист у лівій шухляді (0.11) — без затемнення й центрування, аркуш на всю шухляду.
+func _init(drawer: bool = false) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var dim := ColorRect.new()
-	dim.color = Color(0.12, 0.07, 0.02, 0.55)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(dim)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
 	var sheet := PanelContainer.new()
-	sheet.custom_minimum_size = Vector2(760, 660)
+	if drawer:
+		size_flags_vertical = Control.SIZE_EXPAND_FILL
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		add_child(sheet)
+	else:
+		var dim := ColorRect.new()
+		dim.color = Color(0.12, 0.07, 0.02, 0.55)
+		dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		add_child(dim)
+		# Аркуш по центру, на всю висоту між HUD і печатками.
+		sheet.anchor_left = 0.5
+		sheet.anchor_right = 0.5
+		sheet.anchor_bottom = 1.0
+		sheet.offset_left = -420
+		sheet.offset_right = 420
+		sheet.offset_top = 6
+		sheet.offset_bottom = -6
+		add_child(sheet)
 	var style := StyleBoxTexture.new()
 	style.texture = PAPER
 	style.set_texture_margin_all(48)
-	style.content_margin_left = 54
-	style.content_margin_right = 54
-	style.content_margin_top = 34
-	style.content_margin_bottom = 22
+	style.content_margin_left = 44 if drawer else 54
+	style.content_margin_right = 40 if drawer else 54
+	style.content_margin_top = 26
+	style.content_margin_bottom = 18
 	sheet.add_theme_stylebox_override("panel", style)
-	center.add_child(sheet)
 	_box = VBoxContainer.new()
 	_box.add_theme_constant_override("separation", 6)
 	sheet.add_child(_box)
@@ -64,16 +75,23 @@ func show_event(game: RuinaGame, ev: Dictionary) -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
 	var hide_button := Button.new()
-	hide_button.text = "Згорнути"
+	hide_button.text = "◀ Згорнути"
 	hide_button.theme_type_variation = &"LetterSmallButton"
 	hide_button.tooltip_text = "Сховати лист і глянути на карту"
 	hide_button.pressed.connect(func() -> void: closed.emit())
-	head.add_child(hide_button)
 	_box.add_child(head)
 
-	var from_label := _label("Лист од: " + sender, FONT_LETTER, 18, INK)
+	var more := game.event_queue.size() - 1
+	var from_text := "Лист од: " + sender
+	if more > 0:
+		from_text += "   ·   ще %d %s" % [more, RuinaGame.plural(more, "лист", "листи", "листів")]
+	var from_label := _label(from_text, FONT_LETTER, 18, INK)
 	from_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_box.add_child(from_label)
+	from_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var from_row := HBoxContainer.new()
+	from_row.add_child(from_label)
+	from_row.add_child(hide_button)
+	_box.add_child(from_row)
 	_box.add_child(_rule())
 
 	var scroll := ScrollContainer.new()
@@ -216,13 +234,12 @@ func _rule() -> Control:
 	return c
 
 
-## Відповідь: назва рішення й наслідки дрібнішим шрифтом.
+## Відповідь: назва рішення, під нею наслідки іконками (дрібніше).
 func _answer(title: String, details: String) -> Button:
-	var b := Button.new()
-	b.theme_type_variation = &"LetterAnswer"
-	b.text = title if details == "" else "%s\n%s" % [title, details]
-	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.custom_minimum_size = Vector2(0, 50)
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var text := "[b]%s[/b]" % title
+	if details != "":
+		text += "\n[font_size=18]%s[/font_size]" % UiUtil.iconize(details, 22)
+	var b := UiUtil.rich_button(text, &"LetterAnswer", 20)
+	b.set_meta("sfx", "seal_stamp")
+	b.custom_minimum_size = Vector2(0, 52)
 	return b

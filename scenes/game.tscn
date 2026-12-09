@@ -25,113 +25,71 @@ texture = ExtResource("2_paper")
 expand_mode = 1
 stretch_mode = 6
 
-[node name="VBox" type="VBoxContainer" parent="."]
+[node name="MapLayer" type="PanelContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_top = 56.0
+offset_bottom = -96.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 6
-
-[node name="TopBar" type="PanelContainer" parent="VBox"]
-layout_mode = 2
-theme_type_variation = &"TopBar"
-
-[node name="TopRow" type="HBoxContainer" parent="VBox/TopBar"]
-layout_mode = 2
-theme_override_constants/separation = 14
-
-[node name="YearLabel" type="Label" parent="VBox/TopBar/TopRow"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = &"TopYearLabel"
-text = "Року 1657"
-
-[node name="RulerPortrait" type="TextureRect" parent="VBox/TopBar/TopRow"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(36, 44)
-layout_mode = 2
-expand_mode = 1
-stretch_mode = 5
-
-[node name="RulerLabel" type="Label" parent="VBox/TopBar/TopRow"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_type_variation = &"TopLabel"
-theme_override_font_sizes/font_size = 20
-text = "Гетьман"
-clip_text = true
-
-[node name="Resources" type="RichTextLabel" parent="VBox/TopBar/TopRow"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 4
-bbcode_enabled = true
-fit_content = true
-scroll_active = false
-autowrap_mode = 0
-theme_override_colors/default_color = Color(0.945, 0.886, 0.75, 1)
-theme_override_font_sizes/normal_font_size = 20
-theme_override_font_sizes/bold_font_size = 20
-
-[node name="PowerLabel" type="Label" parent="VBox/TopBar/TopRow"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = &"TopPowerLabel"
-text = "Влада 4"
-
-[node name="NewGameButton" type="Button" parent="VBox/TopBar/TopRow"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(104, 44)
-layout_mode = 2
-theme_type_variation = &"TopBarButton"
-text = "Меню"
-
-[node name="Margin" type="MarginContainer" parent="VBox"]
-layout_mode = 2
-size_flags_vertical = 3
-theme_override_constants/margin_left = 12
-theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 8
-
-[node name="Inner" type="VBoxContainer" parent="VBox/Margin"]
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="Tabs" type="TabContainer" parent="VBox/Margin/Inner"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 3
-current_tab = 0
-
-[node name="Map" type="HBoxContainer" parent="VBox/Margin/Inner/Tabs"]
-layout_mode = 2
-theme_override_constants/separation = 8
-metadata/_tab_index = 0
-
-[node name="MapFrame" type="PanelContainer" parent="VBox/Margin/Inner/Tabs/Map"]
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_stretch_ratio = 1.75
 theme_type_variation = &"MapFrame"
 
-[node name="MapView" type="Control" parent="VBox/Margin/Inner/Tabs/Map/MapFrame"]
+[node name="MapView" type="Control" parent="MapLayer"]
 unique_name_in_owner = true
 layout_mode = 2
 script = ExtResource("3_map")
 
-[node name="Side" type="VBoxContainer" parent="VBox/Margin/Inner/Tabs/Map"]
-custom_minimum_size = Vector2(380, 0)
+[node name="RegimentCard" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+offset_right = 400.0
+offset_bottom = 300.0
+theme_type_variation = &"MapCard"
+
+[node name="CardBox" type="VBoxContainer" parent="RegimentCard"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="CardHead" type="HBoxContainer" parent="RegimentCard/CardBox"]
+layout_mode = 2
+
+[node name="CardTitle" type="RichTextLabel" parent="RegimentCard/CardBox/CardHead"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 8
+bbcode_enabled = true
+fit_content = true
+scroll_active = false
 
-[node name="RegimentPanel" type="PanelContainer" parent="VBox/Margin/Inner/Tabs/Map/Side"]
+[node name="CardMore" type="Button" parent="RegimentCard/CardBox/CardHead"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(92, 44)
 layout_mode = 2
+theme_type_variation = &"SecondaryButton"
+text = "Більше"
 
-[node name="RegimentInfo" type="RichTextLabel" parent="VBox/Margin/Inner/Tabs/Map/Side/RegimentPanel"]
+[node name="CardClose" type="Button" parent="RegimentCard/CardBox/CardHead"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(52, 44)
+layout_mode = 2
+theme_type_variation = &"SecondaryButton"
+text = "✕"
+
+[node name="CardScroll" type="ScrollContainer" parent="RegimentCard/CardBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="CardInner" type="VBoxContainer" parent="RegimentCard/CardBox/CardScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="RegimentInfo" type="RichTextLabel" parent="RegimentCard/CardBox/CardScroll/CardInner"]
 unique_name_in_owner = true
 layout_mode = 2
 bbcode_enabled = true
@@ -141,33 +99,64 @@ theme_override_font_sizes/normal_font_size = 20
 theme_override_font_sizes/bold_font_size = 20
 theme_override_font_sizes/italics_font_size = 19
 
-[node name="ChancelleryPanel" type="PanelContainer" parent="VBox/Margin/Inner/Tabs/Map/Side"]
-layout_mode = 2
-size_flags_vertical = 3
-
-[node name="Scroll" type="ScrollContainer" parent="VBox/Margin/Inner/Tabs/Map/Side/ChancelleryPanel"]
+[node name="RegimentActions" type="VBoxContainer" parent="RegimentCard/CardBox/CardScroll/CardInner"]
 unique_name_in_owner = true
 layout_mode = 2
-horizontal_scroll_mode = 0
+theme_override_constants/separation = 6
 
-[node name="YearBox" type="VBoxContainer" parent="VBox/Margin/Inner/Tabs/Map/Side/ChancelleryPanel/Scroll"]
+[node name="Sheet" type="Control" parent="."]
 unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 8
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 56.0
+offset_bottom = -96.0
+grow_horizontal = 2
+grow_vertical = 2
 
-[node name="Internal" type="HBoxContainer" parent="VBox/Margin/Inner/Tabs"]
+[node name="SheetBack" type="ColorRect" parent="Sheet"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.13, 0.08, 0.03, 0.45)
+
+[node name="Tabs" type="TabContainer" parent="Sheet"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = 10.0
+offset_right = -10.0
+offset_bottom = -6.0
+grow_horizontal = 2
+grow_vertical = 2
+current_tab = 0
+tabs_visible = false
+
+[node name="Map" type="Control" parent="Sheet/Tabs"]
+layout_mode = 2
+mouse_filter = 2
+metadata/_tab_index = 0
+
+[node name="Internal" type="HBoxContainer" parent="Sheet/Tabs"]
 visible = false
 layout_mode = 2
 theme_override_constants/separation = 8
 metadata/_tab_index = 1
 
-[node name="InfoPanel" type="PanelContainer" parent="VBox/Margin/Inner/Tabs/Internal"]
+[node name="InfoPanel" type="PanelContainer" parent="Sheet/Tabs/Internal"]
 custom_minimum_size = Vector2(340, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="InternalInfo" type="RichTextLabel" parent="VBox/Margin/Inner/Tabs/Internal/InfoPanel"]
+[node name="InternalInfo" type="RichTextLabel" parent="Sheet/Tabs/Internal/InfoPanel"]
 unique_name_in_owner = true
 layout_mode = 2
 bbcode_enabled = true
@@ -175,33 +164,33 @@ theme_override_font_sizes/normal_font_size = 21
 theme_override_font_sizes/bold_font_size = 21
 theme_override_font_sizes/italics_font_size = 20
 
-[node name="ActionsPanel" type="PanelContainer" parent="VBox/Margin/Inner/Tabs/Internal"]
+[node name="ActionsPanel" type="PanelContainer" parent="Sheet/Tabs/Internal"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 1.3
 
-[node name="Scroll" type="ScrollContainer" parent="VBox/Margin/Inner/Tabs/Internal/ActionsPanel"]
+[node name="Scroll" type="ScrollContainer" parent="Sheet/Tabs/Internal/ActionsPanel"]
 layout_mode = 2
 horizontal_scroll_mode = 0
 
-[node name="InternalActions" type="VBoxContainer" parent="VBox/Margin/Inner/Tabs/Internal/ActionsPanel/Scroll"]
+[node name="InternalActions" type="VBoxContainer" parent="Sheet/Tabs/Internal/ActionsPanel/Scroll"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="Foreign" type="HBoxContainer" parent="VBox/Margin/Inner/Tabs"]
+[node name="Foreign" type="HBoxContainer" parent="Sheet/Tabs"]
 visible = false
 layout_mode = 2
 theme_override_constants/separation = 8
 metadata/_tab_index = 2
 
-[node name="InfoPanel" type="PanelContainer" parent="VBox/Margin/Inner/Tabs/Foreign"]
+[node name="InfoPanel" type="PanelContainer" parent="Sheet/Tabs/Foreign"]
 custom_minimum_size = Vector2(340, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="ForeignInfo" type="RichTextLabel" parent="VBox/Margin/Inner/Tabs/Foreign/InfoPanel"]
+[node name="ForeignInfo" type="RichTextLabel" parent="Sheet/Tabs/Foreign/InfoPanel"]
 unique_name_in_owner = true
 layout_mode = 2
 bbcode_enabled = true
@@ -209,33 +198,33 @@ theme_override_font_sizes/normal_font_size = 21
 theme_override_font_sizes/bold_font_size = 21
 theme_override_font_sizes/italics_font_size = 20
 
-[node name="ActionsPanel" type="PanelContainer" parent="VBox/Margin/Inner/Tabs/Foreign"]
+[node name="ActionsPanel" type="PanelContainer" parent="Sheet/Tabs/Foreign"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 1.3
 
-[node name="Scroll" type="ScrollContainer" parent="VBox/Margin/Inner/Tabs/Foreign/ActionsPanel"]
+[node name="Scroll" type="ScrollContainer" parent="Sheet/Tabs/Foreign/ActionsPanel"]
 layout_mode = 2
 horizontal_scroll_mode = 0
 
-[node name="ForeignActions" type="VBoxContainer" parent="VBox/Margin/Inner/Tabs/Foreign/ActionsPanel/Scroll"]
+[node name="ForeignActions" type="VBoxContainer" parent="Sheet/Tabs/Foreign/ActionsPanel/Scroll"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="Military" type="HBoxContainer" parent="VBox/Margin/Inner/Tabs"]
+[node name="Military" type="HBoxContainer" parent="Sheet/Tabs"]
 visible = false
 layout_mode = 2
 theme_override_constants/separation = 8
 metadata/_tab_index = 3
 
-[node name="InfoPanel" type="PanelContainer" parent="VBox/Margin/Inner/Tabs/Military"]
+[node name="InfoPanel" type="PanelContainer" parent="Sheet/Tabs/Military"]
 custom_minimum_size = Vector2(340, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="MilitaryInfo" type="RichTextLabel" parent="VBox/Margin/Inner/Tabs/Military/InfoPanel"]
+[node name="MilitaryInfo" type="RichTextLabel" parent="Sheet/Tabs/Military/InfoPanel"]
 unique_name_in_owner = true
 layout_mode = 2
 bbcode_enabled = true
@@ -243,33 +232,33 @@ theme_override_font_sizes/normal_font_size = 21
 theme_override_font_sizes/bold_font_size = 21
 theme_override_font_sizes/italics_font_size = 20
 
-[node name="ActionsPanel" type="PanelContainer" parent="VBox/Margin/Inner/Tabs/Military"]
+[node name="ActionsPanel" type="PanelContainer" parent="Sheet/Tabs/Military"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 1.3
 
-[node name="Scroll" type="ScrollContainer" parent="VBox/Margin/Inner/Tabs/Military/ActionsPanel"]
+[node name="Scroll" type="ScrollContainer" parent="Sheet/Tabs/Military/ActionsPanel"]
 layout_mode = 2
 horizontal_scroll_mode = 0
 
-[node name="MilitaryActions" type="VBoxContainer" parent="VBox/Margin/Inner/Tabs/Military/ActionsPanel/Scroll"]
+[node name="MilitaryActions" type="VBoxContainer" parent="Sheet/Tabs/Military/ActionsPanel/Scroll"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="Economy" type="HBoxContainer" parent="VBox/Margin/Inner/Tabs"]
+[node name="Economy" type="HBoxContainer" parent="Sheet/Tabs"]
 visible = false
 layout_mode = 2
 theme_override_constants/separation = 8
 metadata/_tab_index = 4
 
-[node name="InfoPanel" type="PanelContainer" parent="VBox/Margin/Inner/Tabs/Economy"]
+[node name="InfoPanel" type="PanelContainer" parent="Sheet/Tabs/Economy"]
 custom_minimum_size = Vector2(340, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="EconomyInfo" type="RichTextLabel" parent="VBox/Margin/Inner/Tabs/Economy/InfoPanel"]
+[node name="EconomyInfo" type="RichTextLabel" parent="Sheet/Tabs/Economy/InfoPanel"]
 unique_name_in_owner = true
 layout_mode = 2
 bbcode_enabled = true
@@ -277,27 +266,27 @@ theme_override_font_sizes/normal_font_size = 21
 theme_override_font_sizes/bold_font_size = 21
 theme_override_font_sizes/italics_font_size = 20
 
-[node name="ActionsPanel" type="PanelContainer" parent="VBox/Margin/Inner/Tabs/Economy"]
+[node name="ActionsPanel" type="PanelContainer" parent="Sheet/Tabs/Economy"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 1.3
 
-[node name="Scroll" type="ScrollContainer" parent="VBox/Margin/Inner/Tabs/Economy/ActionsPanel"]
+[node name="Scroll" type="ScrollContainer" parent="Sheet/Tabs/Economy/ActionsPanel"]
 layout_mode = 2
 horizontal_scroll_mode = 0
 
-[node name="EconomyActions" type="VBoxContainer" parent="VBox/Margin/Inner/Tabs/Economy/ActionsPanel/Scroll"]
+[node name="EconomyActions" type="VBoxContainer" parent="Sheet/Tabs/Economy/ActionsPanel/Scroll"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="ChroniclePanel" type="PanelContainer" parent="VBox/Margin/Inner/Tabs"]
+[node name="ChroniclePanel" type="PanelContainer" parent="Sheet/Tabs"]
 visible = false
 layout_mode = 2
 metadata/_tab_index = 5
 
-[node name="Chronicle" type="RichTextLabel" parent="VBox/Margin/Inner/Tabs/ChroniclePanel"]
+[node name="Chronicle" type="RichTextLabel" parent="Sheet/Tabs/ChroniclePanel"]
 unique_name_in_owner = true
 layout_mode = 2
 bbcode_enabled = true
@@ -305,20 +294,140 @@ scroll_following = true
 theme_override_font_sizes/normal_font_size = 21
 theme_override_font_sizes/bold_font_size = 21
 
-[node name="Footer" type="HBoxContainer" parent="VBox/Margin/Inner"]
-layout_mode = 2
-theme_override_constants/separation = 16
+[node name="Drawer" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+offset_top = 56.0
+offset_right = 704.0
+offset_bottom = -96.0
+grow_vertical = 2
+theme_type_variation = &"Drawer"
 
-[node name="HintLabel" type="Label" parent="VBox/Margin/Inner/Footer"]
+[node name="DrawerBox" type="VBoxContainer" parent="Drawer"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ReportPanel" type="PanelContainer" parent="Drawer/DrawerBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Scroll" type="ScrollContainer" parent="Drawer/DrawerBox/ReportPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="YearBox" type="VBoxContainer" parent="Drawer/DrawerBox/ReportPanel/Scroll"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-autowrap_mode = 3
+theme_override_constants/separation = 8
 
-[node name="EndYearButton" type="Button" parent="VBox/Margin/Inner/Footer"]
+[node name="DrawerHandle" type="Button" parent="."]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(240, 52)
+layout_mode = 1
+anchors_preset = 4
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_top = -110.0
+offset_right = 72.0
+offset_bottom = 70.0
+grow_vertical = 2
+theme_type_variation = &"DrawerHandle"
+
+[node name="TopBar" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 56.0
+grow_horizontal = 2
+theme_type_variation = &"TopBar"
+
+[node name="TopRow" type="HBoxContainer" parent="TopBar"]
 layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="YearLabel" type="Label" parent="TopBar/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"TopYearLabel"
+text = "Року 1657"
+
+[node name="RulerPortrait" type="TextureRect" parent="TopBar/TopRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(36, 44)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RulerLabel" type="Label" parent="TopBar/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"TopLabel"
+theme_override_font_sizes/font_size = 20
+text = "Гетьман"
+clip_text = true
+
+[node name="Resources" type="RichTextLabel" parent="TopBar/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+bbcode_enabled = true
+fit_content = true
+scroll_active = false
+autowrap_mode = 0
+theme_override_colors/default_color = Color(0.945, 0.886, 0.75, 1)
+theme_override_font_sizes/normal_font_size = 22
+theme_override_font_sizes/bold_font_size = 22
+
+[node name="PowerLabel" type="Label" parent="TopBar/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"TopPowerLabel"
+text = "Влада 4"
+
+[node name="NewGameButton" type="Button" parent="TopBar/TopRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(104, 44)
+layout_mode = 2
+theme_type_variation = &"TopBarButton"
+text = "Меню"
+
+[node name="BottomBar" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -96.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_type_variation = &"TopBar"
+
+[node name="BottomRow" type="HBoxContainer" parent="BottomBar"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="SealTabs" type="HBoxContainer" parent="BottomBar/BottomRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="HintLabel" type="Label" parent="BottomBar/BottomRow"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
+[node name="EndYearButton" type="Button" parent="BottomBar/BottomRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(290, 76)
+layout_mode = 2
+size_flags_vertical = 4
 text = "Завершити сезон"
 
 [node name="LetterLayer" type="Control" parent="."]
@@ -328,5 +437,7 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
+offset_top = 56.0
+offset_bottom = -96.0
 grow_vertical = 2
 mouse_filter = 2
