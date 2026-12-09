@@ -89,6 +89,8 @@ def main():
     # Варіант відповіді в листі — пергаментна картка.
     cartouche("answer_normal", hexc("#fbf3df", 200), hexc("#f0e2c0", 200), hexc("#6a4a28"), hexc("#b89a5a"), line_w=1.2)
     cartouche("answer_pressed", hexc("#e6d3a8"), hexc("#d8c194"), hexc("#6a4a28"), hexc("#8b1a10"), line_w=1.4, shadow=False)
+    # Картка над картою (полк, шухляда) — щільний пергамент.
+    cartouche("card", hexc("#f7ecd2"), hexc("#ecdcb6"), hexc("#5a3a1a"), hexc("#b89a5a"), line_w=1.2)
     cartouche("answer_hover", hexc("#a32a17"), hexc("#7c160c"), gold_hi, gold_hi, line_w=1.2)
 
 
@@ -114,7 +116,29 @@ def grabber(name, hi):
     img.resize((r, r), Image.LANCZOS).save(OUT / f"{name}.png")
 
 
+def tab_disc(name, on):
+    """Вкладка-печатка: кругла сургучна печатка з позолоченим обідком."""
+    r = 72
+    img = Image.new("RGBA", (r * S, r * S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.ellipse((4 * S, 6 * S, (r - 2) * S, r * S), fill=(30, 15, 5, 110))  # тінь
+    fill = hexc("#a32a17") if on else hexc("#4a2c14")
+    d.ellipse((2 * S, 2 * S, (r - 4) * S, (r - 4) * S), fill=fill, outline=hexc("#2a1606"), width=2 * S)
+    rim = hexc("#e8c46b") if on else hexc("#a8863f")
+    d.ellipse((6 * S, 6 * S, (r - 8) * S, (r - 8) * S), outline=rim, width=int((3.2 if on else 1.6) * S))
+    # Зубчики, як на краю воскової печатки.
+    import math
+    c = (r - 2) * S / 2
+    for i in range(24):
+        a = i / 24 * math.tau
+        x, y = c + math.cos(a) * (c - 5.5 * S), c + math.sin(a) * (c - 5.5 * S)
+        d.ellipse((x - S, y - S, x + S, y + S), fill=rim)
+    img.resize((r, r), Image.LANCZOS).save(OUT / f"{name}.png")
+
+
 def extras():
+    tab_disc("tab_disc", False)
+    tab_disc("tab_disc_on", True)
     toggle("toggle_on", True)
     toggle("toggle_off", False)
     grabber("grabber", False)

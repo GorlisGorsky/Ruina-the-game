@@ -28,6 +28,15 @@ var _hetman_panel: Control = null
 @onready var map_view: MapView = %MapView
 @onready var regiment_info: RichTextLabel = %RegimentInfo
 @onready var letter_layer: Control = %LetterLayer
+@onready var regiment_card: PanelContainer = %RegimentCard
+@onready var card_title: RichTextLabel = %CardTitle
+@onready var card_scroll: ScrollContainer = %CardScroll
+@onready var sheet: Control = %Sheet
+@onready var drawer: PanelContainer = %Drawer
+@onready var drawer_box: VBoxContainer = %DrawerBox
+@onready var report_panel: PanelContainer = %ReportPanel
+@onready var drawer_handle: Button = %DrawerHandle
+@onready var seal_tabs: HBoxContainer = %SealTabs
 
 @onready var infos := {
 	"internal": %InternalInfo, "foreign": %ForeignInfo,
@@ -53,6 +62,23 @@ var _letter_sound_id: String = ""  # лист, для якого вже шурх
 var _end_pulse: Tween
 ## Кнопки розпоряджень під карткою обраного полку.
 var _regiment_actions: VBoxContainer
+## 0.11: шухляда листів/звіту зліва, картка полку над картою, розділи аркушем знизу.
+const SEAL_TABS := [
+	["Карта", "tab_map", "Карта Гетьманщини"],
+	["Держава", "tab_internal", "Внутрішня політика"],
+	["Рада", "tab_council", "Старшинська рада"],
+	["Посольства", "tab_foreign", "Зовнішня політика"],
+	["Військо", "tab_military", "Військо"],
+	["Скарб", "tab_economy", "Економіка"],
+	["Літопис", "tab_chronicle", "Літопис"],
+]
+const TAB_WINDOWS := ["", "internal", "", "foreign", "military", "economy", ""]
+const CARD_W := 420.0
+var _seal_buttons: Array[SealTab] = []
+var _drawer_open: bool = true
+var _drawer_tween: Tween
+var _sheet_tween: Tween
+var _card_full: bool = false
 ## Перше натискання «Завершити рік» з невитраченою владою лише попереджає.
 var _confirm_end: bool = false
 ## Графік партії над літописом.
@@ -85,21 +111,8 @@ func _ready() -> void:
 	tabs.set_tab_title(tabs.get_tab_count() - 1, "Літопис")
 	_selected_regiment = game.capital_id
 	map_view.setup(data)
-	var panel: Control = regiment_info.get_parent()
-	var vb := VBoxContainer.new()
-	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.remove_child(regiment_info)
-	vb.add_child(regiment_info)
-	# Картка полку з кнопками може бути довгою: гортаємо її, щоб не виштовхувала верхню панель.
-	var reg_scroll := ScrollContainer.new()
-	reg_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	reg_scroll.add_child(vb)
-	panel.add_child(reg_scroll)
-	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	panel.size_flags_stretch_ratio = 1.6
-	_regiment_actions = VBoxContainer.new()
-	_regiment_actions.add_theme_constant_override("separation", 4)
-	vb.add_child(_regiment_actions)
+	_regiment_actions = %RegimentActions
+	_build_layout()
 	# Ціль для пальця — портрет разом із датою: сам портрет надто малий для телефона.
 	ruler_portrait.custom_minimum_size = Vector2(44, 48)
 	year_label.tooltip_text = "Торкніться — біографія й правління гетьмана."
@@ -114,6 +127,10 @@ func _ready() -> void:
 				UiFeel.bump(ruler_portrait, 0.9)
 				_show_hetman_panel())
 	map_view.regiment_pressed.connect(_on_regiment_pressed)
+	map_view.empty_pressed.connect(func() -> void:
+		if _drawer_open and game.phase() != "events":
+			_set_drawer(false)
+		_hide_card())
 	_build_foreign_tab()
 	var chron_panel := chronicle.get_parent()
 	var chron_box := VBoxContainer.new()
@@ -142,11 +159,17 @@ func _ready() -> void:
 
 
 func _on_end_year() -> void:
+	if game.phase() == "events":
+		tabs.current_tab = 0
+		_letter_hidden = false
+		_set_drawer(true)
+		return
 	var left := _available_total()
 	if not _confirm_end and game.power_points > 0 and left > 0:
 		_confirm_end = true
 		end_year_button.text = "Ще %d ОВ. Завершити?" % game.power_points
 		hint_label.text = "Лишилось очок влади: %d, доступних розпоряджень: %d (до %d перейде на наступний сезон). Натисніть ще раз, щоб завершити сезон." % [game.power_points, left, int(data.rules.get("seasons", {}).get("carry_max", 2))]
+		UiFeel.show_hint(end_year_button, hint_label.text)
 		return
 	_confirm_end = false
 	var money_before := game.stat("money")
@@ -418,14 +441,20 @@ func _refresh() -> void:
 		if w != "foreign":
 			_fill_actions(w)
 
-	# Нові події року відкривають вкладку «Рік».
-	if phase != "orders" and phase != _last_phase:
-		tabs.current_tab = 0
+	# Нові листи сезону відкривають карту й шухляду; після останнього листа в шухляді — звіт канцелярії.
+	if phase != _last_phase:
+		if phase != "orders":
+			tabs.current_tab = 0
+		if tabs.current_tab == 0:
+			_set_drawer(true)
 	_last_phase = phase
+	_update_seal_tabs(phase)
 	_refresh_letter(phase)
-	end_year_button.disabled = phase != "orders"
+	# Під час листів печатка не завершує сезон, а відкриває шухляду з листами.
+	end_year_button.disabled = phase == "over"
 	_confirm_end = false
 	end_year_button.text = "Завершити сезон"
+	end_year_button.set_meta("sfx", "season_end" if phase == "orders" else "letter_open")
 	if phase == "events":
 		end_year_button.text = "Листів: %d" % game.event_queue.size()
 		end_year_button.tooltip_text = "Спершу дайте відповідь на листи сезону."
@@ -445,6 +474,15 @@ func _refresh() -> void:
 
 func _fill_year_tab(phase: String) -> void:
 	_clear(year_box)
+	if phase != "events":
+		var fold := Button.new()
+		fold.text = "◀ Згорнути"
+		fold.theme_type_variation = &"SecondaryButton"
+		fold.size_flags_horizontal = Control.SIZE_SHRINK_END
+		fold.custom_minimum_size = Vector2(150, 44)
+		fold.tooltip_text = "Сховати звіт і глянути на карту"
+		fold.pressed.connect(func() -> void: _set_drawer(false))
+		year_box.add_child(fold)
 	match phase:
 		"events":
 			_show_event(game.current_event())
@@ -491,29 +529,34 @@ func _show_event(_ev: Dictionary) -> void:
 	year_box.add_child(open)
 
 
-## Лист поточної події поверх екрана. Нова подія відкриває лист знову.
+## Лист поточної події — у лівій шухляді. Нова подія відкриває шухляду знову.
 func _refresh_letter(phase: String) -> void:
 	var ev := game.current_event() if phase == "events" else {}
 	var id := str(ev.get("id", ""))
-	if id != _letter_event_id:
+	if id != _letter_event_id and id != "":
 		_letter_hidden = false
+		if not _drawer_open and tabs.current_tab == 0:
+			_set_drawer(true)
 	_letter_event_id = id
-	if ev.is_empty() or _letter_hidden:
+	report_panel.visible = ev.is_empty()
+	if ev.is_empty():
 		if _letter != null:
 			_letter.queue_free()
 			_letter = null
+		_update_handle()
 		return
-	if id != _letter_sound_id:
+	if id != _letter_sound_id and _drawer_open:
 		_letter_sound_id = id
 		Audio.play_sfx("letter_open")
 	if _letter == null:
-		_letter = LetterView.new()
+		_letter = LetterView.new(true)
 		_letter.option_chosen.connect(_on_letter_option)
 		_letter.closed.connect(func() -> void:
 			_letter_hidden = true
-			_refresh_letter(game.phase()))
-		letter_layer.add_child(_letter)
+			_set_drawer(false))
+		drawer_box.add_child(_letter)
 	_letter.show_event(game, ev)
+	_update_handle()
 
 
 func _on_letter_option(index: int) -> void:
@@ -527,6 +570,10 @@ func _on_regiment_pressed(id: String) -> void:
 	if id != _selected_regiment:
 		Audio.play_sfx("reg_select")
 	_selected_regiment = id
+	_card_full = false
+	if _drawer_open and game.phase() != "events":
+		_set_drawer(false)
+	regiment_card.visible = true
 	_refresh_map()
 
 
@@ -549,12 +596,16 @@ func _refresh_map() -> void:
 	map_view.selected = _selected_regiment
 	map_view.threatened = game.threatened_regiments()
 	map_view.forces = Campaign.map_forces(game)
-	regiment_info.text = _regiment_card(_selected_regiment)
+	card_title.text = _card_title(_selected_regiment)
+	regiment_info.text = _regiment_card(_selected_regiment) if _card_full else _regiment_brief(_selected_regiment)
 	_fill_regiment_actions()
+	if regiment_card.visible:
+		_place_card.call_deferred()
+		get_tree().process_frame.connect(_place_card, CONNECT_ONE_SHOT)
 
 
 ## Розпорядження для полку, обраного на карті: свій полк — полковник, відбудова;
-## полк суперника — похід чи переманювання.
+## полк суперника — похід чи переманювання. Кнопки-картуші з наслідками іконками.
 func _fill_regiment_actions() -> void:
 	if _regiment_actions == null:
 		return
@@ -572,45 +623,54 @@ func _fill_regiment_actions() -> void:
 		kinds = ["rebel_regiment"]
 	else:
 		kinds = ["regiment"]
+	var head_done := false
 	for a: Dictionary in data.actions:
 		if not kinds.has(str(a.get("target", ""))) or not game.action_relevant(a):
 			continue
 		var reason := game.action_block_reason(a["id"], id)
 		if reason.begins_with("Цей полк не розорений"):
 			continue
+		if not head_done:
+			_card_head("Розпорядження")
+			head_done = true
 		var cost := "%d ОВ" % game.action_pp(a)
 		if game.action_money(a) > 0:
-			cost += ", %s зл." % _num(game.action_money(a))
-		var b := Button.new()
-		b.text = "%s · %s" % [a["name"], cost]
-		var effects_line := ", ".join(game.describe_effects(a.get("effects", {})))
-		if effects_line != "":
-			b.text += "\n" + effects_line
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 48)
-		b.add_theme_font_size_override("font_size", 18)
-		b.disabled = reason != ""
-		b.tooltip_text = reason if reason != "" else str(a.get("note", ""))
-		b.pressed.connect(_on_regiment_action.bind(str(a["id"]), id))
-		_regiment_actions.add_child(b)
-		if reason != "":
-			var why := Label.new()
-			why.text = "Недоступно. " + reason
-			why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			why.add_theme_font_size_override("font_size", 18)
-			why.add_theme_color_override("font_color", Color(0.55, 0.1, 0.06))
-			_regiment_actions.add_child(why)
+			cost += " · %s зл." % _num(game.action_money(a))
+		_card_action(str(a["name"]), cost, ", ".join(game.describe_effects(a.get("effects", {}), false)), reason,
+			_on_regiment_action.bind(str(a["id"]), id), str(a.get("note", "")))
 	if kinds == ["regiment"]:
 		_fill_building_buttons(id)
 
 
+## Заголовок групи дій у картці полку.
+func _card_head(text: String) -> void:
+	var head := Label.new()
+	head.text = text
+	head.add_theme_font_override("font", preload("res://fonts/RuslanDisplay-Regular.ttf"))
+	head.add_theme_font_size_override("font_size", 17)
+	head.add_theme_color_override("font_color", Color("8b1a10"))
+	_regiment_actions.add_child(head)
+
+
+## Дія в картці полку: назва й ціна, нижче наслідки іконками; причина недоступності — червоним рядком.
+func _card_action(title: String, cost: String, effects: String, reason: String, cb: Callable, note: String = "") -> void:
+	var text := "[b]%s[/b]" % title
+	if cost != "":
+		text += "  [color=#e8c56a][font_size=16]%s[/font_size][/color]" % cost if reason == "" else "  [font_size=16]%s[/font_size]" % cost
+	if effects != "":
+		text += "\n[font_size=17]%s[/font_size]" % UiUtil.iconize(effects, 20, reason == "")
+	if reason != "":
+		text += "\n[font_size=16][color=#8b1a10]%s[/color][/font_size]" % reason
+	var b := UiUtil.rich_button(text, &"", 18)
+	b.disabled = reason != ""
+	b.tooltip_text = reason if reason != "" else note
+	b.pressed.connect(cb)
+	_regiment_actions.add_child(b)
+
+
 ## Накази війську з картки полку (без очок влади): вести гетьманське військо, загін.
 func _fill_army_buttons(id: String) -> void:
-	var head := Label.new()
-	head.text = "Військо (накази без очок влади):"
-	head.add_theme_font_size_override("font_size", 18)
-	_regiment_actions.add_child(head)
+	_card_head("Військо · без очок влади")
 	var rows: Array = []
 	if game.hetman_at != id:
 		var reason := Campaign.move_reason(game, "hetman", id)
@@ -627,7 +687,7 @@ func _fill_army_buttons(id: String) -> void:
 				break
 			var reason2 := Campaign.split_reason(game, share)
 			rows.append(["Виділити загін: %s тис. (%s)" % [Campaign.tis(game.stat("army") * share), Campaign.share_name(share)],
-				"веде %s; у бою діє сам, без вашого наказу" % Campaign.commander_name(game, Campaign.commander_office(game)), reason2,
+				"веде %s; у бою діє сам" % Campaign.commander_name(game, Campaign.commander_office(game)), reason2,
 				func() -> void: Campaign.split_off(game, share)])
 	if not game.detachment.is_empty():
 		if str(game.detachment["at"]) != id:
@@ -640,48 +700,28 @@ func _fill_army_buttons(id: String) -> void:
 			rows.append(["Повернути загін до гетьмана", "загін іде до гетьмана й вливається у військо", "",
 				func() -> void: Campaign.recall_detachment(game)])
 	for row: Array in rows:
-		var b := Button.new()
-		b.text = str(row[0]) + (("\n" + str(row[1])) if str(row[1]) != "" else "")
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 48)
-		b.add_theme_font_size_override("font_size", 18)
-		b.disabled = str(row[2]) != ""
-		b.pressed.connect(row[3] as Callable)
-		_regiment_actions.add_child(b)
-		if str(row[2]) != "":
-			var why := Label.new()
-			why.text = "Недоступно. " + str(row[2])
-			why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			why.add_theme_font_size_override("font_size", 18)
-			why.add_theme_color_override("font_color", Color(0.55, 0.1, 0.06))
-			_regiment_actions.add_child(why)
+		_card_action(str(row[0]), "", "", str(row[2]), row[3] as Callable)
+		if str(row[1]) != "":
+			var rb: Button = _regiment_actions.get_child(_regiment_actions.get_child_count() - 1)
+			var rl: RichTextLabel = rb.get_node("Rich")
+			rl.text += "\n[font_size=16][i]%s[/i][/font_size]" % row[1]
 
 
 ## Будови полку: без очок влади, за гроші й робочі руки.
 func _fill_building_buttons(id: String) -> void:
-	var head := Label.new()
-	head.text = "Будувати (без очок влади):"
-	head.add_theme_font_size_override("font_size", 18)
-	_regiment_actions.add_child(head)
+	var first := true
 	for t: Dictionary in Buildings.types(game):
 		var tid := str(t["id"])
 		var reason := Buildings.build_reason(game, id, tid)
 		if reason.begins_with("Уже"):
 			continue
-		var b := Button.new()
-		b.text = "%s · %d тис. зл., %d тис. робочих рук, %d %s\nщороку: %s" % [t["title"], int(t.get("cost", 0)), int(t.get("hands", 0)), int(t.get("seasons", 2)),
-			RuinaGame.plural(int(t.get("seasons", 2)), "сезон", "сезони", "сезонів"), Council.effects_text(game, t.get("per_year", {}))]
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 48)
-		b.add_theme_font_size_override("font_size", 18)
-		if reason != "":
-			b.text += "\nНедоступно: " + reason
-		b.disabled = reason != ""
-		b.tooltip_text = reason if reason != "" else str(t.get("text", ""))
-		b.pressed.connect(func() -> void: Buildings.build(game, id, tid))
-		_regiment_actions.add_child(b)
+		if first:
+			_card_head("Будувати · без очок влади")
+			first = false
+		var secs := int(t.get("seasons", 2))
+		var cost := "%d тис. зл. · %d тис. рук · %d %s" % [int(t.get("cost", 0)), int(t.get("hands", 0)), secs, RuinaGame.plural(secs, "сезон", "сезони", "сезонів")]
+		_card_action(str(t["title"]), cost, "щороку: " + Council.effects_text(game, t.get("per_year", {})), reason,
+			func() -> void: Buildings.build(game, id, tid), str(t.get("text", "")))
 
 
 func _on_regiment_action(action_id: String, regiment_id: String) -> void:
@@ -699,7 +739,6 @@ func _regiment_card(id: String) -> String:
 		notes.append("гетьманська столиця")
 	notes.append("Правобережжя" if r["bank"] == "right" else "Лівобережжя")
 	var lines: PackedStringArray = []
-	lines.append("[font_size=22][color=#8b1a10]%s полк[/color][/font_size]" % r["name"])
 	lines.append("[i]%s[/i]" % " · ".join(notes))
 	if game.occupier(id) != "":
 		lines.append("[color=#a01010][b]Окуповано: %s.[/b][/color] Податків і козаків немає, єдність −1 щороку. Повернути: мир, договір із окупантом, облога чи викуп." % data.powers.get(game.occupier(id), ""))
@@ -723,6 +762,184 @@ func _regiment_card(id: String) -> String:
 	if id == game.capital_id and str(r.get("capital_text", "")) != "":
 		lines.append("[b]Столиця:[/b] %s" % r["capital_text"])
 	return "\n".join(lines)
+
+
+## Назва полку в шапці картки.
+func _card_title(id: String) -> String:
+	var r := data.regiment(id)
+	if r.is_empty():
+		return ""
+	var t := "[font_size=24][color=#8b1a10]%s полк[/color][/font_size]" % r["name"]
+	if id == game.capital_id:
+		t += " [img=22x22]res://ui/icons/power.svg[/img]"
+	return t
+
+
+## Коротка картка полку: стан, військо поруч і три числа іконками. Решта — під «Більше».
+func _regiment_brief(id: String) -> String:
+	var r := data.regiment(id)
+	if r.is_empty():
+		return "Торкніться полку на карті."
+	var state: Dictionary = game.regiments.get(id, {})
+	var lines: PackedStringArray = []
+	var where := "%s · %s" % [r["city"], "Правобережжя" if r["bank"] == "right" else "Лівобережжя"]
+	if id == game.capital_id:
+		where += " · столиця"
+	lines.append("[i]%s[/i]" % where)
+	if game.occupier(id) != "":
+		lines.append("[color=#a01010][b]Окуповано: %s[/b][/color]" % data.powers.get(game.occupier(id), ""))
+	elif state.get("owner", RuinaGame.PLAYER) == RuinaGame.RIVAL:
+		lines.append("[color=#a01010][b]Під булавою гетьмана іншого берега[/b][/color]")
+	elif bool(state.get("rebel", false)):
+		lines.append("[color=#a01010][b]Бунтівний полк[/b][/color]")
+	var camp := Campaign.regiment_lines(game, id)
+	lines.append_array(camp)
+	if camp.is_empty() and game.threatened_regiments().has(id):
+		lines.append("[color=#a01010][b]На полк наступає ворог![/b][/color]")
+	var ruin := int(state.get("ruin", 0))
+	var nums := "[img=22x22]res://ui/icons/population.svg[/img] [b]%d[/b] тис.    [img=22x22]res://ui/icons/money.svg[/img] [b]%d[/b] податку    [img=22x22]res://ui/icons/regiments.svg[/img] вірність [b]%d[/b]" % [
+		int(r["population"]), maxi(0, int(r["tax"]) - ruin), int(state.get("loyalty", 0))]
+	lines.append(nums)
+	if ruin > 0:
+		lines.append("[color=#a01010]Розорення: %d[/color]" % ruin)
+	return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- розкладка 0.11
+
+## Нижня панель печаток, шухляда, картка полку, аркуш розділів.
+func _build_layout() -> void:
+	for i in SEAL_TABS.size():
+		var spec: Array = SEAL_TABS[i]
+		var st := SealTab.new(str(spec[0]), "res://ui/icons/%s.svg" % spec[1])
+		st.tooltip_text = str(spec[2])
+		st.set_meta("sfx", "ui_tab")
+		st.pressed.connect(_on_seal_tab.bind(i))
+		seal_tabs.add_child(st)
+		_seal_buttons.append(st)
+	tabs.tab_changed.connect(_on_tab_changed)
+	drawer_handle.icon = LetterView.SEAL
+	drawer_handle.add_theme_constant_override("icon_max_width", 46)
+	drawer_handle.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	drawer_handle.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	drawer_handle.set_meta("sfx", "letter_open")
+	for k in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color", "icon_focus_color"]:
+		drawer_handle.add_theme_color_override(k, LetterView.seal_color("chancery").lightened(0.15))
+	card_title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	drawer_handle.pressed.connect(func() -> void:
+		_letter_hidden = false
+		_hide_card()
+		_set_drawer(true)
+		_refresh_letter(game.phase()))
+	%CardClose.pressed.connect(_hide_card)
+	%CardClose.tooltip_text = "Закрити картку полку"
+	%CardMore.tooltip_text = "Усе про полк: будови, особливості, столиця"
+	%CardMore.pressed.connect(func() -> void:
+		_card_full = not _card_full
+		%CardMore.text = "Менше" if _card_full else "Більше"
+		_refresh_map())
+	_on_tab_changed(tabs.current_tab)
+
+
+func _on_seal_tab(i: int) -> void:
+	if i == 0 and tabs.current_tab == 0:
+		# Повторний дотик до «Карти» — шухляда то відкривається, то ховається.
+		_set_drawer(not _drawer_open)
+		return
+	tabs.current_tab = i
+
+
+func _on_tab_changed(i: int) -> void:
+	for k in _seal_buttons.size():
+		_seal_buttons[k].selected = k == i
+	var show := i != 0
+	if show:
+		_hide_card()
+		_set_drawer(false, true)
+		if not sheet.visible:
+			sheet.visible = true
+			sheet.modulate.a = 0.0
+			var t: Control = tabs
+			t.position.y = 10.0 + 60.0
+			if _sheet_tween != null:
+				_sheet_tween.kill()
+			_sheet_tween = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			_sheet_tween.tween_property(sheet, "modulate:a", 1.0, 0.16)
+			_sheet_tween.tween_property(t, "position:y", 10.0, 0.22)
+	else:
+		sheet.visible = false
+	_update_handle()
+
+
+## Відкриває чи ховає ліву шухляду (листи або звіт канцелярії). quick — без анімації.
+func _set_drawer(open: bool, quick: bool = false) -> void:
+	_drawer_open = open
+	if open:
+		_hide_card()
+	if _drawer_tween != null:
+		_drawer_tween.kill()
+	var w := drawer.size.x if drawer.size.x > 10.0 else 704.0
+	var target := 0.0 if open else -w - 24.0
+	if open:
+		drawer.visible = true
+	if quick or not is_inside_tree():
+		drawer.position.x = target
+		drawer.visible = open
+	else:
+		_drawer_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_drawer_tween.tween_property(drawer, "position:x", target, 0.24)
+		if not open:
+			_drawer_tween.tween_callback(func() -> void: drawer.visible = false)
+	if open and _letter != null and _letter_event_id != _letter_sound_id:
+		_letter_sound_id = _letter_event_id
+		Audio.play_sfx("letter_open")
+	_update_handle()
+
+
+## Язичок шухляди: печатка й число листів (або «Звіт»), видно, коли шухляда схована на карті.
+func _update_handle() -> void:
+	if drawer_handle == null or game == null:
+		return
+	drawer_handle.visible = not _drawer_open and tabs.current_tab == 0
+	if game.phase() == "events":
+		var n := game.event_queue.size()
+		drawer_handle.text = "%d\n%s" % [n, RuinaGame.plural(n, "лист", "листи", "листів")]
+		drawer_handle.tooltip_text = "Листи сезону"
+	else:
+		drawer_handle.text = "Звіт"
+		drawer_handle.tooltip_text = "Звіт канцелярії: прогноз і тривожні вісті"
+
+
+## Бейджі на печатках: скільки розпоряджень доступно в розділі.
+func _update_seal_tabs(phase: String) -> void:
+	for i in _seal_buttons.size():
+		var w: String = TAB_WINDOWS[i]
+		_seal_buttons[i].set_badge(_available_count(w) if w != "" and phase == "orders" else 0)
+
+
+func _hide_card() -> void:
+	regiment_card.visible = false
+
+
+## Ставить картку полку поруч із полковим містом, щоб не закривала сам полк.
+func _place_card() -> void:
+	if not regiment_card.visible:
+		return
+	var area := Rect2(map_view.global_position, map_view.size)
+	var want := regiment_info.get_content_height() + _regiment_actions.get_combined_minimum_size().y \
+		+ maxf(44.0, card_title.get_content_height()) + 58.0
+	if _regiment_actions.get_child_count() > 0:
+		want += 6.0
+	var h := clampf(want, 160.0, area.size.y - 16.0)
+	regiment_card.size = Vector2(CARD_W, h)
+	var p := map_view.global_position + map_view.town_position(_selected_regiment)
+	var x := p.x + 44.0
+	if x + CARD_W > area.end.x - 8.0:
+		x = p.x - 44.0 - CARD_W
+	x = clampf(x, area.position.x + 8.0, area.end.x - CARD_W - 8.0)
+	var y := clampf(p.y - h * 0.35, area.position.y + 8.0, area.end.y - h - 8.0)
+	regiment_card.global_position = Vector2(x, y)
+
 
 
 func _show_overview() -> void:
