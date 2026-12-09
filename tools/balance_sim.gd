@@ -11,7 +11,10 @@ extends SceneTree
 ##   smart  — читає прогноз і загрози: латає найслабший стан, гальмує напругу,
 ##            після розколу йде до Возз'єднання (шлях за розпорядженням гетьмана).
 
-const CAPITALS := ["chyhyryn", "kyiv", "pereiaslav", "poltava"]
+const CAPITALS := ["chyhyryn", "kyiv", "pereiaslav", "poltava", "cherkasy", "kaniv", "korsun", "bila_tserkva",
+	"uman", "bratslav", "vinnytsia", "kropyvna", "myrhorod", "pryluky", "nizhyn", "chernihiv"]
+## Підсумки за столицями: id → {win, lost, games}.
+var by_capital := {}
 const PATHS_ALL := ["war", "patron", "scales"]
 const PATH_BY_STYLE := {"bohun": "war", "sirko": "war", "doroshenko": "war", "briukhovetsky": "war",
 	"teteria": "patron", "samoilovych": "patron", "mnohohrishny": "patron", "somko": "patron",
@@ -71,6 +74,11 @@ func _run_bot(d: GameData, bot: String) -> void:
 				row["causes"][ck] = int(row["causes"].get(ck, 0)) + 1
 			row[key] += 1
 			row["games"] += 1
+			var cap: Dictionary = by_capital.get(g.capital_id, {"win": 0, "lost": 0, "games": 0})
+			cap["games"] = int(cap["games"]) + 1
+			if key == "win" or key == "lost":
+				cap[key] = int(cap[key]) + 1
+			by_capital[g.capital_id] = cap
 			if min_grip < 15.0:
 				row["rada"] = int(row.get("rada", 0)) + 1
 			row["grip_end"] = float(row.get("grip_end", 0.0)) + g.stat("grip")
@@ -93,6 +101,11 @@ func _run_bot(d: GameData, bot: String) -> void:
 			_pct(r["win"], r["games"]), _pct(r["kept"], r["games"]), _pct(r["lost"], r["games"]), _pct(r["union"], r["games"]),
 			_pct(int(r.get("rada", 0)), r["games"]), roundi(float(r.get("grip_end", 0.0)) / n), roundi(float(r.get("loyal_end", 0.0)) / n),
 			float(r.get("vacant_end", 0)) / n, str(r["causes"])])
+	print("  — за столицями:")
+	for cap_id: String in by_capital:
+		var cr: Dictionary = by_capital[cap_id]
+		print("  %-14s партій %3d  перемога %5s  поразка %5s" % [cap_id, cr["games"], _pct(cr["win"], cr["games"]), _pct(cr["lost"], cr["games"])])
+	by_capital = {}
 
 
 # ---------------------------------------------------------------- листи

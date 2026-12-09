@@ -52,6 +52,12 @@ static func pressures(game: RuinaGame) -> Array:
 	var hm := float((r(game, "hetman", {}) as Dictionary).get(str(game.character.get("id", "")), 0))
 	if hm != 0.0:
 		out.append(["вдача гетьмана", hm])
+	for cnd: Dictionary in game.active_conditionals():
+		if float(cnd.get("grip", 0)) != 0.0:
+			out.append([str(cnd.get("label", "гетьман")), float(cnd["grip"])])
+	var cap := float(game.char_rule("grip_bonus", 0.0))
+	if cap != 0.0:
+		out.append(["столиця", cap])
 	var c: Dictionary = r(game, "crisis", {})
 	var losing := 0
 	for w: String in game.active_wars():

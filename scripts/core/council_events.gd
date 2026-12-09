@@ -19,7 +19,7 @@ static func _letter(game: RuinaGame, from_office: String) -> Dictionary:
 
 ## Щосезону після сезонних змін: лічильник невірності.
 static func season_tick(game: RuinaGame) -> void:
-	var below := float(er(game, "plot_below", 20))
+	var below := float(er(game, "plot_below", 20)) + float(game.char_rule("plot_below_delta", 0.0))
 	for oid: String in game.council:
 		var o: Dictionary = game.council[oid]
 		o["low_seasons"] = int(o.get("low_seasons", 0)) + 1 if float(o.get("loyalty", 50)) < below else 0

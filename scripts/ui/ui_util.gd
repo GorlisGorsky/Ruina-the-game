@@ -68,3 +68,21 @@ static func wrap_text(text: String, width: int = 80) -> String:
 				cur = word if cur == "" else cur + " " + word
 		out.append(cur)
 	return "\n".join(out)
+
+
+## Бонус столиці числами: «На старті: єдність +5; щороку: гроші +2».
+static func capital_bonus_parts(data: GameData, r: Dictionary) -> PackedStringArray:
+	var start := {}
+	var yearly := {}
+	var bonus: Dictionary = r.get("capital_bonus", {})
+	for key: String in bonus:
+		if key.ends_with("_per_year"):
+			yearly[key.trim_suffix("_per_year")] = bonus[key]
+		else:
+			start[key] = bonus[key]
+	var out: PackedStringArray = []
+	if not start.is_empty():
+		out.append("на старті: " + effects_text(data, start))
+	if not yearly.is_empty():
+		out.append("щороку: " + effects_text(data, yearly))
+	return out

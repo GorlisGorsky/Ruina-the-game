@@ -16,6 +16,7 @@ const FORECAST_KEYS := ["grip", "unity", "money", "population", "starshyna", "ge
 @onready var resources_label: RichTextLabel = %Resources
 @onready var ruler_label: Label = %RulerLabel
 @onready var ruler_portrait: TextureRect = %RulerPortrait
+var _hetman_panel: Control = null
 @onready var power_label: Label = %PowerLabel
 @onready var tabs: TabContainer = %Tabs
 @onready var year_box: VBoxContainer = %YearBox
@@ -97,6 +98,12 @@ func _ready() -> void:
 	_regiment_actions = VBoxContainer.new()
 	_regiment_actions.add_theme_constant_override("separation", 4)
 	vb.add_child(_regiment_actions)
+	for c: Control in [ruler_portrait, ruler_label]:
+		c.mouse_filter = Control.MOUSE_FILTER_STOP
+		c.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		c.gui_input.connect(func(ev: InputEvent) -> void:
+			if (ev is InputEventMouseButton and not ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or (ev is InputEventScreenTouch and not ev.pressed):
+				_show_hetman_panel())
 	map_view.regiment_pressed.connect(_on_regiment_pressed)
 	_build_foreign_tab()
 	var chron_panel := chronicle.get_parent()
@@ -194,6 +201,102 @@ func _toggle_info_panel() -> void:
 	box.add_child(close_b)
 
 
+## Вікно гетьмана (торкання портрета або імені вгорі): правління, столиця, мета й розширена біографія.
+func _show_hetman_panel() -> void:
+	if _hetman_panel != null:
+		_hetman_panel.queue_free()
+		_hetman_panel = null
+		return
+	_hetman_panel = Control.new()
+	_hetman_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_hetman_panel)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.45)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and not ev.pressed:
+			_show_hetman_panel())
+	_hetman_panel.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hetman_panel.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(minf(1150.0, size.x - 40.0), 0)
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	panel.add_child(box)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	box.add_child(row)
+	var tex := UiUtil.portrait(str(game.character.get("id", "")))
+	if tex != null:
+		var pic := TextureRect.new()
+		pic.texture = tex
+		pic.custom_minimum_size = Vector2(150, 190)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		row.add_child(pic)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, minf(540.0, size.y - 150.0))
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	row.add_child(scroll)
+	var text := RichTextLabel.new()
+	text.bbcode_enabled = true
+	text.fit_content = true
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.add_theme_color_override("default_color", Color(0.17, 0.11, 0.05))
+	text.text = hetman_text(game)
+	scroll.add_child(text)
+	var close_b := UiUtil.make_button("Закрити", 52)
+	close_b.pressed.connect(_show_hetman_panel)
+	box.add_child(close_b)
+
+
+## Текст вікна гетьмана: правління (переваги й вади), столиця, мета, біографія.
+static func hetman_text(g: RuinaGame) -> String:
+	var c := g.character
+	var d := g.data
+	var lines: PackedStringArray = []
+	lines.append("[font_size=28][b]%s[/b][/font_size]" % c.get("name", ""))
+	lines.append("[i]%s, %s. %s[/i]" % [c.get("title", ""), c.get("years", ""), c.get("style", "")])
+	lines.append("")
+	lines.append("[b]Правління[/b]")
+	lines.append(str(c.get("special", "")))
+	for t: String in c.get("pros", []):
+		lines.append("[color=#2f5a1a]▲ %s[/color]" % t)
+	for t: String in c.get("cons", []):
+		lines.append("[color=#8b1a10]▼ %s[/color]" % t)
+	var active: PackedStringArray = []
+	for cnd: Dictionary in g.active_conditionals():
+		active.append(str(cnd.get("label", "")))
+	if not active.is_empty():
+		lines.append("[b]Зараз діє:[/b] %s." % ", ".join(active))
+	var pp_year := roundi(int(c.get("power_points", 3)) * float(d.rules.get("seasons", {}).get("pp_year_mult", 1.0)))
+	lines.append("[b]Очки влади:[/b] %d на рік." % pp_year)
+	var unique := d.action(str(c.get("unique_action", "")))
+	if not unique.is_empty():
+		lines.append("[b]Власне розпорядження «%s»:[/b] %s" % [unique.get("name", ""), unique.get("desc", "")])
+	var cap := d.regiment(g.capital_id)
+	lines.append("")
+	lines.append("[b]Столиця — %s.[/b] %s" % [cap.get("city", ""), cap.get("capital_text", "")])
+	var goal: Dictionary = c.get("goal", {})
+	if not goal.is_empty():
+		lines.append("")
+		var state := {"done": " — досягнуто", "failed": " — не вдалося"}.get(g.goal_state, "") as String
+		lines.append("[b]Особиста мета «%s»%s:[/b] %s Нагорода: %s" % [goal.get("title", ""), state, goal.get("text", ""), goal.get("reward_text", "")])
+		for item: Array in g.goal_progress():
+			lines.append(("✔ " if bool(item[1]) else "○ ") + str(item[0]))
+	lines.append("")
+	lines.append("[b]Життєпис[/b]")
+	lines.append(str(c.get("bio_long", c.get("bio", ""))))
+	return "\n".join(lines)
+
+
 ## Меню партії: зберегти в слот, завантажити, нова гра.
 func _on_menu() -> void:
 	if _menu != null:
@@ -265,6 +368,7 @@ func _refresh() -> void:
 	ruler_label.text = str(game.character.get("name", ""))
 	ruler_label.tooltip_text = "Столиця — %s" % data.regiment(game.capital_id).get("city", "")
 	ruler_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	ruler_label.tooltip_text += ". Торкніться портрета чи імені — біографія й правління гетьмана."
 	power_label.text = "ОВ %d" % game.power_points
 	power_label.tooltip_text = "Очки влади цього сезону"
 	var y0 := int(data.rules.get("start_year", 1657))
@@ -573,6 +677,8 @@ func _regiment_card(id: String) -> String:
 		lines.append("[b]Будови:[/b] %s%s" % [built, "" if Buildings.working(game, id) or not game.is_controlled(id) else " — [color=#a01010]полк розорений, будови не діють[/color]"])
 	if str(r.get("feature", "")) != "":
 		lines.append("[i]%s[/i]" % r["feature"])
+	if id == game.capital_id and str(r.get("capital_text", "")) != "":
+		lines.append("[b]Столиця:[/b] %s" % r["capital_text"])
 	return "\n".join(lines)
 
 

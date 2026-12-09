@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip", "test_council", "test_council_events", "test_estates", "test_buildings", "test_negative_money", "test_campaign_armies", "test_arms_and_customs", "test_weariness_and_allies"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip", "test_council", "test_council_events", "test_estates", "test_buildings", "test_negative_money", "test_campaign_armies", "test_arms_and_customs", "test_weariness_and_allies", "test_capitals_09", "test_hetmans_09"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -66,7 +66,7 @@ func test_start_values() -> bool:
 		check(str(r.get("city_gen", "")) != "" and str(r.get("city_ins", "")) != "", "%s: є родовий і орудний відмінки міста" % r["id"])
 	var g2 := RuinaGame.new(_data())
 	g2.start("samoilovych", "nizhyn", 1)
-	check(is_equal_approx(float(g2.per_year_bonus.get("money", 0)), 8.0), "Самойлович +5 і Ніжин +3 грошей щороку")
+	check(is_equal_approx(float(g2.per_year_bonus.get("money", 0)), 6.0), "Самойлович +3 і Ніжин +3 грошей щороку")
 	return true
 
 
@@ -995,18 +995,18 @@ func test_hetmans() -> bool:
 	check(is_equal_approx(dr.union_relations_needed(), 70.0), "Дорошенкові для ради досить терезів 70")
 	# Юрій: єдність падає на 1 повільніше.
 	var y := RuinaGame.new(d)
-	y.start("yurii_khmelnytsky", "chyhyryn", 1)
+	y.start("somko", "chyhyryn", 1)
 	var parts := y.year_parts()
-	check(RuinaGame._sum_parts(parts["unity"]) > RuinaGame._sum_parts(RuinaGame.new(d).year_parts().get("unity", [])) - 5.0, "Юрій: правило єдності в прогнозі")
+	check(RuinaGame._sum_parts(parts["unity"]) > RuinaGame._sum_parts(RuinaGame.new(d).year_parts().get("unity", [])) - 5.0, "Сомко: правило єдності в прогнозі")
 	var has_name := false
 	for p: Array in parts["unity"]:
 		if str(p[0]) == "ім'я гетьмана":
 			has_name = true
-	check(has_name, "Юрій: «ім'я гетьмана» в прогнозі єдності")
-	# Самойлович: відбудова вдвічі дешевша.
+	check(has_name, "Сомко: «ім'я гетьмана» в прогнозі єдності")
+	# Самойлович: відбудова на чверть дешевша.
 	var s := RuinaGame.new(d)
 	s.start("samoilovych", "chyhyryn", 1)
-	check(is_equal_approx(s.action_money(d.action("rebuild_regiment")), 2.5), "Самойлович відбудовує за 2,5")
+	check(is_equal_approx(s.action_money(d.action("rebuild_regiment")), 3.75), "Самойлович відбудовує за 3,75")
 	# Сірко: похід на Крим рахує вдалі походи.
 	var k := RuinaGame.new(d)
 	k.start("sirko", "chyhyryn", 2)
@@ -2049,4 +2049,73 @@ func test_weariness_and_allies() -> bool:
 	for t: String in g.active_treaties():
 		if g.treaty_partner(t) == "crimea":
 			check(not (g.treaty_allies_for("poland")["by"] as Dictionary).has(str(d.diplomacy["treaties"][t].get("title", t))), "пішла орда — союзної кінноти нема")
+	return true
+
+
+## 0.9: кожна столиця має бонус і опис; правила столиці складаються з гетьманськими.
+func test_capitals_09() -> bool:
+	var d := _data()
+	for r: Dictionary in d.regiments:
+		var has := not (r.get("capital_bonus", {}) as Dictionary).is_empty() or not (r.get("capital_rules", {}) as Dictionary).is_empty()
+		check(has, "%s: столиця дає бонус" % r["id"])
+		check(str(r.get("capital_text", "")) != "", "%s: опис бонусу столиці" % r["id"])
+	var g := RuinaGame.new(d)
+	g.start("samoilovych", "pryluky", 1)
+	check(is_equal_approx(float(g.char_rule("rebuild_cost_mult", 1.0)), 0.75 * 0.75), "Прилуки й Самойлович: множники відбудови перемножуються")
+	var k := RuinaGame.new(d)
+	k.start("vyhovsky", "kyiv", 1)
+	check(is_equal_approx(float(k.char_rule("embassy_bonus", 0)), 2.0), "Київ і Виговський: бонуси посольства додаються")
+	var c := RuinaGame.new(d)
+	c.start("somko", "chyhyryn", 1)
+	var named := false
+	for p: Array in Grip.pressures(c):
+		if str(p[0]) == "столиця":
+			named = is_equal_approx(float(p[1]), 3.0)
+	check(named, "Чигирин: булава +3 у розкладі")
+	var b := RuinaGame.new(d)
+	b.start("somko", "bila_tserkva", 1)
+	check(Campaign.siege_need(b, "bila_tserkva") == Campaign.siege_need(c, "bila_tserkva") + 1, "Біла Церква: облога столиці на сезон довша")
+	var u := RuinaGame.new(d)
+	u.start("somko", "uman", 1)
+	check(is_equal_approx(float(u.char_rule("crimea_battle_bonus", 0.0)), 0.15), "Умань: +15 % проти орди")
+	return true
+
+
+## 0.9: умовні правила гетьманів, податки Сомка, утома Богуна, змови старшини.
+func test_hetmans_09() -> bool:
+	var d := _data()
+	for ch: Dictionary in d.characters:
+		check(str(ch.get("bio_long", "")).length() > 1000, "%s: розширена біографія" % ch["id"])
+		check(not (ch.get("pros", []) as Array).is_empty() and not (ch.get("cons", []) as Array).is_empty(), "%s: переваги й вади правління" % ch["id"])
+	var t := RuinaGame.new(d)
+	t.start("teteria", "chyhyryn", 1)
+	t.stats["poland"] = 70.0
+	var found := false
+	for p: Array in t.year_parts().get("money", []):
+		if str(p[0]) == "королівська ласка":
+			found = true
+	check(found, "Тетеря: королівська ласка за відносин із Річчю Посполитою ≥ 60")
+	t.stats["poland"] = 40.0
+	check(t.active_conditionals().is_empty(), "Тетеря: без ласки за відносин < 60")
+	var br := RuinaGame.new(d)
+	br.start("briukhovetsky", "chyhyryn", 1)
+	check(br.active_conditionals().is_empty(), "Брюховецький: до 1667 року Андрусово не діє")
+	br.year = 1668
+	check(br.active_conditionals().size() == 1, "Брюховецький: з 1667 року Москва й Січ щороку −2")
+	var s1 := RuinaGame.new(d)
+	s1.start("somko", "chyhyryn", 1)
+	var s2 := RuinaGame.new(d)
+	s2.start("vyhovsky", "chyhyryn", 1)
+	check(float(s1.income_breakdown()["taxes"]) > float(s2.income_breakdown()["taxes"]) * 1.1, "Сомко: податки з полків більші")
+	var si := RuinaGame.new(d)
+	si.start("sirko", "chyhyryn", 1)
+	si.stats["sich"] = 70.0
+	var g4 := false
+	for p: Array in Grip.pressures(si):
+		if str(p[0]) == "Січ стоїть за кошового":
+			g4 = true
+	check(g4, "Сірко: Січ ≥ 60 тримає булаву")
+	var bo := RuinaGame.new(d)
+	bo.start("bohun", "chyhyryn", 1)
+	check(is_equal_approx(float(bo.char_rule("weariness_mult", 1.0)), 0.75), "Богун: утома ×0,75")
 	return true

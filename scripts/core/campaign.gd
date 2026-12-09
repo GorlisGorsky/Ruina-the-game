@@ -668,6 +668,8 @@ static func siege_need(game: RuinaGame, id: String) -> int:
 		n += int(s.get("fortress", 1))
 	elif Buildings.has_built(game, id, "ramparts"):
 		n += int(s.get("ramparts", 1))
+	if id == game.capital_id:
+		n += int(game.char_rule("capital_siege_extra", 0))
 	return n
 
 
@@ -868,7 +870,7 @@ static func _autobattle(game: RuinaGame, b: Dictionary, _a: Dictionary) -> void:
 static func after_battle(game: RuinaGame, b: Dictionary, key: String, losses: float) -> void:
 	var a := find_army(game, str(b.get("army_id", "")))
 	var wr: Dictionary = r(game, "weariness", {})
-	game.war_weariness = clampf(game.war_weariness + losses * float(wr.get("per_loss", 0.8)), 0.0, 100.0)
+	game.war_weariness = clampf(game.war_weariness + losses * float(wr.get("per_loss", 0.8)) * float(game.char_rule("weariness_mult", 1.0)), 0.0, 100.0)
 	if str(b.get("force", "")) == "detachment" and not game.detachment.is_empty():
 		game.detachment["strength"] = maxf(float(game.detachment["strength"]) - losses, 0.0)
 	elif str(b.get("force", "")) == "hetman" and not game.detachment.is_empty() and str(game.detachment["at"]) == str(b.get("where", "")):
@@ -996,7 +998,7 @@ static func _weariness(game: RuinaGame) -> void:
 			d += float(wr.get("per_besieged", 1.5))
 		elif game.occupier(id) != "":
 			d += float(wr.get("per_occupied", 1))
-	game.war_weariness = clampf(game.war_weariness + d, 0.0, 100.0)
+	game.war_weariness = clampf(game.war_weariness + d * float(game.char_rule("weariness_mult", 1.0)), 0.0, 100.0)
 
 
 ## Податки з полків менші від утоми.

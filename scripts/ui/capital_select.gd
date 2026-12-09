@@ -39,17 +39,13 @@ func _on_regiment_pressed(id: String) -> void:
 	lines.append("[b]Фортеця:[/b] %s" % ("так" if r["fortress"] else "ні"))
 	lines.append("[b]Розорення:[/b] %d з 3" % int(r["ruin"]))
 	lines.append("[b]Лояльність полковника:[/b] %d" % int(r["loyalty"]))
-	var bonus: Dictionary = r.get("capital_bonus", {})
-	if bonus.is_empty():
-		lines.append("[b]Бонус столиці:[/b] немає")
-	else:
-		var parts: PackedStringArray = []
-		for key: String in bonus:
-			if key == "money_per_year":
-				parts.append("гроші %s на рік" % UiUtil.signed(float(bonus[key])))
-			else:
-				parts.append("%s %s" % [data.stat_name(key), UiUtil.signed(float(bonus[key]))])
-		lines.append("[b]Бонус столиці:[/b] " + ", ".join(parts))
+	lines.append("")
+	lines.append("[b]Бонус столиці[/b]")
+	if str(r.get("capital_text", "")) != "":
+		lines.append(str(r["capital_text"]))
+	var parts := UiUtil.capital_bonus_parts(data, r)
+	if not parts.is_empty():
+		lines.append("[color=#5a4a2a]%s[/color]" % ", ".join(parts))
 	info.text = "\n".join(lines)
 
 

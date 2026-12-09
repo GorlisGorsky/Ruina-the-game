@@ -464,8 +464,54 @@ func end_turn() -> void:
 # ---------------------------------------------------------------- гетьман: правила, власні розпорядження, мета
 
 ## Особливе правило гетьмана з data/characters.json (rules) або типове значення.
+## Столиця теж має правила (capital_rules у data/regiments.json): числа додаються до гетьманських,
+## множники *_mult перемножуються, прапорці — «або».
 func char_rule(key: String, default_value: Variant) -> Variant:
-	return (character.get("rules", {}) as Dictionary).get(key, default_value)
+	var v: Variant = (character.get("rules", {}) as Dictionary).get(key, default_value)
+	var cr := capital_rules()
+	if not cr.has(key):
+		return v
+	var c: Variant = cr[key]
+	if typeof(c) == TYPE_BOOL:
+		return bool(v) or bool(c)
+	if key.ends_with("_mult"):
+		return float(v) * float(c)
+	return float(v) + float(c)
+
+
+## Умовні правила гетьмана (characters.json conditional): діють, поки виконано умови if
+## ([показник, оператор, число]; показник "year" — рік). Дають per_year і grip (зсув цілі булави).
+func active_conditionals() -> Array:
+	var out: Array = []
+	for c: Dictionary in character.get("conditional", []):
+		var ok := true
+		for cond: Array in c.get("if", []):
+			if str(cond[0]) == "year":
+				ok = ok and _compare(float(year), str(cond[1]), float(cond[2]))
+			else:
+				ok = ok and _condition(cond)
+		if ok:
+			out.append(c)
+	return out
+
+
+func _compare(value: float, op: String, target: float) -> bool:
+	match op:
+		">=":
+			return value >= target
+		">":
+			return value > target
+		"<=":
+			return value <= target
+		"<":
+			return value < target
+	return is_equal_approx(value, target)
+
+
+func capital_rules() -> Dictionary:
+	if capital_id == "":
+		return {}
+	return data.regiment(capital_id).get("capital_rules", {})
 
 
 ## Чи бачить гравець розпорядження: власні дії інших гетьманів сховано.
@@ -664,6 +710,9 @@ func year_parts() -> Dictionary:
 		_part(parts, "commoners", "московські воєводи", -2.0)
 	for key: String in per_year_bonus:
 		_part(parts, key, "гетьман і столиця", float(per_year_bonus[key]))
+	for c: Dictionary in active_conditionals():
+		for key: String in (c.get("per_year", {}) as Dictionary):
+			_part(parts, key, str(c.get("label", "гетьман")), float(c["per_year"][key]))
 	var treaties: Dictionary = data.diplomacy.get("treaties", {})
 	for t: String in active_treaties():
 		var per_year: Dictionary = treaties[t].get("per_year", {})
@@ -1038,6 +1087,7 @@ func _scout(b: Dictionary) -> Array:
 	var p := _brule("intel_base", 0.4) + _brule("intel_per_training", 0.08) * stat("training")
 	if stat("sich") >= 50.0:
 		p += _brule("intel_sich", 0.1)
+	p += float(char_rule("intel_bonus", 0.0))
 	p = minf(p, _brule("intel_max", 0.9))
 	var plan := str(b.get("enemy_plan", ""))
 	if rng.randf() < p:
@@ -1226,7 +1276,7 @@ func our_strength(b: Dictionary) -> float:
 		ours *= float(Campaign.sub(self, "siege", "sortie_mult", 1.15))
 	ours *= float(char_rule("battle_mult", 1.0))
 	if b.get("enemy_side", "") == "crimea":
-		ours *= 1.0 + float(character.get("crimea_battle_bonus", 0))
+		ours *= 1.0 + float(character.get("crimea_battle_bonus", 0)) + float(char_rule("crimea_battle_bonus", 0.0))
 	var sb: Dictionary = data.rules.get("sich_battle", {})
 	if stat("sich") < float(sb.get("hostile_below", 30)):
 		ours *= float(sb.get("hostile_mult", 0.8))
@@ -1334,6 +1384,10 @@ func _finish_battle(ev: Dictionary, b: Dictionary, key: String, losses: float, l
 	Campaign.arms_after_battle(self, key, losses)
 	if outcome == "win":
 		add_stat("battles_won", 1)
+		var loot := float(char_rule("crimea_win_money", 0.0))
+		if loot > 0.0 and str(b.get("enemy_side", "")) == "crimea":
+			add_stat("money", loot)
+			log_line("Здобич із татарського табору: +%d тис. зл." % roundi(loot))
 	var glory := float((Grip.r(self, "glory", {}) as Dictionary).get(key, 0))
 	add_stat("glory", glory)
 	if str(b.get("enemy_side", "")) in ["rival", "other_bank"]:
@@ -1689,7 +1743,7 @@ func income_breakdown() -> Dictionary:
 			continue  # обложений полк податків не шле
 		taxes += maxf(0.0, float(data.regiment(id).get("tax", 0)) - float(r["ruin"]))
 	var result := {
-		"taxes": taxes * float(tax_info.get("mult", 1.0)) * TwoBanks.tax_mult(self) * Campaign.tax_mult(self),
+		"taxes": taxes * float(char_rule("tax_mult", 1.0)) * float(tax_info.get("mult", 1.0)) * TwoBanks.tax_mult(self) * Campaign.tax_mult(self),
 		"base": float(rules.get("base_income", 7)) * TwoBanks.base_income_share(self),
 		"patron": TwoBanks.patron_money(self),
 		"upkeep": -float(rules.get("upkeep_per_regiment", 2.4)) * own,

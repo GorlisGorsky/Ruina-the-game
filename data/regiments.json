@@ -1,5 +1,5 @@
 {
-  "_note": "16 полків реєстру 1649. Козаки реєстру — з пам'яті, звірити. Населення (тис.), податок (тис. злотих/рік), розорення 0–3, лояльність і бонус столиці — припущення прототипу. Розорення знижує податок на 1 за рівень. city — полкове місто (центр полку), city_loc — те саме в місцевому відмінку («у Чигирині»), city_gen — у родовому («до Чигирина»), city_ins — в орудному («під Чигирином»): так його називають столиця, події й звістки.",
+  "_note": "16 полків реєстру 1649. Козаки реєстру — з пам'яті, звірити. Населення (тис.), податок (тис. злотих/рік), розорення 0–3, лояльність і бонус столиці — припущення прототипу. Розорення знижує податок на 1 за рівень. city — полкове місто (центр полку), city_loc — те саме в місцевому відмінку («у Чигирині»), city_gen — у родовому («до Чигирина»), city_ins — в орудному («під Чигирином»): так його називають столиця, події й звістки. capital_bonus — зміни на старті (ключ *_per_year — щороку), capital_rules — постійні правила столиці (додаються до правил гетьмана в char_rule), capital_text — опис для гравця.",
   "regiments": [
     {
       "id": "chyhyryn",
@@ -16,9 +16,14 @@
       "ruin": 0,
       "loyalty": 70,
       "capital_bonus": {
-        "unity": 5
+        "unity": 5,
+        "legitimacy": 5
       },
-      "feature": "Гетьманська столиця"
+      "feature": "Гетьманська столиця",
+      "capital_rules": {
+        "grip_bonus": 3
+      },
+      "capital_text": "Гетьманська резиденція: булава тримається міцніше (+3 до цілі булави)."
     },
     {
       "id": "cherkasy",
@@ -34,8 +39,13 @@
       "fortress": false,
       "ruin": 0,
       "loyalty": 65,
-      "capital_bonus": {},
-      "feature": "Переправи через Дніпро"
+      "capital_bonus": {
+        "cossacks": 3,
+        "money_per_year": 2
+      },
+      "feature": "Переправи через Дніпро",
+      "capital_rules": {},
+      "capital_text": "Дніпрові переправи: перевізне мито, +2 тис. зл. щороку."
     },
     {
       "id": "kaniv",
@@ -51,8 +61,13 @@
       "fortress": false,
       "ruin": 0,
       "loyalty": 60,
-      "capital_bonus": {},
-      "feature": ""
+      "capital_bonus": {
+        "cossacks": 3,
+        "legitimacy_per_year": 1
+      },
+      "feature": "",
+      "capital_rules": {},
+      "capital_text": "Давній козацький осередок (за переказом, тут поховано Івана Підкову; поруч Трахтемирів): легітимність +1 щороку."
     },
     {
       "id": "korsun",
@@ -68,8 +83,13 @@
       "fortress": false,
       "ruin": 0,
       "loyalty": 60,
-      "capital_bonus": {},
-      "feature": ""
+      "capital_bonus": {
+        "legitimacy": 3,
+        "authority_per_year": 1
+      },
+      "feature": "",
+      "capital_rules": {},
+      "capital_text": "Місце великих рад і договорів (1657 і 1669): міжнародний авторитет +1 щороку."
     },
     {
       "id": "bila_tserkva",
@@ -86,9 +106,14 @@
       "ruin": 0,
       "loyalty": 60,
       "capital_bonus": {
-        "authority": 5
+        "authority": 5,
+        "poland_per_year": 1
       },
-      "feature": "Фортеця біля кордону Речі Посполитої"
+      "feature": "Фортеця біля кордону Речі Посполитої",
+      "capital_rules": {
+        "capital_siege_extra": 1
+      },
+      "capital_text": "Замок біля кордону Корони: облога столиці триває на сезон довше, відносини з Річчю Посполитою +1 щороку."
     },
     {
       "id": "uman",
@@ -104,8 +129,14 @@
       "fortress": false,
       "ruin": 1,
       "loyalty": 55,
-      "capital_bonus": {},
-      "feature": "Прикордоння, часті набіги"
+      "capital_bonus": {
+        "cavalry": 1
+      },
+      "feature": "Прикордоння, часті набіги",
+      "capital_rules": {
+        "crimea_battle_bonus": 0.15
+      },
+      "capital_text": "Степова сторожа на південному кордоні: охочекомонні +1, у боях з ордою сила +15 %."
     },
     {
       "id": "bratslav",
@@ -121,8 +152,13 @@
       "fortress": false,
       "ruin": 1,
       "loyalty": 55,
-      "capital_bonus": {},
-      "feature": "Прикордоння з Річчю Посполитою і Поділлям"
+      "capital_bonus": {
+        "population": 50,
+        "population_per_year": 8
+      },
+      "feature": "Прикордоння з Річчю Посполитою і Поділлям",
+      "capital_rules": {},
+      "capital_text": "Багатолюдне Поділля: населення +50 тис. на старті й +8 тис. щороку."
     },
     {
       "id": "vinnytsia",
@@ -138,8 +174,14 @@
       "fortress": false,
       "ruin": 0,
       "loyalty": 55,
-      "capital_bonus": {},
-      "feature": "Прикордоння з Річчю Посполитою (до 1653 — Кальницький полк)"
+      "capital_bonus": {
+        "morale": 5
+      },
+      "feature": "Прикордоння з Річчю Посполитою (до 1653 — Кальницький полк)",
+      "capital_rules": {
+        "intel_bonus": 0.15
+      },
+      "capital_text": "Колишній Кальницький полк Богуна, що 1651 року відстояв Вінницю: мораль +5, розвідка в боях певніша (+15 %)."
     },
     {
       "id": "kyiv",
@@ -158,7 +200,11 @@
       "capital_bonus": {
         "authority": 5
       },
-      "feature": "Київ, московська залога"
+      "feature": "Київ, московська залога",
+      "capital_rules": {
+        "embassy_bonus": 1
+      },
+      "capital_text": "Митрополія, Лавра й Могилянська колегія виховують канцеляристів: посольства +1 до кидка. Та в місті стоїть московська залога."
     },
     {
       "id": "pereiaslav",
@@ -175,9 +221,13 @@
       "ruin": 0,
       "loyalty": 60,
       "capital_bonus": {
-        "moscow": 5
+        "moscow": 5,
+        "moscow_per_year": 1,
+        "unity_per_year": 1
       },
-      "feature": "Політичний центр Лівобережжя"
+      "feature": "Політичний центр Лівобережжя",
+      "capital_rules": {},
+      "capital_text": "Місце Переяславських рад: відносини з Москвою +1 щороку, єдність +1 щороку."
     },
     {
       "id": "kropyvna",
@@ -193,8 +243,14 @@
       "fortress": false,
       "ruin": 0,
       "loyalty": 60,
-      "capital_bonus": {},
-      "feature": ""
+      "capital_bonus": {
+        "money_per_year": 2
+      },
+      "feature": "",
+      "capital_rules": {
+        "grip_bonus": 3
+      },
+      "capital_text": "Тиха столиця в глибині краю, подалі від інтриг (насправді полк скасовано 1658 року — це «що як»): булава +3, +2 тис. зл. щороку."
     },
     {
       "id": "myrhorod",
@@ -210,8 +266,13 @@
       "fortress": false,
       "ruin": 0,
       "loyalty": 55,
-      "capital_bonus": {},
-      "feature": ""
+      "capital_bonus": {
+        "army": 1,
+        "cossacks_per_year": 1
+      },
+      "feature": "",
+      "capital_rules": {},
+      "capital_text": "Козацький край: військо +1 тис., козацтво +1 щороку."
     },
     {
       "id": "poltava",
@@ -228,9 +289,14 @@
       "ruin": 0,
       "loyalty": 25,
       "capital_bonus": {
-        "sich": 10
+        "sich": 10,
+        "army": 2
       },
-      "feature": "Осередок опозиції (Пушкар)"
+      "feature": "Осередок опозиції (Пушкар)",
+      "capital_rules": {
+        "sich_drift": 2
+      },
+      "capital_text": "Ворота на Запорожжя й степовий набір козаків: Січ +10, військо +2 тис., Січ віддаляється від гетьмана на 2 щороку повільніше. Та полковник тут схильний до опозиції."
     },
     {
       "id": "pryluky",
@@ -246,8 +312,14 @@
       "fortress": false,
       "ruin": 0,
       "loyalty": 60,
-      "capital_bonus": {},
-      "feature": ""
+      "capital_bonus": {
+        "population": 30
+      },
+      "feature": "",
+      "capital_rules": {
+        "rebuild_cost_mult": 0.75
+      },
+      "capital_text": "Глибокий тил Лівобережжя, далеко від фронтів: населення +30 тис., відбудова полків на чверть дешевша."
     },
     {
       "id": "nizhyn",
@@ -266,7 +338,9 @@
       "capital_bonus": {
         "money_per_year": 3
       },
-      "feature": "Багатий, торговий"
+      "feature": "Багатий, торговий",
+      "capital_rules": {},
+      "capital_text": "Багате торгове місто з магдебурзьким правом і грецькими купцями: +3 тис. зл. щороку."
     },
     {
       "id": "chernihiv",
@@ -282,8 +356,16 @@
       "fortress": true,
       "ruin": 0,
       "loyalty": 60,
-      "capital_bonus": {},
-      "feature": "Прикордоння з Московією"
+      "capital_bonus": {
+        "legitimacy": 5,
+        "moscow_per_year": 1
+      },
+      "feature": "Прикордоння з Московією",
+      "capital_rules": {
+        "capital_siege_extra": 1,
+        "grip_bonus": 1
+      },
+      "capital_text": "Фортеця й архиєпископська кафедра: облога столиці триває на сезон довше, булава +1, відносини з Москвою +1 щороку."
     }
   ]
 }
