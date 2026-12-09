@@ -73,8 +73,8 @@ fit_content = true
 scroll_active = false
 autowrap_mode = 0
 theme_override_colors/default_color = Color(0.945, 0.886, 0.75, 1)
-theme_override_font_sizes/normal_font_size = 20
-theme_override_font_sizes/bold_font_size = 20
+theme_override_font_sizes/normal_font_size = 22
+theme_override_font_sizes/bold_font_size = 22
 
 [node name="PowerLabel" type="Label" parent="VBox/TopBar/TopRow"]
 unique_name_in_owner = true

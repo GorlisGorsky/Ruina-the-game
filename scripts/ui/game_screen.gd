@@ -49,6 +49,8 @@ var _selected_regiment: String = ""
 var _letter: LetterView
 var _letter_event_id: String = ""
 var _letter_hidden: bool = false
+var _letter_sound_id: String = ""  # лист, для якого вже шурхнув папір
+var _end_pulse: Tween
 ## Кнопки розпоряджень під карткою обраного полку.
 var _regiment_actions: VBoxContainer
 ## Перше натискання «Завершити рік» з невитраченою владою лише попереджає.
@@ -119,6 +121,12 @@ func _ready() -> void:
 	game.logged.connect(_on_logged)
 	game.changed.connect(_refresh)
 	end_year_button.pressed.connect(_on_end_year)
+	end_year_button.theme_type_variation = &"SealButton"
+	end_year_button.icon = preload("res://ui/icons/power.svg")
+	end_year_button.add_theme_constant_override("icon_max_width", 34)
+	end_year_button.custom_minimum_size = Vector2(270, 60)
+	end_year_button.set_meta("sfx", "season_end")
+	Audio.music_for("game_peace")
 	resources_label.mouse_filter = Control.MOUSE_FILTER_STOP
 	resources_label.gui_input.connect(_on_resources_input)
 	new_game_button.pressed.connect(_on_menu)
@@ -134,7 +142,10 @@ func _on_end_year() -> void:
 		hint_label.text = "Лишилось очок влади: %d, доступних розпоряджень: %d (до %d перейде на наступний сезон). Натисніть ще раз, щоб завершити сезон." % [game.power_points, left, int(data.rules.get("seasons", {}).get("carry_max", 2))]
 		return
 	_confirm_end = false
+	var money_before := game.stat("money")
 	game.end_year()
+	if game.stat("money") > money_before + 0.5:
+		Audio.play_sfx("coins", -3.0)
 	Session.autosave()
 
 
@@ -363,24 +374,28 @@ func _on_menu() -> void:
 func _refresh() -> void:
 	year_label.text = game.date_label()
 	var fc := game.forecast()
-	resources_label.text = "Булава [b][color=%s]%d[/color][/b]%s  Скарбниця [b][color=#e8c56a]%.0f[/color][/b]%s  Єдність [b][color=#e8c56a]%d[/color][/b]%s  Люд [b][color=#e8c56a]%d[/color][/b]  Авторитет [b][color=#e8c56a]%d[/color][/b]  Полків [b][color=#e8c56a]%d/%d[/color][/b]" % [
-		"#f08a72" if game.stat("grip") < 30.0 else "#e8c56a", roundi(game.stat("grip")), _delta_mark("grip", fc),
-		game.stat("money"), _delta_mark("money", fc), roundi(game.stat("unity")), _delta_mark("unity", fc),
-		roundi(game.stat("population")), roundi(game.stat("authority")),
-		game.controlled_count(), game.regiments.size()]
+	var hud: PackedStringArray = [
+		_hud("power", str(game.power_points), "#e8c56a"),
+		_hud("grip", str(roundi(game.stat("grip"))), "#f08a72" if game.stat("grip") < 30.0 else "#e8c56a", _delta_mark("grip", fc)),
+		_hud("money", "%.0f" % game.stat("money"), "#e8c56a", _delta_mark("money", fc)),
+		_hud("unity", str(roundi(game.stat("unity"))), "#e8c56a", _delta_mark("unity", fc)),
+		_hud("population", str(roundi(game.stat("population"))), "#e8c56a"),
+		_hud("authority", str(roundi(game.stat("authority"))), "#e8c56a"),
+		_hud("regiments", "%d/%d" % [game.controlled_count(), game.regiments.size()], "#e8c56a")]
 	if TwoBanks.active(game):
-		resources_label.text += "  Терези [b][color=#e8c56a]%+d[/color][/b]%s  Залежність [b][color=#e8c56a]%d[/color][/b]%s" % [
-			roundi((game.stat("other_bank") - 50.0) * 2.0), _delta_mark("other_bank", fc), roundi(game.stat("dependency")), _delta_mark("dependency", fc)]
-	_resources_help = "Стрілки — зміна до кінця сезону, якщо нічого не робити.\n\n%s\n\n%s %s\n\nАвторитет — міжнародний авторитет. %s" % [
+		hud.append(_hud("scales", "%+d" % roundi((game.stat("other_bank") - 50.0) * 2.0), "#e8c56a", _delta_mark("other_bank", fc)))
+		hud.append(_hud("dependency", str(roundi(game.stat("dependency"))), "#e8c56a", _delta_mark("dependency", fc)))
+	resources_label.text = "   ".join(hud)
+	_resources_help = "Зліва направо: очки влади, булава, скарбниця, єдність, люд, авторитет, полки під булавою.\nСтрілки — зміна до кінця сезону, якщо нічого не робити.\n\n%s\n\n%s %s\n\nАвторитет — міжнародний авторитет. %s" % [
 		_forecast_plain(fc), Grip.breakdown_text(game), Grip.effects_text(game), str(data.windows.get("authority_help", ""))]
 	resources_label.tooltip_text = UiUtil.wrap_text(_resources_help + "\n\n(Торкніться, щоб відкрити розклад.)", 90)
 	ruler_portrait.texture = UiUtil.portrait(str(game.character.get("id", "")))
 	ruler_label.text = str(game.character.get("name", ""))
+	ruler_label.visible = false  # ім'я — у вікні гетьмана (торкніться портрета): у смузі воно обрізалося
 	ruler_label.tooltip_text = "Столиця — %s" % data.regiment(game.capital_id).get("city", "")
 	ruler_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	ruler_label.tooltip_text += ". Торкніться портрета чи імені — біографія й правління гетьмана."
-	power_label.text = "ОВ %d" % game.power_points
-	power_label.tooltip_text = "Очки влади цього сезону"
+	power_label.visible = false  # очки влади — печаткою на початку смуги показників
 	var y0 := int(data.rules.get("start_year", 1657))
 	_chart.set_history(game.history, y0, y0 + game.max_turns - 1)
 	_refresh_map()
@@ -404,6 +419,12 @@ func _refresh() -> void:
 	end_year_button.disabled = phase != "orders"
 	_confirm_end = false
 	end_year_button.text = "Завершити сезон"
+	if phase == "events":
+		end_year_button.text = "Листів: %d" % game.event_queue.size()
+		end_year_button.tooltip_text = "Спершу дайте відповідь на листи сезону."
+	else:
+		end_year_button.tooltip_text = ""
+	_pulse_end_button(phase == "orders")
 	match phase:
 		"events":
 			hint_label.text = "Листів цього сезону: %d. Дайте відповідь на кожен." % game.event_queue.size()
@@ -475,6 +496,9 @@ func _refresh_letter(phase: String) -> void:
 			_letter.queue_free()
 			_letter = null
 		return
+	if id != _letter_sound_id:
+		_letter_sound_id = id
+		Audio.play_sfx("letter_open")
 	if _letter == null:
 		_letter = LetterView.new()
 		_letter.option_chosen.connect(_on_letter_option)
@@ -493,6 +517,8 @@ func _on_letter_option(index: int) -> void:
 # ---------------------------------------------------------------- карта
 
 func _on_regiment_pressed(id: String) -> void:
+	if id != _selected_regiment:
+		Audio.play_sfx("reg_select")
 	_selected_regiment = id
 	_refresh_map()
 
@@ -1128,6 +1154,8 @@ func _fill_council(box: VBoxContainer) -> void:
 			picker.custom_minimum_size = Vector2(0, 52)
 			picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			picker.fit_to_longest_item = false
+			picker.clip_text = true  # довге доручення не розпирає вкладку вшир
+			picker.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			var list := Council.tasks(game, oid)
 			var ids: Array = []
 			for t: Dictionary in list:
@@ -1152,11 +1180,13 @@ func _fill_council(box: VBoxContainer) -> void:
 			var rb := UiUtil.make_button("Нагородити (%d тис. зл.): вірність +%d" % [int(Council.r(game, "reward_money", 6)), int(Council.r(game, "reward_loyalty", 15))])
 			rb.disabled = not orders or rw != ""
 			rb.tooltip_text = rw if rw != "" else "Маєтність і гроші. Раз на рік, без очок влади."
+			rb.theme_type_variation = &"SecondaryButton"
 			rb.pressed.connect(func() -> void: Council.reward(game, oid))
 			row.add_child(rb)
 			var db := UiUtil.make_button("Змістити: %s" % UiUtil.effects_text(data, Council.dismiss_effects(game, oid)))
 			db.disabled = not orders
 			db.tooltip_text = "Уряд стане вакантним; змістений більше не повернеться."
+			db.theme_type_variation = &"SecondaryButton"
 			db.pressed.connect(func() -> void:
 				if db.has_meta("armed"):
 					Council.dismiss(game, oid)
@@ -1419,7 +1449,7 @@ func _delta_mark(key: String, fc: Dictionary) -> String:
 	if absf(d) < 0.5:
 		return ""
 	var up := d > 0
-	return " [font_size=16][color=%s]%s%d[/color][/font_size]" % ["#9fd08a" if up else "#f08a72", "▲" if up else "▼", absi(roundi(d))]
+	return " [font_size=18][color=%s]%s%d[/color][/font_size]" % ["#9fd08a" if up else "#f08a72", "▲" if up else "▼", absi(roundi(d))]
 
 
 ## Рядок прогнозу: «Єдність 65 → 61 (−4): настрій станів +1, Руїна −3, ...».
@@ -1515,3 +1545,23 @@ func _history_note() -> String:
 	if game.year > last:
 		return "Ви втримали булаву на %d р. довше, ніж він в історії." % (game.year - last)
 	return "Історія й до нього не була ласкавішою."
+
+
+## Показник у смузі: іконка, число, стрілка прогнозу.
+func _hud(icon: String, value: String, color: String, delta: String = "") -> String:
+	return "[img=30x30]res://ui/icons/%s.svg[/img] [b][color=%s]%s[/color][/b]%s" % [icon, color, value, delta]
+
+
+## «Завершити сезон» м'яко пульсує, коли листи прочитано й можна йти далі.
+func _pulse_end_button(on: bool) -> void:
+	if _end_pulse != null:
+		_end_pulse.kill()
+		_end_pulse = null
+	end_year_button.scale = Vector2.ONE
+	if not on:
+		return
+	end_year_button.pivot_offset = end_year_button.size / 2.0
+	_end_pulse = end_year_button.create_tween().set_loops()
+	_end_pulse.tween_property(end_year_button, "scale", Vector2(1.04, 1.04), 0.7).set_trans(Tween.TRANS_SINE)
+	_end_pulse.tween_property(end_year_button, "scale", Vector2.ONE, 0.7).set_trans(Tween.TRANS_SINE)
+	_end_pulse.tween_interval(1.2)

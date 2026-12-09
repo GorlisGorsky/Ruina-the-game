@@ -3,6 +3,7 @@ extends Control
 
 var _box: VBoxContainer
 var _title: Label
+var _sub: Label
 
 
 func _ready() -> void:
@@ -25,11 +26,11 @@ func _ready() -> void:
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.text = "Руїна"
 	col.add_child(_title)
-	var sub := Label.new()
-	sub.text = "Гетьманщина між трьома імперіями, 1657–1687"
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	col.add_child(sub)
+	_sub = Label.new()
+	_sub.text = "Гетьманщина між трьома імперіями, 1657–1687"
+	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(_sub)
 	_box = VBoxContainer.new()
 	_box.add_theme_constant_override("separation", 10)
 	col.add_child(_box)
@@ -39,9 +40,14 @@ func _ready() -> void:
 	ver.add_theme_font_size_override("font_size", 16)
 	col.add_child(ver)
 	show_main()
+	Audio.music_for("main_menu")
 
 
 func _clear() -> void:
+	# Назва гри видна всюди, крім налаштувань: там бракує місця по висоті.
+	_title.visible = true
+	_sub.visible = true
+	_box.add_theme_constant_override("separation", 10)
 	for c: Node in _box.get_children():
 		_box.remove_child(c)
 		c.queue_free()
@@ -91,6 +97,9 @@ func show_load() -> void:
 
 func show_settings() -> void:
 	_clear()
+	_title.visible = false
+	_sub.visible = false
+	_box.add_theme_constant_override("separation", 6)
 	var head := Label.new()
 	head.theme_type_variation = &"HeaderLabel"
 	head.text = "Рівень складності"
@@ -134,4 +143,46 @@ func show_settings() -> void:
 		fs.toggled.connect(func(on: bool) -> void:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED))
 		_box.add_child(fs)
+	_add_sound_settings()
 	_button("Назад", show_main)
+
+
+## Звук: три повзунки гучності й «Без звуку»; зберігаються в user://settings.cfg.
+func _add_sound_settings() -> void:
+	var head := Label.new()
+	head.theme_type_variation = &"HeaderLabel"
+	head.text = "Звук"
+	_box.add_child(head)
+	for item: Array in [["Музика", "music_volume"], ["Звуки", "sfx_volume"], ["Атмосфера", "ambience_volume"]]:
+		var key: String = item[1]
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 16)
+		var l := Label.new()
+		l.text = item[0]
+		l.custom_minimum_size = Vector2(150, 0)
+		row.add_child(l)
+		var s := HSlider.new()
+		s.min_value = 0.0
+		s.max_value = 1.0
+		s.step = 0.05
+		s.value = float(Session.settings.get(key, 0.8))
+		s.custom_minimum_size = Vector2(0, 44)
+		s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		s.value_changed.connect(func(v: float) -> void:
+			Session.settings[key] = v
+			Audio.apply_settings())
+		s.drag_ended.connect(func(_changed: bool) -> void:
+			Session.save_settings()
+			if key == "sfx_volume":
+				Audio.play_sfx("ui_tap"))
+		row.add_child(s)
+		_box.add_child(row)
+	var mute := CheckButton.new()
+	mute.text = "Без звуку"
+	mute.button_pressed = bool(Session.settings.get("mute", false))
+	mute.toggled.connect(func(on: bool) -> void:
+		Session.settings["mute"] = on
+		Session.save_settings()
+		Audio.apply_settings())
+	_box.add_child(mute)

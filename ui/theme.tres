@@ -4,6 +4,22 @@
 [ext_resource type="FontFile" path="res://fonts/OldStandard-Bold.ttf" id="f_bold"]
 [ext_resource type="FontFile" path="res://fonts/OldStandard-Italic.ttf" id="f_italic"]
 [ext_resource type="FontFile" path="res://fonts/RuslanDisplay-Regular.ttf" id="f_title"]
+[ext_resource type="Texture2D" path="res://ui/art/kit/answer_pressed.png" id="k_answer_pressed"]
+[ext_resource type="Texture2D" path="res://ui/art/kit/toggle_on.png" id="k_toggle_on"]
+[ext_resource type="Texture2D" path="res://ui/art/kit/toggle_off.png" id="k_toggle_off"]
+[ext_resource type="Texture2D" path="res://ui/art/kit/grabber.png" id="k_grabber"]
+[ext_resource type="Texture2D" path="res://ui/art/kit/grabber_hi.png" id="k_grabber_hi"]
+[ext_resource type="Texture2D" path="res://ui/art/kit/btn_normal.png" id="k_btn_normal"]
+[ext_resource type="Texture2D" path="res://ui/art/kit/btn_hover.png" id="k_btn_hover"]
+[ext_resource type="Texture2D" path="res://ui/art/kit/btn_pressed.png" id="k_btn_pressed"]
+[ext_resource type="Texture2D" path="res://ui/art/kit/btn_disabled.png" id="k_btn_disabled"]
+[ext_resource type="Texture2D" path="res://ui/art/kit/btn_selected.png" id="k_btn_selected"]
+[ext_resource type="Texture2D" path="res://ui/art/kit/seal_normal.png" id="k_seal_normal"]
+[ext_resource type="Texture2D" path="res://ui/art/kit/seal_hover.png" id="k_seal_hover"]
+[ext_resource type="Texture2D" path="res://ui/art/kit/seal_pressed.png" id="k_seal_pressed"]
+[ext_resource type="Texture2D" path="res://ui/art/kit/seal_disabled.png" id="k_seal_disabled"]
+[ext_resource type="Texture2D" path="res://ui/art/kit/answer_normal.png" id="k_answer_normal"]
+[ext_resource type="Texture2D" path="res://ui/art/kit/answer_hover.png" id="k_answer_hover"]
 
 [sub_resource type="StyleBoxFlat" id="panel"]
 content_margin_left = 16.0
@@ -215,6 +231,173 @@ border_color = Color(0.23, 0.14, 0.06, 1)
 shadow_color = Color(0, 0, 0, 0.35)
 shadow_size = 6
 
+[sub_resource type="StyleBoxTexture" id="t_btn_normal"]
+content_margin_left = 16.0
+content_margin_top = 10.0
+content_margin_right = 16.0
+content_margin_bottom = 12.0
+texture = ExtResource("k_btn_normal")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="t_btn_hover"]
+content_margin_left = 16.0
+content_margin_top = 10.0
+content_margin_right = 16.0
+content_margin_bottom = 12.0
+texture = ExtResource("k_btn_hover")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="t_btn_pressed"]
+content_margin_left = 16.0
+content_margin_top = 10.0
+content_margin_right = 16.0
+content_margin_bottom = 12.0
+texture = ExtResource("k_btn_pressed")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="t_btn_disabled"]
+content_margin_left = 16.0
+content_margin_top = 10.0
+content_margin_right = 16.0
+content_margin_bottom = 12.0
+texture = ExtResource("k_btn_disabled")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="t_btn_selected"]
+content_margin_left = 16.0
+content_margin_top = 10.0
+content_margin_right = 16.0
+content_margin_bottom = 12.0
+texture = ExtResource("k_btn_selected")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="t_seal_normal"]
+content_margin_left = 16.0
+content_margin_top = 10.0
+content_margin_right = 16.0
+content_margin_bottom = 12.0
+texture = ExtResource("k_seal_normal")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="t_seal_hover"]
+content_margin_left = 16.0
+content_margin_top = 10.0
+content_margin_right = 16.0
+content_margin_bottom = 12.0
+texture = ExtResource("k_seal_hover")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="t_seal_pressed"]
+content_margin_left = 16.0
+content_margin_top = 10.0
+content_margin_right = 16.0
+content_margin_bottom = 12.0
+texture = ExtResource("k_seal_pressed")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="t_seal_disabled"]
+content_margin_left = 16.0
+content_margin_top = 10.0
+content_margin_right = 16.0
+content_margin_bottom = 12.0
+texture = ExtResource("k_seal_disabled")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="t_answer_normal"]
+content_margin_left = 16.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 10.0
+texture = ExtResource("k_answer_normal")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="t_answer_hover"]
+content_margin_left = 16.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 10.0
+texture = ExtResource("k_answer_hover")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxFlat" id="slider_track"]
+content_margin_top = 4.0
+content_margin_bottom = 4.0
+bg_color = Color(0.36, 0.26, 0.15, 0.45)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="slider_fill"]
+content_margin_top = 4.0
+content_margin_bottom = 4.0
+bg_color = Color(0.545, 0.1, 0.063, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="check_hover"]
+content_margin_left = 8.0
+content_margin_top = 6.0
+content_margin_right = 8.0
+content_margin_bottom = 6.0
+bg_color = Color(0.545, 0.1, 0.063, 0.08)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxEmpty" id="check_normal"]
+content_margin_left = 8.0
+content_margin_top = 6.0
+content_margin_right = 8.0
+content_margin_bottom = 6.0
+
+[sub_resource type="StyleBoxTexture" id="t_answer_pressed"]
+content_margin_left = 16.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 10.0
+texture = ExtResource("k_answer_pressed")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 20.0
+
 [resource]
 default_font = ExtResource("f_regular")
 default_font_size = 22
@@ -222,32 +405,33 @@ Button/colors/font_color = Color(0.98, 0.93, 0.8, 1)
 Button/colors/font_hover_color = Color(1, 0.97, 0.88, 1)
 Button/colors/font_pressed_color = Color(1, 0.97, 0.88, 1)
 Button/colors/font_focus_color = Color(1, 0.97, 0.88, 1)
-Button/colors/font_disabled_color = Color(0.36, 0.29, 0.2, 1)
+Button/colors/font_disabled_color = Color(0.35, 0.29, 0.21, 1)
 Button/fonts/font = ExtResource("f_bold")
-Button/styles/normal = SubResource("button_normal")
-Button/styles/hover = SubResource("button_hover")
-Button/styles/pressed = SubResource("button_pressed")
-Button/styles/disabled = SubResource("button_disabled")
+Button/styles/normal = SubResource("t_btn_normal")
+Button/styles/hover = SubResource("t_btn_hover")
+Button/styles/pressed = SubResource("t_btn_pressed")
+Button/styles/disabled = SubResource("t_btn_disabled")
+Button/styles/hover_pressed = SubResource("t_btn_pressed")
 Button/styles/focus = SubResource("empty")
 SelectedButton/base_type = &"Button"
-SelectedButton/colors/font_color = Color(0.36, 0.06, 0.03, 1)
-SelectedButton/colors/font_hover_color = Color(0.36, 0.06, 0.03, 1)
-SelectedButton/colors/font_focus_color = Color(0.36, 0.06, 0.03, 1)
-SelectedButton/colors/font_pressed_color = Color(0.36, 0.06, 0.03, 1)
-SelectedButton/styles/normal = SubResource("button_selected")
-SelectedButton/styles/hover = SubResource("button_selected")
-SelectedButton/styles/pressed = SubResource("button_selected")
+SelectedButton/colors/font_color = Color(1, 0.93, 0.7, 1)
+SelectedButton/colors/font_hover_color = Color(1, 0.93, 0.7, 1)
+SelectedButton/colors/font_focus_color = Color(1, 0.93, 0.7, 1)
+SelectedButton/colors/font_pressed_color = Color(1, 0.93, 0.7, 1)
+SelectedButton/styles/normal = SubResource("t_btn_selected")
+SelectedButton/styles/hover = SubResource("t_btn_selected")
+SelectedButton/styles/pressed = SubResource("t_btn_selected")
 LetterAnswer/base_type = &"Button"
 LetterAnswer/colors/font_color = Color(0.17, 0.1, 0.05, 1)
 LetterAnswer/colors/font_hover_color = Color(0.98, 0.93, 0.8, 1)
 LetterAnswer/colors/font_pressed_color = Color(0.98, 0.93, 0.8, 1)
 LetterAnswer/colors/font_focus_color = Color(0.17, 0.1, 0.05, 1)
-LetterAnswer/colors/font_disabled_color = Color(0.45, 0.38, 0.28, 1)
+LetterAnswer/colors/font_disabled_color = Color(0.35, 0.29, 0.21, 1)
 LetterAnswer/font_sizes/font_size = 20
-LetterAnswer/styles/normal = SubResource("answer_normal")
-LetterAnswer/styles/hover = SubResource("answer_hover")
-LetterAnswer/styles/pressed = SubResource("answer_hover")
-LetterAnswer/styles/disabled = SubResource("answer_disabled")
+LetterAnswer/styles/normal = SubResource("t_answer_normal")
+LetterAnswer/styles/hover = SubResource("t_answer_hover")
+LetterAnswer/styles/pressed = SubResource("t_answer_hover")
+LetterAnswer/styles/disabled = SubResource("t_btn_disabled")
 LetterSmallButton/base_type = &"Button"
 LetterSmallButton/font_sizes/font_size = 18
 LetterSmallButton/fonts/font = ExtResource("f_italic")
@@ -257,12 +441,25 @@ LetterSmallButton/colors/font_pressed_color = Color(0.545, 0.1, 0.063, 1)
 LetterSmallButton/styles/normal = SubResource("empty")
 LetterSmallButton/styles/hover = SubResource("empty")
 LetterSmallButton/styles/pressed = SubResource("empty")
+SealButton/base_type = &"Button"
+SealButton/fonts/font = ExtResource("f_title")
+SealButton/font_sizes/font_size = 22
+SealButton/colors/font_color = Color(0.95, 0.84, 0.55, 1)
+SealButton/colors/font_hover_color = Color(1, 0.93, 0.7, 1)
+SealButton/colors/font_pressed_color = Color(0.95, 0.84, 0.55, 1)
+SealButton/colors/font_disabled_color = Color(0.96, 0.9, 0.76, 1)
+SealButton/constants/h_separation = 10
+SealButton/styles/normal = SubResource("t_seal_normal")
+SealButton/styles/hover = SubResource("t_seal_hover")
+SealButton/styles/pressed = SubResource("t_seal_pressed")
+SealButton/styles/hover_pressed = SubResource("t_seal_pressed")
+SealButton/styles/disabled = SubResource("t_seal_disabled")
 TopBarButton/base_type = &"Button"
 TopBarButton/font_sizes/font_size = 19
 TopBarButton/colors/font_color = Color(0.91, 0.77, 0.42, 1)
 TopBarButton/styles/normal = SubResource("top_button")
-TopBarButton/styles/hover = SubResource("button_hover")
-TopBarButton/styles/pressed = SubResource("button_pressed")
+TopBarButton/styles/hover = SubResource("t_btn_hover")
+TopBarButton/styles/pressed = SubResource("t_btn_pressed")
 Label/colors/font_color = Color(0.17, 0.1, 0.05, 1)
 TitleLabel/base_type = &"Label"
 TitleLabel/colors/font_color = Color(0.545, 0.1, 0.063, 1)
@@ -293,7 +490,48 @@ RichTextLabel/colors/default_color = Color(0.17, 0.1, 0.05, 1)
 RichTextLabel/fonts/normal_font = ExtResource("f_regular")
 RichTextLabel/fonts/bold_font = ExtResource("f_bold")
 RichTextLabel/fonts/italics_font = ExtResource("f_italic")
-OptionButton/colors/font_color = Color(0.98, 0.93, 0.8, 1)
+OptionButton/colors/font_color = Color(0.17, 0.1, 0.05, 1)
+CheckButton/fonts/font = ExtResource("f_regular")
+CheckButton/colors/font_color = Color(0.17, 0.1, 0.05, 1)
+CheckButton/colors/font_hover_color = Color(0.545, 0.1, 0.063, 1)
+CheckButton/colors/font_pressed_color = Color(0.17, 0.1, 0.05, 1)
+CheckButton/colors/font_hover_pressed_color = Color(0.545, 0.1, 0.063, 1)
+CheckButton/colors/font_focus_color = Color(0.17, 0.1, 0.05, 1)
+CheckButton/styles/normal = SubResource("check_normal")
+CheckButton/styles/hover = SubResource("check_hover")
+CheckButton/styles/pressed = SubResource("check_normal")
+CheckButton/styles/hover_pressed = SubResource("check_hover")
+CheckButton/styles/disabled = SubResource("check_normal")
+SecondaryButton/base_type = &"Button"
+SecondaryButton/colors/font_color = Color(0.17, 0.1, 0.05, 1)
+SecondaryButton/colors/font_hover_color = Color(0.545, 0.1, 0.063, 1)
+SecondaryButton/colors/font_pressed_color = Color(0.545, 0.1, 0.063, 1)
+SecondaryButton/colors/font_hover_pressed_color = Color(0.545, 0.1, 0.063, 1)
+SecondaryButton/colors/font_focus_color = Color(0.17, 0.1, 0.05, 1)
+SecondaryButton/styles/normal = SubResource("t_answer_normal")
+SecondaryButton/styles/hover = SubResource("t_answer_pressed")
+SecondaryButton/styles/pressed = SubResource("t_answer_pressed")
+SecondaryButton/styles/hover_pressed = SubResource("t_answer_pressed")
+OptionButton/colors/font_hover_color = Color(0.545, 0.1, 0.063, 1)
+OptionButton/colors/font_pressed_color = Color(0.545, 0.1, 0.063, 1)
+OptionButton/colors/font_focus_color = Color(0.17, 0.1, 0.05, 1)
+OptionButton/colors/font_hover_pressed_color = Color(0.545, 0.1, 0.063, 1)
+OptionButton/colors/font_disabled_color = Color(0.35, 0.29, 0.21, 1)
+OptionButton/colors/modulate_arrow = Color(0.17, 0.1, 0.05, 1)
+OptionButton/styles/normal = SubResource("t_answer_normal")
+OptionButton/styles/hover = SubResource("t_answer_pressed")
+OptionButton/styles/pressed = SubResource("t_answer_pressed")
+OptionButton/styles/hover_pressed = SubResource("t_answer_pressed")
+OptionButton/styles/disabled = SubResource("t_btn_disabled")
+CheckButton/icons/checked = ExtResource("k_toggle_on")
+CheckButton/icons/unchecked = ExtResource("k_toggle_off")
+CheckButton/icons/checked_disabled = ExtResource("k_toggle_on")
+CheckButton/icons/unchecked_disabled = ExtResource("k_toggle_off")
+HSlider/icons/grabber = ExtResource("k_grabber")
+HSlider/icons/grabber_highlight = ExtResource("k_grabber_hi")
+HSlider/styles/slider = SubResource("slider_track")
+HSlider/styles/grabber_area = SubResource("slider_fill")
+HSlider/styles/grabber_area_highlight = SubResource("slider_fill")
 PopupMenu/styles/panel = SubResource("popup")
 PopupMenu/colors/font_color = Color(0.17, 0.1, 0.05, 1)
 PopupMenu/colors/font_hover_color = Color(0.545, 0.1, 0.063, 1)

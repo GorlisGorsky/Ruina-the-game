@@ -4,7 +4,7 @@ config_version=5
 
 [application]
 
-config/version="0.9.1"
+config/version="0.10.0"
 
 config/name="Руїна"
 config/description="Глобальна стратегія: виведіть Гетьманщину з Руїни за 30 років."
@@ -16,6 +16,8 @@ config/icon="res://icon.svg"
 
 Session="*res://scripts/autoload/session.gd"
 TouchScroll="*res://scripts/autoload/touch_scroll.gd"
+Audio="*res://scripts/autoload/audio.gd"
+UiFeel="*res://scripts/autoload/ui_feel.gd"
 
 [display]
 

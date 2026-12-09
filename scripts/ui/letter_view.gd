@@ -220,6 +220,7 @@ func _rule() -> Control:
 func _answer(title: String, details: String) -> Button:
 	var b := Button.new()
 	b.theme_type_variation = &"LetterAnswer"
+	b.set_meta("sfx", "seal_stamp")
 	b.text = title if details == "" else "%s\n%s" % [title, details]
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
