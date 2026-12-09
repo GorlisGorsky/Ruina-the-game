@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip", "test_council", "test_council_events", "test_estates", "test_buildings", "test_negative_money", "test_campaign_armies", "test_arms_and_customs", "test_weariness_and_allies", "test_capitals_09", "test_hetmans_09"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip", "test_council", "test_council_events", "test_estates", "test_buildings", "test_negative_money", "test_campaign_armies", "test_arms_and_customs", "test_weariness_and_allies", "test_capitals_09", "test_hetmans_09", "test_season_pools"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -1167,6 +1167,7 @@ func test_seasons() -> bool:
 		g2.stats["starshyna"] = 60.0
 		g2.stats["cossacks"] = 60.0
 		g2.stats["dependency"] = 0.0
+		g2.stats["grip"] = maxf(g2.stat("grip"), 60.0)
 		g2.stats["other_bank"] = maxf(g2.stat("other_bank"), 30.0)
 		for rid: String in g2.regiments:
 			if g2.regiments[rid]["owner"] == RuinaGame.PLAYER:
@@ -1174,7 +1175,7 @@ func test_seasons() -> bool:
 			elif g2.occupier(rid) != "":
 				g2._liberate(rid)
 		g2.end_year()
-	check(g2.game_over and g2.season_turns == 117, "партія — 117 сезонів (%d)" % g2.season_turns)
+	check(g2.game_over and g2.season_turns == 117, "партія — 117 сезонів (%d): %s %s" % [g2.season_turns, g2.result_title, g2.result_text.substr(0, 80)])
 	return true
 
 
@@ -2118,4 +2119,32 @@ func test_hetmans_09() -> bool:
 	var bo := RuinaGame.new(d)
 	bo.start("bohun", "chyhyryn", 1)
 	check(is_equal_approx(float(bo.char_rule("weariness_mult", 1.0)), 0.75), "Богун: утома ×0,75")
+	return true
+
+
+## 0.9: щорічні сезонні листи йдуть з пулу — не більше одного за сезон, і вони різні.
+func test_season_pools() -> bool:
+	var d := _data()
+	var seen := {}
+	var max_in_season := 0
+	for seed_value in 6:
+		var g := RuinaGame.new(d)
+		g.start("samoilovych", "nizhyn", 100 + seed_value)
+		var guard := 0
+		while not g.game_over and guard < 200:
+			guard += 1
+			var n := 0
+			for ev: Dictionary in g.event_queue:
+				if ev.has("pool"):
+					n += 1
+					seen[ev["id"]] = true
+			max_in_season = maxi(max_in_season, n)
+			_resolve_events(g)
+			if g.game_over:
+				break
+			g.stats["grip"] = maxf(g.stat("grip"), 60.0)
+			g.stats["unity"] = maxf(g.stat("unity"), 60.0)
+			g.end_year()
+	check(max_in_season <= 1, "щонайбільше один сезонний лист за сезон")
+	check(seen.size() >= 15, "за 6 партій трапилося щонайменше 15 різних сезонних листів (%d)" % seen.size())
 	return true

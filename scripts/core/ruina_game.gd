@@ -308,6 +308,7 @@ func begin_season() -> void:
 	if new_year:
 		repeat_next_year.clear()
 	var situational: Array = []
+	var pools := {}
 	for ev: Dictionary in data.events:
 		var id: String = ev["id"]
 		if id == "split":
@@ -327,10 +328,20 @@ func begin_season() -> void:
 			continue
 		if not _event_triggers(ev):
 			continue
-		if bool(ev.get("mandatory", false)):
+		if ev.has("pool"):
+			var pool := str(ev["pool"])
+			if not pools.has(pool):
+				pools[pool] = []
+			pools[pool].append(ev)
+		elif bool(ev.get("mandatory", false)):
 			event_queue.append(ev)
 		else:
 			situational.append(ev)
+	# Щорічні сезонні листи: з пулу — один за вагою, недавно бачені важать менше, іноді сезон минає без нього.
+	for pool: String in pools:
+		var pick := _pick_from_pool(pools[pool])
+		if not pick.is_empty():
+			event_queue.append(pick)
 	# Ситуативні події: у середньому дві на рік, розкидані по сезонах.
 	var picks := 0
 	var chance := float(_season_rules().get("situational_chance", 0.5))
@@ -343,6 +354,32 @@ func begin_season() -> void:
 	_prune_queue()
 	_queue_news()
 	changed.emit()
+
+
+## Один сезонний лист із пулу (поле pool у data/events.json) за вагою weight.
+## Лист, бачений торік, важить × pool_recent[0], позаторік — × pool_recent[1];
+## з імовірністю pool_skip сезон минає без такого листа.
+func _pick_from_pool(list: Array) -> Dictionary:
+	var sr := _season_rules()
+	if list.is_empty() or rng.randf() < float(sr.get("pool_skip", 0.15)):
+		return {}
+	var recent: Array = sr.get("pool_recent", [0.15, 0.5])
+	var weights: Array = []
+	var total := 0.0
+	for ev: Dictionary in list:
+		var w := float(ev.get("weight", 1.0))
+		if last_fired.has(ev["id"]):
+			var ago := year - int(last_fired[ev["id"]])
+			if ago >= 1 and ago <= recent.size():
+				w *= float(recent[ago - 1])
+		weights.append(w)
+		total += w
+	var r := rng.randf() * total
+	for i in list.size():
+		r -= float(weights[i])
+		if r <= 0.0:
+			return list[i]
+	return list[-1]
 
 
 ## Звістки ходу з колоди (data/news.json): один лист без вибору в кінці черги,
