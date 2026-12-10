@@ -93,6 +93,10 @@ var privileges: Dictionary = {}
 var buildings: Dictionary = {}
 ## Скільки сезонів після Возз'єднання вигнаний гетьман ще може повернутися.
 var fragile_seasons: int = 0
+## Літопис розколу для вкладки «Розкол»: коли почався, терези й рахунок війни щосезону, чим скінчився.
+var split_since: String = ""
+var split_log: Array = []
+var reunion_info: Dictionary = {}
 var patron_switched: bool = false
 ## Скільки полків мав суперник одразу після розколу (для унії силою).
 var initial_rival_regiments: int = 0
@@ -477,6 +481,9 @@ func end_turn() -> void:
 		Grip.rival_season(self)
 		TwoBanks.check_thresholds(self)
 		Grip.rival_check(self)
+		if TwoBanks.active(self):
+			split_log.append({"label": date_label(), "year": year, "season": season, "scales": stat("other_bank"),
+				"war": war_score_of("other_bank") if at_war("other_bank") else null})
 
 	if flags.has("crimea_alliance") and stat("crimea") < 40:
 		flags.erase("crimea_alliance")
@@ -1991,6 +1998,7 @@ func _resplit() -> void:
 		return
 	flags.erase("united")
 	fragile_seasons = 0
+	reunion_info = {}
 	for id: String in regiments:
 		if data.regiment(id).get("bank", "") != player_bank and regiments[id]["owner"] == PLAYER:
 			regiments[id]["owner"] = RIVAL
@@ -3214,7 +3222,7 @@ func _defect_check(regiment_id: String) -> void:
 	var limit := int((data.diplomacy.get("rival_ai", {}) as Dictionary).get("defect_loyalty", 25))
 	if int(regiments[regiment_id]["loyalty"]) < limit and roll("1d6") <= 3:
 		add_stat("other_bank", -6)
-		log_line("Старшина %s полку відкрито хвалить гетьмана з-за Дніпра: терези −6." % regiment_case(regiment_id, "gen"))
+		log_line("Старшина %s полку відкрито хвалить гетьмана з-за Дніпра: терези −12." % regiment_case(regiment_id, "gen"))
 
 
 ## Полки, на які цього року наступає ворог (для позначок на карті).
@@ -3269,6 +3277,14 @@ func describe_effects(effects: Dictionary, with_values: bool = true) -> PackedSt
 				parts.append("%s полк повернеться під булаву" % data.regiment(str(v)).get("name", v))
 			"gain_regiment":
 				parts.append("%s полк перейде під вашу булаву" % data.regiment(str(v)).get("name", v))
+			"other_bank":
+				# Терези показуємо в шкалі −100…+100, як у смузі показників і на вкладці «Розкол».
+				var dv := float(v) * 2.0
+				if with_values and flags.has("split"):
+					var now_s := (stat("other_bank") - 50.0) * 2.0
+					parts.append("терези %s (%d → %d)" % [_signed(dv), roundi(now_s), roundi(clampf(now_s + dv, -100.0, 100.0))])
+				else:
+					parts.append("терези %s" % _signed(dv))
 			_:
 				var name := data.stat_name(key).get_slice(",", 0)
 				var d := float(v)
@@ -3474,7 +3490,7 @@ func _regiments_year() -> void:
 				_pacify(id, int(r["loyalty"]))
 			elif TwoBanks.active(self) and rng.randf() < float(rr.get("rebel_defect_chance", 0.17)):
 				add_stat("other_bank", -4)
-				log_line("Бунтівний %s полк шле листи гетьманові з-за Дніпра: терези −4." % data.regiment(id).get("name", id))
+				log_line("Бунтівний %s полк шле листи гетьманові з-за Дніпра: терези −8." % data.regiment(id).get("name", id))
 		elif r["owner"] == PLAYER and id != capital_id and int(r["loyalty"]) < int(rr.get("revolt_below", 20)):
 			if rng.randf() < float(rr.get("revolt_chance", 0.35)) * float(char_rule("revolt_mult", 1.0)):
 				_rebel(id, ": полковник не хоче коритися")

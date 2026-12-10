@@ -71,8 +71,11 @@ const SEAL_TABS := [
 	["Військо", "tab_military", "Військо"],
 	["Скарб", "tab_economy", "Економіка"],
 	["Літопис", "tab_chronicle", "Літопис"],
+	["Розкол", "tab_split", "Розкол по Дніпру"],
 ]
-const TAB_WINDOWS := ["", "internal", "", "foreign", "military", "economy", ""]
+const TAB_WINDOWS := ["", "internal", "", "foreign", "military", "economy", "", ""]
+## 0.16: вкладка «Розкол» — остання в TabContainer, а її печатка стоїть перед «Літописом».
+const SPLIT_TAB := 7
 const CARD_W := 420.0
 var _seal_buttons: Array[SealTab] = []
 var _drawer_open: bool = true
@@ -113,6 +116,7 @@ func _ready() -> void:
 	for i in mini(tab_list.size(), tabs.get_tab_count()):
 		tabs.set_tab_title(i, str(tab_list[i].get("title", "")))
 	tabs.set_tab_title(tabs.get_tab_count() - 1, "Літопис")
+	_build_split_tab()
 	_selected_regiment = game.capital_id
 	map_view.setup(data)
 	_regiment_actions = %RegimentActions
@@ -131,6 +135,7 @@ func _ready() -> void:
 				UiFeel.bump(ruler_portrait, 0.9)
 				_show_hetman_panel())
 	map_view.regiment_pressed.connect(_on_regiment_pressed)
+	map_view.split_pressed.connect(func() -> void: _on_seal_tab(SPLIT_TAB))
 	map_view.empty_pressed.connect(func() -> void:
 		if _drawer_open and game.phase() != "events":
 			_set_drawer(false)
@@ -526,6 +531,7 @@ func _refresh() -> void:
 	_fill_year_tab(phase)
 	_fill_internal()
 	_fill_council_tab()
+	_fill_split_tab()
 	_fill_foreign()
 	_fill_military()
 	_fill_economy()
@@ -645,7 +651,7 @@ func _refresh_letter(phase: String) -> void:
 		return
 	if id != _letter_sound_id:
 		_letter_sound_id = id
-		Audio.play_sfx("letter_open")
+		Audio.play_sfx("drums" if str(ev.get("style", "")) != "" else "letter_open")
 	var want_battle := BattleView.handles(ev)
 	if _letter != null and (_letter is BattleView) != want_battle:
 		_letter.queue_free()
@@ -717,6 +723,11 @@ func _refresh_map() -> void:
 	map_view.rival_name = "Гетьман %s" % str(game.rival_character.get("name", "")).get_slice(" ", 1) if TwoBanks.active(game) else ""
 	map_view.selected = _selected_regiment
 	map_view.threatened = game.threatened_regiments()
+	var mark := {}
+	if TwoBanks.active(game):
+		var war := game.at_war("other_bank")
+		mark = {"war": war, "sub": ("війна %+d %%" % game.war_score_of("other_bank")) if war else ("терези %+d" % SplitTab.signed_scales(game))}
+	map_view.split_mark = mark
 	map_view.forces = Campaign.map_forces(game)
 	card_title.text = _card_title(_selected_regiment)
 	regiment_info.text = _regiment_card(_selected_regiment) if _card_full else _regiment_brief(_selected_regiment)
@@ -939,6 +950,9 @@ func _build_layout() -> void:
 		st.pressed.connect(_on_seal_tab.bind(i))
 		seal_tabs.add_child(st)
 		_seal_buttons.append(st)
+		if i == SPLIT_TAB:
+			seal_tabs.move_child(st, SPLIT_TAB - 1)
+			st.visible = false
 	tabs.tab_changed.connect(_on_tab_changed)
 	drawer_handle.icon = LetterView.SEAL
 	drawer_handle.add_theme_constant_override("icon_max_width", 46)
@@ -1047,6 +1061,8 @@ func _update_seal_tabs(phase: String) -> void:
 	for i in _seal_buttons.size():
 		var w: String = TAB_WINDOWS[i]
 		_seal_buttons[i].set_badge(_available_count(w) if w != "" and phase == "orders" else 0)
+	if _seal_buttons.size() > SPLIT_TAB:
+		_seal_buttons[SPLIT_TAB].set_badge(SplitTab.available_count(game, data))
 
 
 func _hide_card() -> void:
@@ -1250,7 +1266,9 @@ func _fill_dip_strip() -> void:
 	for pid: String in _dip_map.visible_powers():
 		var b := Button.new()
 		var label := _dip_map.short_name(pid)
-		if pid != "hetmanate":
+		if pid == "other_bank":
+			label += " %+d" % roundi((game.stat(pid) - 50.0) * 2.0)
+		elif pid != "hetmanate":
 			label += " %d" % roundi(game.stat(pid))
 		if game.at_war(pid):
 			label += " ⚔"
@@ -1263,6 +1281,10 @@ func _fill_dip_strip() -> void:
 
 
 func _on_power_pressed(pid: String) -> void:
+	if pid == "other_bank" and SplitTab.visible(game):
+		# Розкол — окрема вкладка: щит «Іншого берега» веде туди.
+		_on_seal_tab(SPLIT_TAB)
+		return
 	_dip_selected = pid
 	_fill_foreign()
 	var scroll := (action_boxes["foreign"] as Control).get_parent() as ScrollContainer
@@ -1395,6 +1417,51 @@ func _fill_actions(window: String) -> void:
 				_add_action_row(box, a)
 	if on_map:
 		_add_text(box, "[i]Дії з окремими полками — на вкладці «Карта»: торкніться полку.[/i]", 19)
+
+
+## Вкладка «Розкол» (0.16): ліворуч картки розколу, праворуч дії з іншим берегом.
+var _split_info: VBoxContainer
+var _split_box: VBoxContainer
+
+
+func _build_split_tab() -> void:
+	var tab := HBoxContainer.new()
+	tab.name = "Split"
+	tab.add_theme_constant_override("separation", 8)
+	var boxes: Array[VBoxContainer] = []
+	for ratio: float in [1.35, 1.0]:
+		var panel := PanelContainer.new()
+		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		panel.size_flags_stretch_ratio = ratio
+		var scroll := ScrollContainer.new()
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		var vb := VBoxContainer.new()
+		vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		vb.add_theme_constant_override("separation", 8)
+		scroll.add_child(vb)
+		panel.add_child(scroll)
+		tab.add_child(panel)
+		boxes.append(vb)
+	_split_info = boxes[0]
+	_split_box = boxes[1]
+	tabs.add_child(tab)
+	tabs.set_tab_title(tabs.get_tab_count() - 1, "Розкол")
+
+
+func _fill_split_tab() -> void:
+	var show := SplitTab.visible(game)
+	if _seal_buttons.size() > SPLIT_TAB:
+		var seal := _seal_buttons[SPLIT_TAB]
+		if show and not seal.visible:
+			seal.visible = true
+			UiFeel.bump(seal, 1.25)
+		seal.visible = show
+	if not show:
+		if tabs.current_tab == SPLIT_TAB:
+			tabs.current_tab = 0
+		return
+	SplitTab.fill_info(self, _split_info)
+	SplitTab.fill_actions(self, _split_box)
 
 
 ## Вкладка «Старшинська рада» (третя): ліворуч огляд, праворуч урядники.
@@ -1818,7 +1885,7 @@ func _enemy_short(side: String) -> String:
 func _delta_mark(key: String, fc: Dictionary) -> String:
 	if game.game_over:
 		return ""
-	var d := game.forecast_change(key, fc)
+	var d := game.forecast_change(key, fc) * _scale_k(key)
 	if absf(d) < 0.5:
 		return ""
 	var up := d > 0
@@ -1827,14 +1894,15 @@ func _delta_mark(key: String, fc: Dictionary) -> String:
 
 ## Рядок прогнозу: «Єдність 65 → 61 (−4): настрій станів +1, Руїна −3, ...».
 func _forecast_line(key: String, fc: Dictionary) -> String:
-	var d := game.forecast_change(key, fc)
-	var now := game.stat(key)
+	var k := _scale_k(key)
+	var d := game.forecast_change(key, fc) * k
+	var now := game.stat(key) if k == 1.0 else (game.stat(key) - 50.0) * k
 	var good := d >= 0.0
 	if key == "tension":
 		good = d <= 0.0
 	var reasons: PackedStringArray = []
 	for p: Array in fc[key]:
-		reasons.append("%s %s" % [str(p[0]), _signed_num(float(p[1]))])
+		reasons.append("%s %s" % [str(p[0]), _signed_num(float(p[1]) * k)])
 	return "• %s %d → %d ([color=%s]%s[/color]): %s" % [data.stat_name(key).get_slice(",", 0), roundi(now), roundi(now + d),
 		"#2f6b1f" if good else "#a01010", _signed_num(d), ", ".join(reasons)]
 
@@ -1846,9 +1914,14 @@ func _forecast_plain(fc: Dictionary) -> String:
 			continue
 		var reasons: PackedStringArray = []
 		for p: Array in fc[key]:
-			reasons.append("%s %s" % [str(p[0]), _signed_num(float(p[1]))])
-		out.append("%s %s: %s" % [data.stat_name(key).get_slice(",", 0), _signed_num(game.forecast_change(key, fc)), ", ".join(reasons)])
+			reasons.append("%s %s" % [str(p[0]), _signed_num(float(p[1]) * _scale_k(key))])
+		out.append("%s %s: %s" % [data.stat_name(key).get_slice(",", 0), _signed_num(game.forecast_change(key, fc) * _scale_k(key)), ", ".join(reasons)])
 	return "\n".join(out)
+
+
+## Терези в сирих даних 0–100, а гравцеві показуємо −100…+100: зміни подвоюються.
+static func _scale_k(key: String) -> float:
+	return 2.0 if key == "other_bank" else 1.0
 
 
 static func _signed_num(v: float) -> String:
