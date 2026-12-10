@@ -1456,6 +1456,7 @@ func _fill_split_tab() -> void:
 			seal.visible = true
 			UiFeel.bump(seal, 1.25)
 		seal.visible = show
+		seal._caption.text = "Єдність" if game.flags.has("united") else "Розкол"
 	if not show:
 		if tabs.current_tab == SPLIT_TAB:
 			tabs.current_tab = 0

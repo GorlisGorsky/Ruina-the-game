@@ -97,6 +97,10 @@ var fragile_seasons: int = 0
 var split_since: String = ""
 var split_log: Array = []
 var reunion_info: Dictionary = {}
+## 0.17 «Ціна єдності» (Union): претендент, тривога сусідів, сезони міцних швів.
+var pretender: Dictionary = {}
+var alarm: Dictionary = {}
+var seams_strong_seasons: int = 0
 var patron_switched: bool = false
 ## Скільки полків мав суперник одразу після розколу (для унії силою).
 var initial_rival_regiments: int = 0
@@ -130,6 +134,8 @@ var low_estate_years: int = 0
 var per_year_bonus: Dictionary = {}
 ## Рівень складності (rules.difficulty): easy / normal / hard.
 var difficulty: String = "normal"
+## «Швидка гра» (0.17): перемога одразу після Возз'єднання.
+var quick_game: bool = false
 ## Особиста мета гетьмана: "" — триває, "done" — досягнуто, "failed" — час минув.
 var goal_state: String = ""
 ## Лист про досягнуту мету (наступного року).
@@ -297,6 +303,7 @@ func begin_season() -> void:
 	if concession_seasons > 0:
 		concession_seasons -= 1
 	TwoBanks.queue_events(self)
+	Union.queue_events(self)
 	Grip.queue_events(self)
 	CouncilEvents.queue_events(self)
 	for p: String in pending_war_news:
@@ -484,6 +491,10 @@ func end_turn() -> void:
 		if TwoBanks.active(self):
 			split_log.append({"label": date_label(), "year": year, "season": season, "scales": stat("other_bank"),
 				"war": war_score_of("other_bank") if at_war("other_bank") else null})
+	else:
+		Union.season_tick(self)
+		if Union.active(self):
+			split_log.append({"label": date_label(), "year": year, "season": season, "scales": stat("other_bank"), "war": null, "seams": stat("seams")})
 
 	if flags.has("crimea_alliance") and stat("crimea") < 40:
 		flags.erase("crimea_alliance")
@@ -605,6 +616,8 @@ func action_relevant(a: Dictionary) -> bool:
 		return false
 	var split_now := flags.has("split") and not flags.has("united")
 	if bool(a.get("only_after_split", false)) and not split_now:
+		return false
+	if bool(a.get("union_only", false)) and not flags.has("united"):
 		return false
 	if action_power(a) == "other_bank" and not split_now and not a.has("window_before_split"):
 		return false
@@ -816,6 +829,7 @@ func season_parts() -> Dictionary:
 	Council.season_parts(self, out)
 	CouncilEvents.season_parts(self, out)
 	Campaign.season_parts(self, out)
+	Union.season_parts(self, out)
 	return out
 
 
@@ -1040,6 +1054,10 @@ func choose_option(index: int) -> void:
 		event_queue.push_front(battle_event(opt["battle"], fill(str(ev.get("title", "")))))
 	if opt.has("repeat_next_year_chance") and rng.randf() < float(opt["repeat_next_year_chance"]):
 		repeat_next_year.append(ev["id"])
+	if str(ev["id"]) == "reunion_letter" and quick_game:
+		_quick_win()
+		changed.emit()
+		return
 	match str(opt.get("special", "")):
 		"split":
 			TwoBanks.apply_split(self, str(opt.get("path", "scales")))
@@ -1050,6 +1068,8 @@ func choose_option(index: int) -> void:
 			TwoBanks.reunite(self, "force")
 		"rival_revolt":
 			TwoBanks.after_rival_revolt(self)
+		"alarm_accept", "alarm_refuse", "pact_break", "pact_bribe", "pact_split", "pact_ignore":
+			Union.resolve(self, opt)
 		"bank_lost":
 			_lose("Булаву втрачено", "Рада вашого берега покликала гетьманом %s. Обидва береги тепер слухають його." % rival_character.get("name", "суперника"))
 		"council_expose", "council_soothe", "council_arrest", "council_ignore", "council_side", "council_reconcile", "council_service", "council_loyalty":
@@ -1607,7 +1627,11 @@ func _finish_battle(ev: Dictionary, b: Dictionary, key: String, losses: float, l
 	add_stat("glory", glory)
 	if str(b.get("enemy_side", "")) in ["rival", "other_bank"]:
 		rival_glory = clampf(rival_glory - glory, 0.0, 100.0)
-	if str(b.get("enemy_side", "")) in ["rival", "other_bank"] and not bool(b.get("rival_return", false)):
+	if bool(b.get("pretender", false)):
+		Union.after_pretender_battle(self, key)
+	elif outcome == "win" and str(b.get("enemy_side", "")) in Union.POWERS:
+		Union.on_victory(self, float(Union.r(self, "alarm", {}).get("battle_win_add", 3)))
+	if str(b.get("enemy_side", "")) in ["rival", "other_bank"] and not bool(b.get("rival_return", false)) and not bool(b.get("pretender", false)):
 		rival_army = maxf(5.0, rival_army - maxf(float(b.get("enemy_losses", 0)) * 0.6, 1.0 if outcome != "win" else 2.0))
 		add_stat("other_bank", TwoBanks.battle_scales(self, key))
 	if bool(b.get("rival_return", false)) and outcome != "win":
@@ -1696,6 +1720,9 @@ func action_block_reason(action_id: String, target: String = "") -> String:
 	var tb_reason := TwoBanks.action_reason(self, a)
 	if tb_reason != "":
 		return tb_reason
+	var un_reason := Union.action_reason(self, a)
+	if un_reason != "":
+		return un_reason
 	if str(a.get("special", "")) == "switch_patron":
 		var sw := TwoBanks.switch_reason(self, target)
 		if sw != "" and data.powers.has(target):
@@ -1907,6 +1934,8 @@ func do_action(action_id: String, target: String = "") -> bool:
 			if str(a.get("special", "")) == "switch_patron":
 				label += ": " + str(data.powers.get(target, target))
 			TwoBanks.do_special(self, str(a.get("special", "")), target)
+		"pretender_ransom", "pretender_extradite", "pretender_assassins":
+			Union.do_special(self, str(a.get("special", "")))
 	if a.get("target", "") == "tax_rate":
 		tax_rate = target
 		var rate: Dictionary = (data.rules.get("tax_rates", {}) as Dictionary).get(target, {})
@@ -1960,7 +1989,7 @@ func income_breakdown() -> Dictionary:
 			continue  # обложений полк податків не шле
 		taxes += maxf(0.0, float(data.regiment(id).get("tax", 0)) - float(r["ruin"]))
 	var result := {
-		"taxes": taxes * float(char_rule("tax_mult", 1.0)) * float(tax_info.get("mult", 1.0)) * TwoBanks.tax_mult(self) * Campaign.tax_mult(self),
+		"taxes": taxes * float(char_rule("tax_mult", 1.0)) * float(tax_info.get("mult", 1.0)) * TwoBanks.tax_mult(self) * Campaign.tax_mult(self) * Union.tax_mult(self),
 		"base": float(rules.get("base_income", 7)) * TwoBanks.base_income_share(self),
 		"patron": TwoBanks.patron_money(self),
 		"upkeep": -float(rules.get("upkeep_per_regiment", 2.4)) * own,
@@ -2036,6 +2065,16 @@ func _finish() -> void:
 	else:
 		result_title = "Державність збережено, але не єдність"
 		result_text = "Ви втримали булаву тридцять років, та Дніпро й досі ділить Україну на два береги."
+	log_line("[b]%s[/b] %s" % [result_title, result_text])
+
+
+## «Швидка гра»: Возз'єднання — і партію виграно.
+func _quick_win() -> void:
+	game_over = true
+	victory = true
+	event_queue.clear()
+	result_title = "Перемога! Гетьман обох берегів"
+	result_text = "Швидка гра: %s року обидва береги Дніпра визнали вашу булаву. Руїну подолано." % year
 	log_line("[b]%s[/b] %s" % [result_title, result_text])
 
 

@@ -18,7 +18,7 @@ var capital_id: String = ""
 ## Тека збережень (тести підміняють її).
 var save_dir: String = "user://"
 ## Налаштування гравця (user://settings.cfg): рівень складності, показ вступу, гучність (0..1).
-var settings := {"difficulty": "normal", "show_intro": true,
+var settings := {"difficulty": "normal", "show_intro": true, "quick_game": false,
 	"music_volume": 0.7, "sfx_volume": 0.8, "ambience_volume": 0.6, "mute": false,
 	"tutorial": true, "tutorial_seen": []}
 
@@ -102,6 +102,7 @@ func add_symbol_fallback() -> void:
 func new_game() -> void:
 	game = RuinaGame.new(data)
 	game.difficulty = str(settings.get("difficulty", "normal"))
+	game.quick_game = bool(settings.get("quick_game", false))
 	game.start(character_id, capital_id)
 	autosave()
 	get_tree().change_scene_to_file(GAME)

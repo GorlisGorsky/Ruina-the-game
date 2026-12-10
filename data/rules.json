@@ -46,7 +46,8 @@
     "dependency",
     "grip",
     "legitimacy",
-    "glory"
+    "glory",
+    "seams"
   ],
   "estate_weights": {
     "starshyna": 0.35,
@@ -109,12 +110,333 @@
     "resistance": -3
   },
   "union": {
-    "relations": 65,
-    "authority": 30,
-    "army_ratio": 1.2,
-    "protector": 70,
-    "council_target": 7,
-    "fail_relations": -5
+    "_note": "0.17 «Ціна єдності» (scripts/core/union.gd). seams — шви між берегами після Возз'єднання (0–100). Старт — seams_start за способом + late_per_year за кожен рік після late_from (до late_max). pretender — скинутий гетьман при чужому дворі. alarm — тривога Москви, Корони й Порти.",
+    "seams_start": {
+      "force": 20,
+      "council": 40,
+      "treaty": 32,
+      "revolt": 35
+    },
+    "late_from": 1661,
+    "late_per_year": 1.5,
+    "late_max": 20,
+    "seams_season": {
+      "base": 0.3,
+      "loyalty_div": 25,
+      "unity_div": 40,
+      "war": -1.5,
+      "weak_grip_below": 30,
+      "weak_grip": -1.0,
+      "high_tax": -1.0,
+      "pretender": -1.0
+    },
+    "levels": [
+      [
+        80,
+        "Міцні"
+      ],
+      [
+        55,
+        "Тримаються"
+      ],
+      [
+        30,
+        "Тріщать"
+      ],
+      [
+        0,
+        "Розлазяться"
+      ]
+    ],
+    "weak_below": 30,
+    "weak_tax_mult": 0.85,
+    "weak_loyalty": 2,
+    "sealed_at": 90,
+    "sealed_seasons": 8,
+    "sealed_reward": {
+      "grip": 8,
+      "glory": 10,
+      "unity": 5,
+      "authority": 5
+    },
+    "letters_below": 85,
+    "letter_chance": 0.35,
+    "letter_repeat_years": 6,
+    "pretender": {
+      "pretender_army_share": 0.4,
+      "support_pull": 0.3,
+      "court_feeds_below": 50,
+      "growth": 0.2,
+      "growth_fed": 0.6,
+      "army_cap": 25,
+      "invade_support": 40,
+      "cooldown_years": 2,
+      "court_corps": 6,
+      "ransom": 15,
+      "win_army_mult": 0.3,
+      "win_support": 30,
+      "win_seams": 8,
+      "loss_seams": -15,
+      "resplit_below": 20
+    },
+    "pretender_army_share": 0.4,
+    "alarm_start": {
+      "force": 30,
+      "council": 20,
+      "treaty": 10,
+      "revolt": 20
+    },
+    "alarm_early_until": 1672,
+    "alarm_early_per_year": 1.5,
+    "alarm_court_mult": 1.3,
+    "alarm": {
+      "peace_decay": -1.5,
+      "treaty_decay": -1.0,
+      "big_army": 30,
+      "big_army_add": 1.0,
+      "sealed_add": 0.5,
+      "battle_win_add": 3,
+      "demand_at": 40,
+      "demand_cooldown_years": 2,
+      "accept_calm": 15,
+      "refuse_add": 8,
+      "pact_at": 60,
+      "pact_cooldown_years": 3,
+      "break_authority": 15,
+      "break_target": 9,
+      "bribe_money": 20
+    },
+    "letters": [
+      {
+        "id": "capital",
+        "title": "Де бути гетьманській столиці?",
+        "text": "Старшина з-за Дніпра нарікає: гетьман сидить у {capital_loc}, далеко від їхніх полків, і всі уряди дістаються вашим людям. Просять бодай частину року тримати двір на їхньому березі.",
+        "options": [
+          {
+            "text": "Їздити двором на обидва береги",
+            "effects": {
+              "money": -6,
+              "seams": 8
+            }
+          },
+          {
+            "text": "Столиця лишається, де є",
+            "effects": {
+              "seams": -4,
+              "grip": 2
+            }
+          }
+        ]
+      },
+      {
+        "id": "offices",
+        "title": "Уряди для старшини з-за Дніпра",
+        "text": "Полковники колишнього суперника питають, чи дістануться їм генеральні уряди, чи їх тримають за переможених.",
+        "options": [
+          {
+            "text": "Віддати їм кілька урядів",
+            "effects": {
+              "seams": 10,
+              "starshyna": -3
+            }
+          },
+          {
+            "text": "Уряди — вірним людям",
+            "effects": {
+              "seams": -6,
+              "starshyna": 3
+            }
+          }
+        ]
+      },
+      {
+        "id": "punish",
+        "title": "Що робити з прихильниками суперника?",
+        "text": "Наші козаки вимагають покарати сотників, що воювали за гетьмана з-за Дніпра: «Вони наших різали, а тепер сидять на сотнях!»",
+        "options": [
+          {
+            "text": "Оголосити амністію",
+            "effects": {
+              "seams": 9,
+              "cossacks": -4
+            }
+          },
+          {
+            "text": "Покарати найзапекліших",
+            "effects": {
+              "seams": -8,
+              "cossacks": 4,
+              "grip": 2
+            }
+          }
+        ]
+      },
+      {
+        "id": "church",
+        "title": "Чий єпископ головніший?",
+        "text": "Духовенство обох берегів сперечається, кому коритися: одні тримаються київського митрополита, інші — свого владики.",
+        "options": [
+          {
+            "text": "Скликати спільний собор (5 тис. зл.)",
+            "requires": [
+              [
+                "money",
+                ">=",
+                5
+              ]
+            ],
+            "effects": {
+              "money": -5,
+              "seams": 7,
+              "commoners": 2
+            }
+          },
+          {
+            "text": "Не втручатися",
+            "effects": {
+              "seams": -3
+            }
+          }
+        ]
+      },
+      {
+        "id": "taxes",
+        "title": "Податки з того берега",
+        "text": "Скарбник пропонує обкласти полки з-за Дніпра більшим податком: «Хай платять за війну, яку самі почали».",
+        "options": [
+          {
+            "text": "Однаковий податок для всіх",
+            "effects": {
+              "seams": 6,
+              "money": -4
+            }
+          },
+          {
+            "text": "Стягнути контрибуцію",
+            "effects": {
+              "money": 10,
+              "seams": -10
+            }
+          }
+        ]
+      },
+      {
+        "id": "register",
+        "title": "Реєстр для козаків з-за Дніпра",
+        "text": "Козаки того берега бояться, що їх викреслять із реєстру й обернуть на посполитих.",
+        "options": [
+          {
+            "text": "Вписати всіх до реєстру",
+            "effects": {
+              "money": -5,
+              "seams": 8,
+              "cossacks": 2
+            }
+          },
+          {
+            "text": "Перевірити кожного",
+            "effects": {
+              "seams": -5,
+              "gentry": 2
+            }
+          }
+        ]
+      }
+    ],
+    "demands": {
+      "moscow": [
+        {
+          "title": "Воєводи в городах",
+          "text": "Царські посли вимагають пустити воєвод із залогами в Київ і Чернігів: «Щоб єдина Україна не відпала від великого государя».",
+          "accept_text": "Пустити воєвод",
+          "accept": {
+            "moscow": 8,
+            "dependency": 8,
+            "cossacks": -3
+          },
+          "refuse_text": "Відмовити: це наші городи",
+          "refuse": {
+            "moscow": -8,
+            "authority": 3
+          }
+        },
+        {
+          "title": "Зменшити реєстр",
+          "text": "Москва вимагає скоротити реєстр і розпустити частину полків: надто велике військо в гетьмана обох берегів.",
+          "accept_text": "Скоротити військо",
+          "accept": {
+            "army": -5,
+            "moscow": 6,
+            "cossacks": -4
+          },
+          "refuse_text": "Військо лишається",
+          "refuse": {
+            "moscow": -8
+          }
+        }
+      ],
+      "poland": [
+        {
+          "title": "Повернути маєтності шляхті",
+          "text": "Королівські посли вимагають повернути шляхті маєтності на Правобережжі, інакше Корона не визнає єдиного гетьмана.",
+          "accept_text": "Повернути частину маєтностей",
+          "accept": {
+            "poland": 8,
+            "gentry": 6,
+            "commoners": -6
+          },
+          "refuse_text": "Маєтності лишаються за козаками",
+          "refuse": {
+            "poland": -8,
+            "commoners": 2
+          }
+        },
+        {
+          "title": "Відмовитися від Київщини",
+          "text": "Корона вимагає визнати її права на Київ і Брацлавщину «за давніми привілеями».",
+          "accept_text": "Визнати на папері",
+          "accept": {
+            "poland": 8,
+            "authority": -6,
+            "unity": -3
+          },
+          "refuse_text": "Ні — це земля Війська Запорозького",
+          "refuse": {
+            "poland": -8,
+            "unity": 2
+          }
+        }
+      ],
+      "ottomans": [
+        {
+          "title": "Харач султанові",
+          "text": "Посли Порти вимагають щорічного дарунку султанові: «Хто тримає обидва береги, той має шанувати й Високу Порту».",
+          "accept_text": "Послати дари (10 тис. зл.)",
+          "accept": {
+            "money": -10,
+            "ottomans": 8
+          },
+          "refuse_text": "Не платити",
+          "refuse": {
+            "ottomans": -8
+          }
+        },
+        {
+          "title": "Козаки до султанського походу",
+          "text": "Порта кличе гетьмана з військом у султанський похід на цісаря.",
+          "accept_text": "Послати полки",
+          "accept": {
+            "army": -4,
+            "ottomans": 10,
+            "cossacks": -2
+          },
+          "refuse_text": "Відмовитися",
+          "refuse": {
+            "ottomans": -8
+          }
+        }
+      ]
+    }
   },
   "defeat": {
     "min_regiments": 3
@@ -154,7 +476,8 @@
     "glory": "Військова слава",
     "cavalry": "Кіннота, тис.",
     "cannons": "Гармати",
-    "war_weariness": "Утома від війни"
+    "war_weariness": "Утома від війни",
+    "seams": "Шви між берегами"
   },
   "max_training": 6,
   "sich_battle": {

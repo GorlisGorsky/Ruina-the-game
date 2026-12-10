@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip", "test_council", "test_council_events", "test_estates", "test_buildings", "test_negative_money", "test_campaign_armies", "test_arms_and_customs", "test_weariness_and_allies", "test_capitals_09", "test_hetmans_09", "test_season_pools", "test_battle_incidents", "test_council_personal_09", "test_difficulty_and_menu_091"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip", "test_council", "test_council_events", "test_estates", "test_buildings", "test_negative_money", "test_campaign_armies", "test_arms_and_customs", "test_weariness_and_allies", "test_capitals_09", "test_hetmans_09", "test_season_pools", "test_battle_incidents", "test_council_personal_09", "test_difficulty_and_menu_091", "test_split_tab_016", "test_union_017"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -179,7 +179,7 @@ func test_split_and_union() -> bool:
 	united = g.flags.has("united")
 	check(united, "Возз'єднання можливе за терезів і авторитету")
 	check(g.own_regiment_count() == 16, "після Возз'єднання всі 16 полків під булавою")
-	check(g.fragile_seasons > 0, "після Возз'єднання — крихка єдність")
+	check(g.stat("seams") > 0.0 and bool(g.pretender.get("active", false)), "після Возз'єднання — шви й претендент")
 
 	# Шлях «Війна за булаву»: одразу війна, рахунок ≥ 75 % — Об'єднання силою.
 	var w := RuinaGame.new(d)
@@ -252,7 +252,7 @@ func _simple_ai(g: RuinaGame) -> void:
 
 func test_windows() -> bool:
 	var d := _data()
-	var windows := ["internal", "foreign", "military", "economy"]
+	var windows := ["internal", "foreign", "military", "economy", "union"]
 	for a: Dictionary in d.actions:
 		check(windows.has(a.get("window", "")), "%s розкладено по вікну" % a["id"])
 	check((d.windows.get("tabs", []) as Array).size() == 6, "6 вкладок")
@@ -2236,4 +2236,92 @@ func test_difficulty_and_menu_091() -> bool:
 	check((d.intro.get("pages", []) as Array).size() >= 3 and str(d.intro.get("final", "")) != "", "вступ має сторінки й заключний рядок")
 	check(ResourceLoader.exists("res://scenes/main_menu.tscn") and ResourceLoader.exists("res://scenes/intro.tscn"), "сцени меню й вступу є")
 	check(str(ProjectSettings.get_setting("application/run/main_scene", "")) == "res://scenes/main_menu.tscn", "гра починається з головного меню")
+	return true
+
+
+## 0.16: літопис розколу й лист Возз'єднання.
+func test_split_tab_016() -> bool:
+	var d := _data()
+	var g := RuinaGame.new(d)
+	g.start("bohun", "vinnytsia", 3)
+	g.event_queue.clear()
+	TwoBanks.apply_split(g, "war")
+	check(g.split_since != "" and g.split_log.size() == 1, "розкол записано в літопис розколу")
+	g.event_queue.clear()
+	g.end_turn()
+	check(g.split_log.size() >= 2, "щосезону — точка терезів")
+	check(TwoBanks.split_event(g).get("style", "") == "split", "лист розколу має особливе оформлення")
+	g.event_queue.clear()
+	g._make_peace("other_bank", true, "reunite")
+	TwoBanks.reunite(g, "force")
+	check(str(g.current_event().get("id", "")) == "reunion_letter", "після Возз'єднання — урочистий лист")
+	check(str(g.reunion_info.get("kind", "")) == "force", "спосіб Возз'єднання записано")
+	var eff := ", ".join(g.describe_effects({"other_bank": 5}))
+	check(eff.begins_with("терези +10"), "терези в описі наслідків — у шкалі ±100 (%s)" % eff)
+	return true
+
+
+## 0.17: шви, претендент, тривога сусідів, швидка гра.
+func test_union_017() -> bool:
+	var d := _data()
+	var fast := RuinaGame.new(d)
+	fast.start("bohun", "vinnytsia", 4)
+	fast.event_queue.clear()
+	TwoBanks.apply_split(fast, "war")
+	fast.event_queue.clear()
+	TwoBanks.reunite(fast, "force")
+	var slow := RuinaGame.new(d)
+	slow.start("bohun", "vinnytsia", 4)
+	slow.event_queue.clear()
+	TwoBanks.apply_split(slow, "scales")
+	slow.event_queue.clear()
+	slow.year = 1672
+	TwoBanks.reunite(slow, "council")
+	check(fast.stat("seams") < slow.stat("seams"), "ранні й силові шви слабші (%d < %d)" % [roundi(fast.stat("seams")), roundi(slow.stat("seams"))])
+	check(float(fast.alarm.get("moscow", 0)) > float(slow.alarm.get("moscow", 0)), "раннє Возз'єднання лякає сусідів більше")
+	# Сезонні зміни швів видно в прогнозі.
+	fast.event_queue.clear()
+	check(fast.season_parts().has("seams"), "шви — у прогнозі сезону")
+	var before := fast.stat("seams")
+	fast.end_turn()
+	check(fast.stat("seams") != before, "шви змінюються щосезону")
+	# Поразка від претендента при слабких швах — знову розкол.
+	fast.event_queue.clear()
+	fast.stats["seams"] = 25.0
+	Union.after_pretender_battle(fast, "loss")
+	check(not fast.flags.has("united") and TwoBanks.active(fast), "поразка при слабких швах — береги знову розкололися")
+	check(str(fast.rival_character.get("id", "")) == str(fast.pretender.get("id", "")), "гетьманом за Дніпром став претендент")
+	# Перемога над претендентом його послаблює.
+	slow.event_queue.clear()
+	var army := float(slow.pretender["army"])
+	Union.after_pretender_battle(slow, "win")
+	check(float(slow.pretender["army"]) < army and slow.flags.has("united"), "перемога над претендентом його слабить")
+	# Тривога: вимоги послів і змова.
+	slow.alarm = {"moscow": 70.0, "poland": 65.0, "ottomans": 10.0}
+	check(Union.pact_powers(slow).size() == 2, "дві держави з тривогою ≥ 60 — змова")
+	var pact := Union._pact_event(slow, Union.pact_powers(slow))
+	check((pact["options"] as Array).size() == 4, "лист змови має 4 відповіді")
+	slow.set_flag("partition_pact")
+	Union._partition_war(slow, ["moscow", "poland"])
+	check(slow.at_war("moscow") and slow.at_war("poland"), "нерозладнана змова — спільна війна")
+	var dem := Union._demand_event(slow, "ottomans")
+	check(not dem.is_empty() and (dem["options"] as Array).size() == 2, "вимога послів має дві відповіді")
+	# Дії після Возз'єднання.
+	slow.power_points = 5
+	slow.stats["money"] = 50.0
+	var s0 := slow.stat("seams")
+	check(slow.do_action("seams_tour", ""), "об'їзд полків з-за Дніпра")
+	check(slow.stat("seams") > s0, "об'їзд зшиває береги")
+	check(slow.do_action("pretender_ransom", ""), "претендента можна викупити")
+	check(not bool(slow.pretender.get("active", true)), "викуплений претендент більше не загрожує")
+	# Швидка гра.
+	var q := RuinaGame.new(d)
+	q.quick_game = true
+	q.start("bohun", "vinnytsia", 4)
+	q.event_queue.clear()
+	TwoBanks.apply_split(q, "war")
+	q.event_queue.clear()
+	TwoBanks.reunite(q, "force")
+	q.choose_option(0)
+	check(q.game_over and q.victory, "швидка гра: перемога одразу після Возз'єднання")
 	return true

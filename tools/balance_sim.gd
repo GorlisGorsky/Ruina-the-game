@@ -225,6 +225,8 @@ func _score_option(g: RuinaGame, opt: Dictionary) -> float:
 				sc += v * (0.8 if g.stat("money") < 15 else 0.3)
 			"other_bank":
 				sc += v * (2.5 if g.stat("other_bank") < 25 else 1.0)
+			"seams":
+				sc += v * (2.5 if g.stat("seams") < 35 else 0.8)
 			"dependency":
 				sc -= v * (3.0 if g.stat("dependency") >= 55 else 0.4)
 			"authority":
@@ -444,6 +446,20 @@ func _smart_plan(g: RuinaGame) -> Array:
 		plan.append(["both_banks_council", ""])
 		if not g.patron_won_over() and g.stat(g.rival_patron()) >= 45 and not g.at_war(g.rival_patron()):
 			plan.append(["embassy", g.rival_patron()])
+	if g.flags.has("united"):
+		# 0.17: зшити береги, позбутися претендента, гасити тривогу сусідів.
+		if g.stat("seams") < 75:
+			plan.append(["seams_tour", ""])
+			plan.append(["seams_amnesty", ""])
+			if g.stat("money") > 15:
+				plan.append(["seams_privileges", ""])
+		if bool(g.pretender.get("active", false)) and float(g.pretender.get("support", 0)) >= 40:
+			if g.stat("money") > 30:
+				plan.append(["pretender_ransom", ""])
+			plan.append(["pretender_extradite", ""])
+		for p: String in Union.POWERS:
+			if float(g.alarm.get(p, 0)) >= 50 and not g.at_war(p):
+				plan.append(["embassy", p])
 	if g.stat("sich") < 30:
 		plan.append(["sich_pay", ""])
 	var losing := false

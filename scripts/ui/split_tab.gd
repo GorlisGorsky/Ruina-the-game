@@ -20,7 +20,7 @@ const PATRON_SPECIALS := ["assert_independence", "patron_claim"]
 static func visible(game: RuinaGame) -> bool:
 	if not game.flags.has("split"):
 		return false
-	return not game.flags.has("united") or game.fragile_seasons > 0
+	return not game.flags.has("united") or not game.quick_game
 
 
 ## Терези для показу: −100…+100 (як у смузі показників).
@@ -221,15 +221,132 @@ static func _chart_card(screen: Node, box: VBoxContainer, game: RuinaGame) -> vo
 static func _united(screen: Node, box: VBoxContainer, game: RuinaGame) -> void:
 	var info := game.reunion_info
 	var kinds := {"force": "силою", "council": "радою обох берегів", "treaty": "договором покровителів", "revolt": "на заклик повсталих за Дніпром"}
+	var head := _card(box)
+	var hc: VBoxContainer = head.get_child(0)
 	var t: PackedStringArray = []
-	t.append("[font_size=24][b]Гетьманщина знову єдина[/b][/font_size]")
+	t.append("[font_size=24][b]Гетьман обох берегів[/b][/font_size]")
 	if not info.is_empty():
 		t.append("Розкол тривав від %s до %s; Возз'єднання — %s." % [_season_gen(str(info.get("since", ""))), _season_gen(str(info.get("date", ""))), kinds.get(str(info.get("kind", "")), "")])
-	t.append("Єдність ще крихка: %d %s скинутий гетьман %s може повернутися з чужим військом. Тримайте військо й ласку полковників з-за Дніпра." % [
-		game.fragile_seasons, RuinaGame.plural(game.fragile_seasons, "сезон", "сезони", "сезонів"), game.rival_character.get("name", "")])
+	if game.flags.has("union_sealed"):
+		t.append("[color=#2e6b3a][b]Єдність закріплено.[/b][/color] Обидва береги вже не пам'ятають різних гетьманів.")
+	else:
+		t.append("Береги ще треба зшити: міцні шви (≥ %d) вісім сезонів поспіль закріплять єдність назавжди." % int(Union.r(game, "sealed_at", 90)))
+	hc.add_child(_rich("\n".join(t), 18))
+	_seams_card(screen, box, game)
+	_pretender_card(screen, box, game)
+	_alarm_card(screen, box, game)
+	_seams_chart(screen, box, game)
+	screen._details(box, "Як працює ціна єдності", "\n".join([
+		"• [b]Шви[/b] — наскільки міцно зшито два береги. Що раніше й що силовіше Возз'єднання, то слабші шви на старті.",
+		"• Шви < %d — податки з того берега ×%s, полки з-за Дніпра щосезону втрачають вірність." % [int(Union.r(game, "weak_below", 30)), _num(float(Union.r(game, "weak_tax_mult", 0.85)))],
+		"• [b]Претендент[/b] — скинутий гетьман при чужому дворі. Його прихильники тягнуться до (100 − шви). Від %d прихильників він може влітку піти походом. Поразка від нього рве шви, а при швах < %d — береги знову розколюються." % [
+			int((Union.r(game, "pretender", {}) as Dictionary).get("invade_support", 45)), int((Union.r(game, "pretender", {}) as Dictionary).get("resplit_below", 20))],
+		"• [b]Тривога сусідів[/b] росте від Возз'єднання (тим більше, чим раніше), перемог і великого війська; спадає в мирі й від договорів. Від %d — посли з вимогами, від %d у двох держав — змова про поділ, а нерозладнана змова — спільна війна." % [
+			int((Union.r(game, "alarm", {}) as Dictionary).get("demand_at", 40)), int((Union.r(game, "alarm", {}) as Dictionary).get("pact_at", 60))],
+	]))
+
+
+static func _seams_card(screen: Node, box: VBoxContainer, game: RuinaGame) -> void:
 	var card := _card(box)
-	(card.get_child(0) as VBoxContainer).add_child(_rich("\n".join(t), 18))
-	_chart_card(screen, box, game)
+	var col: VBoxContainer = card.get_child(0)
+	var v := game.stat("seams")
+	col.add_child(_rich("[b]Шви між берегами[/b]   [color=#8b1a10]%d — %s[/color]" % [roundi(v), Union.level_name(game).to_lower()], 20))
+	col.add_child(screen._bar(v / 100.0, screen._mood_color(v)))
+	var fc := {}
+	Union.season_parts(game, fc)
+	var lines: PackedStringArray = []
+	var sum := 0.0
+	for p: Array in fc.get("seams", []):
+		sum += float(p[1])
+		lines.append("%s %s" % [p[0], _signed2(float(p[1]))])
+	var t: PackedStringArray = []
+	t.append("[b]Щосезону:[/b] %s → разом [b]%s[/b]." % ["; ".join(lines) if not lines.is_empty() else "без змін", _signed2(sum)])
+	t.append("Полків з-за Дніпра під булавою: %d, середня вірність %d. Зшивають береги: об'їзд полків, привілеї тамтешній старшині, амністія (праворуч), листи старшини." % [
+		Union.other_bank_regiments(game).size(), roundi(Union.other_bank_loyalty(game))])
+	if v < float(Union.r(game, "weak_below", 30)):
+		t.append("[color=#a8321b]Шви тріщать:[/color] податки з того берега менші, полки втрачають вірність.")
+	col.add_child(_rich("\n".join(t), 17))
+
+
+static func _pretender_card(screen: Node, box: VBoxContainer, game: RuinaGame) -> void:
+	var p: Dictionary = game.pretender
+	if p.is_empty():
+		return
+	var card := _card(box)
+	var col: VBoxContainer = card.get_child(0)
+	if not bool(p.get("active", false)):
+		col.add_child(_rich("[b]Претендент[/b]   [color=#2e6b3a]більше не загрожує[/color]\n%s уже не змагається за булаву." % p.get("name", ""), 18))
+		return
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	var tex := UiUtil.portrait(str(p.get("id", "")))
+	if tex != null:
+		var pic := TextureRect.new()
+		pic.texture = tex
+		pic.custom_minimum_size = Vector2(72, 90)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		pic.modulate = Color(0.85, 0.8, 0.75)
+		row.add_child(pic)
+	var rc := VBoxContainer.new()
+	rc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(rc)
+	var court := str(p.get("court", ""))
+	var sup := float(p.get("support", 0))
+	rc.add_child(_rich("[b]Претендент: %s[/b]\nПри дворі «%s» (відносини %d). Військо ~%s тис." % [p.get("name", ""), game.data.powers.get(court, court), roundi(game.stat(court)), _num(float(p.get("army", 0)))], 18))
+	screen._mini_row(rc, "Прихильники за Дніпром", str(roundi(sup)), sup / 100.0, Color("a8321b") if sup >= 45.0 else Color("c9a040"))
+	var inv := float((Union.r(game, "pretender", {}) as Dictionary).get("invade_support", 45))
+	rc.add_child(_rich(("[color=#a8321b]Прихильників досить для походу:[/color] влітку він може рушити на вас." if sup >= inv else "Від %d прихильників він піде походом. Міцні шви забирають у нього прихильників." % roundi(inv)) +
+		(" Двір годує його військо, поки відносини з вами < 50." if game.stat(court) < 50.0 else ""), 17))
+	col.add_child(row)
+
+
+static func _alarm_card(screen: Node, box: VBoxContainer, game: RuinaGame) -> void:
+	var card := _card(box)
+	var col: VBoxContainer = card.get_child(0)
+	col.add_child(_rich("[b]Тривога сусідів[/b]", 20))
+	for p: String in Union.POWERS:
+		var v := float(game.alarm.get(p, 0.0))
+		screen._mini_row(col, str(game.data.powers.get(p, p)), str(roundi(v)), v / 100.0,
+			Color("a8321b") if v >= 60.0 else (Color("c9a040") if v >= 40.0 else Color("4e7a3a")), Union.alarm_level(game, p))
+	var t := "Мир і договори заспокоюють; перемоги й велике військо (> %d тис.) лякають." % int((Union.r(game, "alarm", {}) as Dictionary).get("big_army", 30))
+	if game.flags.has("partition_pact"):
+		t = "[color=#a8321b][b]Змова про поділ![/b][/color] Наступної осені змовники можуть рушити разом. " + t
+	col.add_child(_rich(t, 17))
+
+
+static func _seams_chart(screen: Node, box: VBoxContainer, game: RuinaGame) -> void:
+	var pts: Array = []
+	for e: Dictionary in game.split_log:
+		if e.has("seams"):
+			pts.append(e)
+	if pts.size() < 2:
+		_chart_card(screen, box, game)
+		return
+	var card := _card(box)
+	var col: VBoxContainer = card.get_child(0)
+	col.add_child(_rich("[b]Шви по сезонах[/b]", 20))
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(0, 140)
+	c.draw.connect(func() -> void:
+		var font := c.get_theme_default_font()
+		var left := 40.0
+		var right := c.size.x - 8.0
+		var top := 8.0
+		var bottom := c.size.y - 22.0
+		c.draw_rect(Rect2(left, top, right - left, bottom - top), Color(1, 1, 1, 0.25))
+		for v in [0, 50, 100]:
+			var y: float = lerpf(bottom, top, float(v) / 100.0)
+			c.draw_line(Vector2(left, y), Vector2(right, y), Color(INK, 0.25), 1.0)
+			c.draw_string(font, Vector2(4, y + 5), str(v), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, INK)
+		var line := PackedVector2Array()
+		for i in pts.size():
+			line.append(Vector2(lerpf(left, right, float(i) / maxf(pts.size() - 1.0, 1.0)), lerpf(bottom, top, float((pts[i] as Dictionary)["seams"]) / 100.0)))
+		c.draw_polyline(line, GREEN, 3.0, true)
+		c.draw_string(font, Vector2(left, c.size.y - 4), str((pts[0] as Dictionary).get("year", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, INK)
+		c.draw_string(font, Vector2(right - 34, c.size.y - 4), str((pts[-1] as Dictionary).get("year", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, INK))
+	col.add_child(c)
 
 
 # ---------------------------------------------------------------- розпорядження
@@ -241,7 +358,11 @@ static func fill_actions(screen: Node, box: VBoxContainer) -> void:
 	if game.phase() == "events":
 		screen._add_text(box, "[i]Спершу дайте відповідь на листи сезону (вкладка «Карта»).[/i]", 20)
 	if game.flags.has("united"):
-		screen._add_text(box, "[i]Берег знову ваш: розпорядження з іншим берегом скінчилися. Полки з-за Дніпра — на карті: торкніться полку, щоб підняти їм вірність.[/i]", 19)
+		box.get_child(0).queue_free()
+		screen._add_header(box, "Зшити береги")
+		for a: Dictionary in united_actions(game, screen.data):
+			screen._add_action_row(box, a, "", true)
+		screen._add_text(box, "[i]Полки з-за Дніпра — на карті: торкніться полку, щоб підняти йому вірність. Тривогу сусідів гасять посольства й договори в «Посольствах».[/i]", 17)
 		return
 	var acts := actions(game, screen.data)
 	if acts.is_empty():
@@ -264,11 +385,20 @@ static func actions(game: RuinaGame, data: GameData) -> Array:
 	return out
 
 
+## Дії після Возз'єднання: зшити береги й позбутися претендента.
+static func united_actions(game: RuinaGame, data: GameData) -> Array:
+	var out: Array = []
+	for a: Dictionary in data.actions:
+		if bool(a.get("union_only", false)) and game.action_relevant(a):
+			out.append(a)
+	return out
+
+
 static func available_count(game: RuinaGame, data: GameData) -> int:
 	if game.phase() != "orders":
 		return 0
 	var n := 0
-	for a: Dictionary in actions(game, data):
+	for a: Dictionary in (united_actions(game, data) if game.flags.has("united") else actions(game, data)):
 		if game.action_block_reason(a["id"], "") == "":
 			n += 1
 	return n

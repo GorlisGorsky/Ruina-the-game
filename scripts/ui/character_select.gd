@@ -89,4 +89,4 @@ func _add_menu_button() -> void:
 	footer.move_child(b, 0)
 	var hint := footer.get_node_or_null("Hint") as Label
 	if hint != null:
-		hint.text += " Складність: %s (змінити — у налаштуваннях меню)." % Session.difficulty_name()
+		hint.text += " Складність: %s%s (змінити — у налаштуваннях меню)." % [Session.difficulty_name(), ", швидка гра" if bool(Session.settings.get("quick_game", false)) else ""]

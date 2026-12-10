@@ -4,7 +4,7 @@ config_version=5
 
 [application]
 
-config/version="0.16.0"
+config/version="0.17.0"
 
 config/name="Руїна"
 config/description="Глобальна стратегія: виведіть Гетьманщину з Руїни за 30 років."

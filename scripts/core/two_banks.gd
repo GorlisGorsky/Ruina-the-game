@@ -485,7 +485,7 @@ static func reunite(game: RuinaGame, kind: String) -> void:
 			o["loyalty"] = minf(float(o.get("loyalty", 50)), 40.0)
 			game.council[oid] = o
 	game.rival_council = {}
-	game.fragile_seasons = int(r(game, "fragile_seasons", 4))
+	game.fragile_seasons = 0  # 0.17: замість «крихких сезонів» — претендент і шви (Union)
 	game.reunion_info = {"kind": kind, "date": game.date_label(), "since": game.split_since}
 	var title := "Возз'єднання!"
 	var text := "Рада обох берегів визнала вашу булаву. Гетьманщина знову єдина."
@@ -505,6 +505,7 @@ static func reunite(game: RuinaGame, kind: String) -> void:
 		_:
 			game.add_stat("unity", 10)
 	game.log_line("[b]%s[/b] %s" % [title, text])
+	Union.start(game, kind)
 	game.event_queue.push_front(reunion_letter(game, kind))
 
 
@@ -526,16 +527,15 @@ static func reunion_letter(game: RuinaGame, kind: String) -> Dictionary:
 		"revolt": "Повсталі за Дніпром прогнали свого гетьмана й покликали вас: «Будь нам батьком, як був Богдан!»",
 	}
 	var since := game.split_since if game.split_since != "" else "розколу"
-	var text := "Ясновельможний пане гетьмане обох боків Дніпра! %s\n\nВід %s Україна була розірвана навпіл, а тепер знову одна булава над усіма %d полками — від Чигирина до Чернігова. Козацтво б'є в литаври, у Києві дзвонять у всі дзвони, а посли сусідніх держав поспішають із привітаннями.\n\nТа пам'ятайте: силу треба втримати. Ще %d %s скинутий гетьман шукатиме помочі в чужих дворах." % [
-		str(how.get(kind, how["council"])), season_gen(since), game.regiments.size(),
-		int(r(game, "fragile_seasons", 4)), RuinaGame.plural(int(r(game, "fragile_seasons", 4)), "сезон", "сезони", "сезонів")]
+	var text := "Ясновельможний пане гетьмане обох боків Дніпра! %s\n\nВід %s Україна була розірвана навпіл, а тепер знову одна булава над усіма %d полками — від Чигирина до Чернігова. Козацтво б'є в литаври, у Києві дзвонять у всі дзвони, а посли сусідніх держав поспішають із привітаннями.\n\nТа пам'ятайте: два береги ще треба зшити. Шви між ними — %d з 100; скинутий гетьман шукає помочі в чужих дворах, а сусіди дивляться на єдину Україну з тривогою." % [
+		str(how.get(kind, how["council"])), season_gen(since), game.regiments.size(), roundi(game.stat("seams"))]
 	return {
 		"id": "reunion_letter", "kind": "special", "style": "reunion",
 		"title": "Гетьман обох берегів Дніпра",
 		"letter": {"from": "Генеральна старшина обох берегів", "signature": "Старшина й полковники обох берегів", "place": "Писано на раді в Києві", "seal": "starshyna"},
 		"text": text,
 		"history": "Справжнього Возз'єднання за Руїни так і не сталося: Дорошенко 1668 року лише на кілька місяців став гетьманом обох берегів, а Андрусівське перемир'я і «Вічний мир» 1686 року закріпили поділ по Дніпру на понад сто років.",
-		"options": [{"text": "Під одну булаву!", "effects": {}}],
+		"options": [{"text": "Під одну булаву!", "effects": {}, "hint": "Швидка гра: цим листом партію виграно." if game.quick_game else ""}],
 	}
 
 
