@@ -10,6 +10,8 @@ var _buttons: Array = []
 
 
 func _ready() -> void:
+	Audio.music_for("character_select")
+	Audio.play_ambience("")
 	var data := Session.data
 	for c: Dictionary in data.characters:
 		var b := UiUtil.make_button("%s\nСкладність: %s" % [c["name"], UiUtil.difficulty(c)], 72)
@@ -45,6 +47,9 @@ func _on_character_pressed(id: String, button: Button) -> void:
 	var diff: Dictionary = c.get("difficulty", {})
 	if not diff.is_empty():
 		lines.append("[b]Складність: %s.[/b] %s" % [UiUtil.difficulty(c), diff.get("note", "")])
+	var best_t := Finale.best_title(data, id)
+	if not best_t.is_empty():
+		lines.append("[color=#8a6a1a][b]Ваш найвищий титул:[/b] «%s»[/color]" % best_t.get("title", ""))
 	lines.append("")
 	lines.append(str(c["bio"]))
 	lines.append("")
@@ -87,4 +92,4 @@ func _add_menu_button() -> void:
 	footer.move_child(b, 0)
 	var hint := footer.get_node_or_null("Hint") as Label
 	if hint != null:
-		hint.text += " Складність: %s (змінити — у налаштуваннях меню)." % Session.difficulty_name()
+		hint.text += " Складність: %s%s (змінити — у налаштуваннях меню)." % [Session.difficulty_name(), ", швидка гра" if bool(Session.settings.get("quick_game", false)) else ""]

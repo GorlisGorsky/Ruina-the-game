@@ -12,7 +12,7 @@ extends SceneTree
 ##            після розколу йде до Возз'єднання (шлях за розпорядженням гетьмана).
 
 const CAPITALS := ["chyhyryn", "kyiv", "pereiaslav", "poltava", "cherkasy", "kaniv", "korsun", "bila_tserkva",
-	"uman", "bratslav", "vinnytsia", "kropyvna", "myrhorod", "pryluky", "nizhyn", "chernihiv"]
+	"uman", "bratslav", "vinnytsia", "kropyvna", "myrhorod", "pryluky", "lubny", "nizhyn", "chernihiv"]
 ## Підсумки за столицями: id → {win, lost, games}.
 var by_capital := {}
 const PATHS_ALL := ["war", "patron", "scales"]
@@ -189,6 +189,8 @@ func _score_option(g: RuinaGame, opt: Dictionary) -> float:
 		return -60.0
 	if str(opt.get("special", "")) == "grip_force":
 		return -80.0 + 120.0 * Grip.force_chance(g)
+	if str(opt.get("special", "")) == "great_goal":
+		return g.rng.randf() * 10.0
 	if str(opt.get("special", "")) in ["union_council", "force_reunion"]:
 		return 200.0
 	if str(opt.get("special", "")) == "rival_revolt":
@@ -225,6 +227,8 @@ func _score_option(g: RuinaGame, opt: Dictionary) -> float:
 				sc += v * (0.8 if g.stat("money") < 15 else 0.3)
 			"other_bank":
 				sc += v * (2.5 if g.stat("other_bank") < 25 else 1.0)
+			"seams":
+				sc += v * (2.5 if g.stat("seams") < 35 else 0.8)
 			"dependency":
 				sc -= v * (3.0 if g.stat("dependency") >= 55 else 0.4)
 			"authority":
@@ -444,6 +448,36 @@ func _smart_plan(g: RuinaGame) -> Array:
 		plan.append(["both_banks_council", ""])
 		if not g.patron_won_over() and g.stat(g.rival_patron()) >= 45 and not g.at_war(g.rival_patron()):
 			plan.append(["embassy", g.rival_patron()])
+	if g.flags.has("united"):
+		# 0.17: зшити береги, позбутися претендента, гасити тривогу сусідів.
+		if g.stat("seams") < 75:
+			plan.append(["seams_tour", ""])
+			plan.append(["seams_amnesty", ""])
+			if g.stat("money") > 15:
+				plan.append(["seams_privileges", ""])
+		if bool(g.pretender.get("active", false)) and float(g.pretender.get("support", 0)) >= 40:
+			if g.stat("money") > 30:
+				plan.append(["pretender_ransom", ""])
+			plan.append(["pretender_extradite", ""])
+		for p: String in Union.POWERS:
+			if float(g.alarm.get(p, 0)) >= 50 and not g.at_war(p):
+				plan.append(["embassy", p])
+		# 0.18: велика мета — розпорядження поточного кроку й прості кроки до умов.
+		if GreatGoal.chosen(g) and not GreatGoal.done(g):
+			for a: Dictionary in g.data.actions:
+				if a.has("goal_only") and GreatGoal.action_current(g, a):
+					plan.push_front([str(a["id"]), ""])
+			match str(g.great_goal.get("id", "")):
+				"black_sea":
+					plan.append(["sich_pay", ""])
+					plan.append(["crimea_raid", ""])
+				"ruthenia":
+					plan.append(["embassy", "poland"])
+					plan.append(["embassy_honor", "poland"])
+				"independent":
+					plan.append(["assert_independence", ""])
+				"hereditary":
+					plan.append(["elders_council", ""])
 	if g.stat("sich") < 30:
 		plan.append(["sich_pay", ""])
 	var losing := false

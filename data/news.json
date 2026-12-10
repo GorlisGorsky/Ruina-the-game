@@ -123,7 +123,8 @@
         "poltava",
         "myrhorod",
         "pryluky",
-        "pereiaslav"
+        "pereiaslav",
+        "lubny"
       ]
     },
     {
@@ -1633,7 +1634,8 @@
         "myrhorod",
         "uman",
         "bratslav",
-        "kropyvna"
+        "kropyvna",
+        "lubny"
       ]
     },
     {
@@ -1784,7 +1786,8 @@
         "pryluky",
         "pereiaslav",
         "poltava",
-        "kyiv"
+        "kyiv",
+        "lubny"
       ],
       "regiment_effects": {
         "loyalty": -2

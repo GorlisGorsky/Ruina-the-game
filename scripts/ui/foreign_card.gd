@@ -20,7 +20,12 @@ static func fill(screen: Node, box: VBoxContainer, pid: String) -> void:
 	screen._add_header(box, title)
 	var t: PackedStringArray = []
 	var rel := game.stat(pid)
-	t.append("[b]Відносини: [color=%s]%d — %s[/color][/b]" % [_rel_hex(rel), roundi(rel), game.relation_level(pid)])
+	if pid == "other_bank":
+		# Це не відносини, а терези берегів (−100…+100, як у смузі показників).
+		t.append("[b]Терези: [color=%s]%s[/color][/b]" % [_rel_hex(rel), TwoBanks.scales_text(game)])
+		t.append("[i]Усе про розкол — на вкладці «Розкол» (печатка внизу).[/i]")
+	else:
+		t.append("[b]Відносини: [color=%s]%d — %s[/color][/b]" % [_rel_hex(rel), roundi(rel), game.relation_level(pid)])
 	var wp := _power_window(data, pid)
 	var status := _status(game, data, pid, wp)
 	if status != "":
@@ -207,7 +212,7 @@ static func _other_bank_lines(game: RuinaGame, data: GameData, t: PackedStringAr
 	t.append("[i]Щороку терези зсуваються на різницю залежностей / 10: хто ближче до чужого двору, той менш привабливий для іншого берега.[/i]")
 	t.append("[b]Ваш шлях: «%s».[/b] Шляхи до Возз'єднання:" % TwoBanks.path_title(game, game.split_path))
 	var council := TwoBanks.council_reason(game)
-	t.append("%s Рада обох берегів: терези ≥ %d, авторитет ≥ %d%s" % [_mark(council == ""), roundi(TwoBanks.council_at(game)),
+	t.append("%s Рада обох берегів: терези ≥ %+d, авторитет ≥ %d%s" % [_mark(council == ""), roundi((TwoBanks.council_at(game) - 50.0) * 2.0),
 		int(TwoBanks.r(game, "council_authority", 25)), (" — бракує: " + council) if council != "" else " — можна скликати"])
 	if game.at_war("other_bank"):
 		t.append("%s Возз'єднання силою: рахунок війни ≥ 85 %% (зараз %d %%) або взяти столицю суперника (від 60 %%)" % [_mark(game.war_score_of("other_bank") >= 85), game.war_score_of("other_bank")])

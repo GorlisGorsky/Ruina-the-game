@@ -260,7 +260,8 @@
       "myrhorod": "steppe",
       "korsun": "field",
       "bila_tserkva": "field",
-      "vinnytsia": "field"
+      "vinnytsia": "field",
+      "lubny": "field"
     },
     "enemy_terrain": {
       "moscow": "forest",

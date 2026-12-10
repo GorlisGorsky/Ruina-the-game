@@ -41,6 +41,8 @@ func _ready() -> void:
 	col.add_child(ver)
 	show_main()
 	Audio.music_for("main_menu")
+	Audio.play_ambience("")
+	Audio.duck(false)
 
 
 func _clear() -> void:
@@ -129,6 +131,13 @@ func show_settings() -> void:
 	note.text = "Рівень діє з наступної нової гри."
 	note.add_theme_font_size_override("font_size", 17)
 	_box.add_child(note)
+	var quick := CheckButton.new()
+	quick.text = "Швидка гра: перемога одразу після Возз'єднання"
+	quick.button_pressed = bool(Session.settings.get("quick_game", false))
+	quick.toggled.connect(func(on: bool) -> void:
+		Session.settings["quick_game"] = on
+		Session.save_settings())
+	_box.add_child(quick)
 	var intro := CheckButton.new()
 	intro.text = "Показувати вступ перед новою грою"
 	intro.button_pressed = bool(Session.settings.get("show_intro", true))

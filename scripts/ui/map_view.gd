@@ -8,6 +8,10 @@ extends Control
 signal regiment_pressed(id: String)
 ## Дотик у карту поза полками (закрити картку полку).
 signal empty_pressed
+## Дотик до знака розколу на Дніпрі (0.16): відкрити вкладку «Розкол».
+signal split_pressed
+
+const SPLIT_ICON := preload("res://ui/icons/tab_split.svg")
 
 const BASE := preload("res://ui/art/map_base.jpg")
 const RIVERS := preload("res://ui/art/map_rivers.png")
@@ -65,6 +69,12 @@ var threatened: Array = []:
 var forces: Array = []:
 	set(v):
 		forces = v
+		queue_redraw()
+
+## Знак розколу на Дніпрі: {"sub": "терези +24", "war": bool}. Порожньо — розколу немає.
+var split_mark: Dictionary = {}:
+	set(v):
+		split_mark = v
 		queue_redraw()
 
 var _geo: Dictionary = {}
@@ -148,6 +158,13 @@ func _draw() -> void:
 		elif status == "rebel":
 			draw_colored_polygon(pts, Color(0.1, 0.05, 0.02, 0.28))
 	draw_texture_rect(RIVERS, map_rect, false)
+	if not split_mark.is_empty():
+		# Землі суперника обведено темно-червоним — видно, де кінчається ваша булава.
+		for id: String in _polys:
+			if str(owners.get(id, "")) == "rival":
+				var rp: PackedVector2Array = t * (_polys[id] as PackedVector2Array)
+				rp.append(rp[0])
+				draw_polyline(rp, Color("5a1410", 0.75), 3.0 * t.get_scale().x, true)
 
 	for r: Dictionary in _geo.get("regiments", []):
 		var id: String = r["id"]
@@ -193,6 +210,74 @@ func _draw() -> void:
 			var occ := st.trim_prefix("occupied:")
 			_draw_flag(pos + Vector2(-14, -20) * k, k, OCCUPIER_COLORS.get(occ, INK), str(OCCUPIER_SHORT.get(occ, "")))
 	_draw_forces(t)
+	if not split_mark.is_empty():
+		_draw_split_mark(t)
+
+
+## Де стоїть знак розколу: посередині між містами двох берегів (у координатах карти).
+func _split_anchor() -> Vector2:
+	var a := Vector2.ZERO
+	var b := Vector2.ZERO
+	var na := 0
+	var nb := 0
+	for id: String in _town:
+		var st := str(owners.get(id, "player"))
+		if st == "rival":
+			b += _town[id]
+			nb += 1
+		elif _bank.get(id, "") != "" and st == "player":
+			a += _town[id]
+			na += 1
+	if na == 0 or nb == 0:
+		return Vector2.ZERO
+	# Посередині між берегами, але подалі від міст: пробуємо зсуви й беремо найвільніше місце.
+	var base := (a / na + b / nb) / 2.0
+	var best := base
+	var best_d := -1.0
+	for off: Vector2 in [Vector2.ZERO, Vector2(0, 40), Vector2(0, -40), Vector2(30, 60), Vector2(-30, -60), Vector2(40, 20), Vector2(-40, -20), Vector2(20, 90)]:
+		var c := base + off
+		var dmin := 1e9
+		for id: String in _town:
+			dmin = minf(dmin, c.distance_to(_town[id]))
+		if dmin > best_d + 4.0:
+			best_d = dmin
+			best = c
+	return best
+
+
+func _split_screen_pos() -> Vector2:
+	var p := _split_anchor()
+	return Vector2(-1000, -1000) if p == Vector2.ZERO else _fit() * p
+
+
+## Печатка «Розкол» на Дніпрі: зламана булава над рікою, підпис і терези (або рахунок війни).
+func _draw_split_mark(t: Transform2D) -> void:
+	var pos := _split_screen_pos()
+	if pos.x < -500.0:
+		return
+	var k := _base_k * sqrt(_zoom)
+	var r := 24.0 * k
+	draw_circle(pos + Vector2(2, 3) * k, r + 4.0 * k, Color(0, 0, 0, 0.25))
+	draw_circle(pos, r + 4.0 * k, Color("5a1410"))
+	draw_circle(pos, r, PAPER)
+	draw_arc(pos, r - 4.0 * k, 0, TAU, 40, GOLD, 2.0 * k, true)
+	var isz := Vector2(32, 32) * k
+	draw_texture_rect(SPLIT_ICON, Rect2(pos - isz / 2.0, isz), false)
+	var title := "РОЗКОЛ"
+	var fs := roundi(15.0 * k)
+	var tw := FONT_TOWN_BOLD.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var tp := pos + Vector2(-tw / 2.0, r + 20.0 * k)
+	draw_string_outline(FONT_TOWN_BOLD, tp, title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(3, roundi(5 * k)), PAPER)
+	draw_string(FONT_TOWN_BOLD, tp, title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("5a1410"))
+	var sub := str(split_mark.get("sub", ""))
+	if sub != "":
+		var sfs := roundi(15.0 * k)
+		var sw := FONT_TOWN_BOLD.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs).x
+		var sp := tp + Vector2((tw - sw) / 2.0, 18.0 * k)
+		draw_string_outline(FONT_TOWN_BOLD, sp, sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs, maxi(3, roundi(5 * k)), PAPER)
+		draw_string(FONT_TOWN_BOLD, sp, sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs, RED if bool(split_mark.get("war", false)) else INK)
+	if bool(split_mark.get("war", false)):
+		_draw_sabres(pos + Vector2(r * 0.85, -r * 0.85), k)
 
 
 func _hatch_kind(id: String) -> String:
@@ -233,6 +318,10 @@ func _gui_input(event: InputEvent) -> void:
 				_dragged = false
 				_press_pos = mb.position
 			elif not _dragged and _touches.size() < 2:
+				if not split_mark.is_empty() and mb.position.distance_to(_split_screen_pos()) < 38.0 * _base_k * sqrt(_zoom):
+					split_pressed.emit()
+					accept_event()
+					return
 				var id := regiment_at(mb.position)
 				if id != "":
 					regiment_pressed.emit(id)

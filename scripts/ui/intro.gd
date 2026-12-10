@@ -8,6 +8,8 @@ var _counter: Label
 
 
 func _ready() -> void:
+	Audio.music_for("intro")
+	Audio.play_ambience("")
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	margin.add_theme_constant_override("margin_left", 120)

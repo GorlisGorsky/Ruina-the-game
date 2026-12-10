@@ -31,7 +31,8 @@ const COLS := ["hetman", "capital", "style", "skill", "difficulty", "seed", "res
 	"battle_hetman_win", "battle_hetman_lose", "battle_detachment_win", "battle_detachment_lose", "battle_our_losses",
 	"war", "war_end_won", "war_end_lost", "war_end_even", "siege", "city_lost", "city_regained", "rebellion", "incident",
 	"vs_moscow_win", "vs_moscow_lose", "vs_poland_win", "vs_poland_lose", "vs_crimea_win", "vs_crimea_lose",
-	"vs_ottomans_win", "vs_ottomans_lose", "vs_rival_win", "vs_rival_lose", "vs_rebels_win", "vs_rebels_lose", "letters", "top_letters"]
+	"vs_ottomans_win", "vs_ottomans_lose", "vs_rival_win", "vs_rival_lose", "vs_rebels_win", "vs_rebels_lose",
+	"union_pretender_invasion", "union_resplit", "union_partition_war", "union_demand", "seams_start", "seams_min", "seams_end", "alarm_max", "great_goal", "goal_steps", "goal_done_year", "letters", "top_letters"]
 
 var style := "balanced"
 var skill := "veteran"
@@ -84,6 +85,9 @@ func _play(d: GameData, cid: String, cap: String, seed_value: int, rng: RandomNu
 	var min_grip := 100.0
 	var split_year := 0
 	var union_year := 0
+	var seams_start := -1.0
+	var seams_min := 101.0
+	var alarm_max := 0.0
 	while not g.game_over and safety < 900:
 		safety += 1
 		min_grip = minf(min_grip, g.stat("grip"))
@@ -91,6 +95,11 @@ func _play(d: GameData, cid: String, cap: String, seed_value: int, rng: RandomNu
 			split_year = g.year
 		if union_year == 0 and g.flags.has("united"):
 			union_year = g.year
+			seams_start = g.stat("seams")
+		if g.flags.has("united"):
+			seams_min = minf(seams_min, g.stat("seams"))
+			for p: String in g.alarm:
+				alarm_max = maxf(alarm_max, float(g.alarm[p]))
 		if g.phase() == "events":
 			var id := str(g.current_event().get("id", "?"))
 			letters[id] = int(letters.get(id, 0)) + 1
@@ -122,11 +131,13 @@ func _play(d: GameData, cid: String, cap: String, seed_value: int, rng: RandomNu
 		"battle_hetman_lose": _t(t, "battle_hetman_loss") + _t(t, "battle_hetman_retreat"),
 		"battle_detachment_lose": _t(t, "battle_detachment_loss") + _t(t, "battle_detachment_retreat"),
 		"battle_our_losses": snappedf(float(t.get("battle_our_losses", 0.0)), 0.1),
+		"seams_start": roundi(seams_start), "seams_min": roundi(seams_min) if seams_min <= 100.0 else -1,
+		"seams_end": roundi(g.stat("seams")) if g.flags.has("united") else -1, "alarm_max": roundi(alarm_max), "great_goal": str(g.great_goal.get("id", "")), "goal_steps": GreatGoal.step_index(g), "goal_done_year": int(g.great_goal.get("done_year", 0)),
 		"letters": letters.values().reduce(func(a, x): return a + int(x), 0), "top_letters": " ".join(top_s),
 	}
 	for k: String in ["battle", "battle_win", "battle_rout", "battle_draw", "battle_loss", "battle_crushed", "battle_retreat",
 			"battle_hetman_win", "battle_detachment_win", "war", "war_end_won", "war_end_lost", "war_end_even", "siege",
-			"city_lost", "city_regained", "rebellion", "incident"]:
+			"city_lost", "city_regained", "rebellion", "incident", "union_pretender_invasion", "union_resplit", "union_partition_war", "union_demand"]:
 		row[k] = _t(t, k)
 	for side: String in ["moscow", "poland", "crimea", "ottomans", "rebels"]:
 		row["vs_%s_win" % side] = _t(t, "battle_vs_%s_win" % side)

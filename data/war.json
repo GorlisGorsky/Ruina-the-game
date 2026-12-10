@@ -64,38 +64,46 @@
     "pereiaslav": [
       "kaniv",
       "kropyvna",
+      "lubny",
       "nizhyn",
       "pryluky"
     ],
     "kropyvna": [
       "cherkasy",
       "chyhyryn",
+      "lubny",
       "myrhorod",
-      "pereiaslav",
-      "pryluky"
+      "pereiaslav"
     ],
     "myrhorod": [
       "kropyvna",
-      "poltava",
-      "pryluky"
+      "lubny",
+      "poltava"
     ],
     "poltava": [
       "myrhorod"
     ],
     "pryluky": [
-      "kropyvna",
-      "myrhorod",
+      "lubny",
       "nizhyn",
       "pereiaslav"
     ],
     "nizhyn": [
       "chernihiv",
       "kyiv",
+      "lubny",
       "pereiaslav",
       "pryluky"
     ],
     "chernihiv": [
       "nizhyn"
+    ],
+    "lubny": [
+      "kropyvna",
+      "myrhorod",
+      "nizhyn",
+      "pereiaslav",
+      "pryluky"
     ]
   },
   "speed": {

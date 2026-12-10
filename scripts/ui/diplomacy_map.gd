@@ -189,7 +189,8 @@ func _draw_shield(pid: String, at: Vector2, k: float) -> void:
 	draw_circle(at, r + 3, Color(INK, 0.85))
 	draw_circle(at, r, PAPER)
 	draw_arc(at, r - 3, 0, TAU, 32, ring, 4.0, true)
-	var inner := "★" if big else str(roundi(game.stat(pid)))
+	# Інший берег — не відносини, а терези −100…+100, як у смузі показників.
+	var inner := "★" if big else (("%+d" % roundi((game.stat(pid) - 50.0) * 2.0)) if pid == "other_bank" else str(roundi(game.stat(pid))))
 	var ifs := maxi(16, roundi((28 if not big else 30) * k))
 	var isz := FONT_BOLD.get_string_size(inner, HORIZONTAL_ALIGNMENT_LEFT, -1, ifs)
 	draw_string(FONT_BOLD, at + Vector2(-isz.x / 2.0, isz.y * 0.32), inner, HORIZONTAL_ALIGNMENT_LEFT, -1, ifs, INK if big else ring.darkened(0.1))
@@ -237,7 +238,9 @@ func short_name(pid: String) -> String:
 
 ## Коротке слово стану під назвою: «війна», «договір», «перемир'я».
 func status_word(pid: String) -> String:
-	if pid in ["hetmanate", "sich", "other_bank"]:
+	if pid == "other_bank":
+		return "війна, терези" if game.at_war(pid) else "терези"
+	if pid in ["hetmanate", "sich"]:
 		return ""
 	if game.at_war(pid):
 		return "війна"

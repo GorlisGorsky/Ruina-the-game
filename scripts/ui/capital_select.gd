@@ -1,5 +1,5 @@
 extends Control
-## Екран 2: вибір столиці на карті 16 полків. Столиця — полкове місто обраного полку.
+## Екран 2: вибір столиці на карті 17 полків. Столиця — полкове місто обраного полку.
 
 @onready var title_label: Label = %Title
 @onready var map_view: MapView = %MapView
@@ -8,6 +8,8 @@ extends Control
 @onready var back_button: Button = %BackButton
 
 func _ready() -> void:
+	Audio.music_for("capital_select")
+	Audio.play_ambience("")
 	var data := Session.data
 	var c := data.character(Session.character_id)
 	title_label.text = "%s: оберіть столицю" % c.get("name", "Гетьмане")

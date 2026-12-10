@@ -142,11 +142,12 @@ static func split_event(game: RuinaGame) -> Dictionary:
 	var sc: Dictionary = paths.get("scales", {})
 	opts.append({"text": "Відкласти рішення: схиляти берег листами й радами", "special": "split", "path": "scales",
 		"effects": _merge({"unity": -8}, sc.get("effects", {})),
-		"hint": "Без війни й без чужої помочі. Великі дії з іншим берегом діють ×1,25; терези ≥ 80 — рада про Возз'єднання."})
+		"hint": "Без війни й без чужої помочі. Великі дії з іншим берегом діють ×1,25; терези ≥ +60 — рада про Возз'єднання."})
 	for o: Dictionary in base.get("options", []):
 		if str(o.get("special", "")) != "split":
 			opts.append(o)  # протидія: відкласти розкол на рік
 	base["options"] = opts
+	base["style"] = "split"
 	return base
 
 
@@ -187,6 +188,8 @@ static func apply_split(game: RuinaGame, path: String) -> void:
 	var shock := split_shock(game)
 	game.flags["split"] = true
 	game.pending_split = false
+	game.split_since = game.date_label()
+	game.split_log = [{"label": game.date_label(), "year": game.year, "season": game.season, "scales": float(((rules(game).get("paths", {}) as Dictionary).get(path, {}) as Dictionary).get("scales", 50)), "war": null}]
 	for id: String in game.regiments:
 		if game.data.regiment(id).get("bank", "") != game.player_bank and game.regiments[id]["owner"] == RuinaGame.PLAYER:
 			game.regiments[id]["owner"] = RuinaGame.RIVAL
@@ -201,7 +204,7 @@ static func apply_split(game: RuinaGame, path: String) -> void:
 	var tr := rival_trait(game)
 	game.rival_path = rival_path_for(game, str(game.rival_character.get("id", "")))
 	var bank_name := "Лівобережжя" if game.player_bank == "right" else "Правобережжя"
-	game.log_line("[b]Розкол![/b] %s обрало гетьманом: %s. За Дніпро пішли %d тис. козаків і %d тис. зл. скарбниці." % [
+	game.log_line("[b]Розкол![/b] %s обрало гетьманом: %s. За Дніпро пішли %d тис. козаків і %d тис. зл. скарбниці. Усе про розкол — на печатці «Розкол» унизу." % [
 		bank_name, game.rival_character.get("name", "?"), roundi(shock["army"]), roundi(shock["money"])])
 	var p: Dictionary = (rules(game).get("paths", {}) as Dictionary).get(path, {})
 	game.rival_dependency = float(p.get("rival_dependency", 40))
@@ -432,7 +435,7 @@ static func _rival_revolt_event(game: RuinaGame) -> Dictionary:
 	var at := int(r(game, "rival_revolt_reunite_at", 60))
 	var opts: Array = [
 		{"text": "Підтримати повсталих грошима (8 тис. зл.)", "requires": [["money", ">=", 8]], "effects": {"money": -8, "other_bank": add, rp: -10}, "special": "rival_revolt",
-			"hint": "Якщо терези після цього сягнуть %d, повсталі покличуть вас гетьманом обох берегів." % at},
+			"hint": "Якщо терези після цього сягнуть %+d, повсталі покличуть вас гетьманом обох берегів." % ((at - 50) * 2)},
 		{"text": "Лише стежити", "effects": {"other_bank": add * 0.5}},
 	]
 	game.rival_dependency = maxf(game.rival_dependency - 30.0, 20.0)
@@ -482,7 +485,8 @@ static func reunite(game: RuinaGame, kind: String) -> void:
 			o["loyalty"] = minf(float(o.get("loyalty", 50)), 40.0)
 			game.council[oid] = o
 	game.rival_council = {}
-	game.fragile_seasons = int(r(game, "fragile_seasons", 4))
+	game.fragile_seasons = 0  # 0.17: замість «крихких сезонів» — претендент і шви (Union)
+	game.reunion_info = {"kind": kind, "date": game.date_label(), "since": game.split_since, "year": game.year}
 	var title := "Возз'єднання!"
 	var text := "Рада обох берегів визнала вашу булаву. Гетьманщина знову єдина."
 	match kind:
@@ -501,6 +505,40 @@ static func reunite(game: RuinaGame, kind: String) -> void:
 		_:
 			game.add_stat("unity", 10)
 	game.log_line("[b]%s[/b] %s" % [title, text])
+	Union.start(game, kind)
+	if not game.quick_game and not GreatGoal.chosen(game):
+		game.event_queue.push_front(GreatGoal.choice_letter(game))
+	game.event_queue.push_front(reunion_letter(game, kind))
+
+
+## «Весна 1660» → «весни 1660» (після «від», «до»).
+static func season_gen(label: String) -> String:
+	if label == "":
+		return "?"
+	var gen := {"зима": "зими", "весна": "весни", "літо": "літа", "осінь": "осені"}
+	var w := label.get_slice(" ", 0).to_lower()
+	return str(gen.get(w, w)) + label.substr(label.find(" ")) if label.find(" ") > 0 else label.to_lower()
+
+
+## Урочистий лист Возз'єднання (style "reunion" — особливе оформлення в LetterView).
+static func reunion_letter(game: RuinaGame, kind: String) -> Dictionary:
+	var how := {
+		"force": "Гетьман з-за Дніпра %s склав булаву перед вашим військом, і полки того берега присягли вам." % game.rival_character.get("name", ""),
+		"council": "Рада обох берегів одноголосно вигукнула ваше ім'я: полковники з-за Дніпра склали перед вами свої перначі.",
+		"treaty": "Покровителі домовилися, і за їхнім договором полки з-за Дніпра перейшли під вашу булаву.",
+		"revolt": "Повсталі за Дніпром прогнали свого гетьмана й покликали вас: «Будь нам батьком, як був Богдан!»",
+	}
+	var since := game.split_since if game.split_since != "" else "розколу"
+	var text := "Ясновельможний пане гетьмане обох боків Дніпра! %s\n\nВід %s Україна була розірвана навпіл, а тепер знову одна булава над усіма %d полками — від Чигирина до Чернігова. Козацтво б'є в литаври, у Києві дзвонять у всі дзвони, а посли сусідніх держав поспішають із привітаннями.\n\nТа пам'ятайте: два береги ще треба зшити. Шви між ними — %d з 100; скинутий гетьман шукає помочі в чужих дворах, а сусіди дивляться на єдину Україну з тривогою." % [
+		str(how.get(kind, how["council"])), season_gen(since), game.regiments.size(), roundi(game.stat("seams"))]
+	return {
+		"id": "reunion_letter", "kind": "special", "style": "reunion",
+		"title": "Гетьман обох берегів Дніпра",
+		"letter": {"from": "Генеральна старшина обох берегів", "signature": "Старшина й полковники обох берегів", "place": "Писано на раді в Києві", "seal": "starshyna"},
+		"text": text,
+		"history": "Справжнього Возз'єднання за Руїни так і не сталося: Дорошенко 1668 року лише на кілька місяців став гетьманом обох берегів, а Андрусівське перемир'я і «Вічний мир» 1686 року закріпили поділ по Дніпру на понад сто років.",
+		"options": [{"text": "Під одну булаву!", "effects": {}, "hint": "Швидка гра: цим листом партію виграно." if game.quick_game else ""}],
+	}
 
 
 ## Поріг терезів для ради: соборникові Дорошенку (union_relations 55) — на 10 менше.
@@ -512,7 +550,7 @@ static func council_at(game: RuinaGame) -> float:
 static func council_reason(game: RuinaGame) -> String:
 	var parts: PackedStringArray = []
 	if game.stat("other_bank") < council_at(game):
-		parts.append("терези ≥ %d (зараз %d)" % [roundi(council_at(game)), roundi(game.stat("other_bank"))])
+		parts.append("терези ≥ %+d (зараз %+d)" % [roundi((council_at(game) - 50.0) * 2.0), roundi((game.stat("other_bank") - 50.0) * 2.0)])
 	if game.stat("authority") < float(r(game, "council_authority", 25)):
 		parts.append("авторитет ≥ %d (зараз %d)" % [int(r(game, "council_authority", 25)), roundi(game.stat("authority"))])
 	if game.at_war("other_bank"):

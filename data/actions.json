@@ -632,7 +632,7 @@
       "power": "other_bank",
       "window": "foreign",
       "desc": "Гетьманський універсал читають у кожній сотні за Дніпром: обіцянки вольностей і спокою схиляють увесь берег.",
-      "note": "Терези +4 (на шляху «Терези» ×1,25, під час війни ×0,5). Одна велика дія з іншим берегом на сезон."
+      "note": "Терези +8 (на шляху «Терези» ×1,25, під час війни ×0,5). Одна велика дія з іншим берегом на сезон."
     },
     {
       "id": "bank_envoys",
@@ -648,7 +648,7 @@
       "window": "foreign",
       "no_war": true,
       "desc": "Тихі перемовини з генеральною старшиною з-за Дніпра: уряди, маєтності, прощення.",
-      "note": "2d6 + авторитет/10 ≥ 9: терези +7, інакше +2. Під час війни з іншим берегом недоступно."
+      "note": "2d6 + авторитет/10 ≥ 9: терези +14, інакше +4. Під час війни з іншим берегом недоступно."
     },
     {
       "id": "bank_metropolitan",
@@ -665,7 +665,7 @@
       "power": "other_bank",
       "window": "foreign",
       "desc": "Митрополит і братства закликають православних обох берегів до згоди під однією булавою.",
-      "note": "Терези +4, чернь +2. Раз на рік."
+      "note": "Терези +8, чернь +2. Раз на рік."
     },
     {
       "id": "bank_sich",
@@ -689,7 +689,7 @@
       "power": "other_bank",
       "window": "foreign",
       "desc": "Кошовий шле листи до полків за Дніпром: Запорожжя стоїть за вами.",
-      "note": "Терези +4, Січ −4. Потрібна Січ ≥ 40."
+      "note": "Терези +8, Січ −4. Потрібна Січ ≥ 40."
     },
     {
       "id": "declare_traitor",
@@ -780,7 +780,258 @@
       "window": "foreign",
       "no_war": true,
       "desc": "Рада старшини обох берегів: якщо берег уже хилиться до вас, вона визнає вашу булаву.",
-      "note": "Потрібні терези ≥ 85, авторитет ≥ 25 (витрачається). 2d6 + (терези − 85)/5 ≥ 7 — Возз'єднання; невдача — терези −5."
+      "note": "Потрібні терези ≥ +60 (Дорошенкові ≥ +40), авторитет ≥ 25 (витрачається) і мир. 2d6 + (терези − поріг)/10 ≥ 7 — Возз'єднання; невдача — терези −10."
+    },
+    {
+      "id": "seams_tour",
+      "name": "Об'їзд полків з-за Дніпра",
+      "pp": 1,
+      "money": 4,
+      "union_only": true,
+      "per_year": 1,
+      "effects": {
+        "seams": 4,
+        "grip": 1
+      },
+      "window": "union",
+      "desc": "Гетьман сам їде полками того берега: бенкети, присяги, подарунки сотникам.",
+      "note": "Раз на рік."
+    },
+    {
+      "id": "seams_privileges",
+      "name": "Привілеї старшині з-за Дніпра",
+      "pp": 1,
+      "money": 8,
+      "union_only": true,
+      "per_year": 1,
+      "effects": {
+        "seams": 6,
+        "starshyna": 2,
+        "commoners": -2
+      },
+      "window": "union",
+      "desc": "Універсали на маєтності й уряди для старшини колишнього суперника.",
+      "note": "Раз на рік."
+    },
+    {
+      "id": "seams_amnesty",
+      "name": "Загальна амністія",
+      "pp": 1,
+      "union_only": true,
+      "per_year": 1,
+      "effects": {
+        "seams": 5,
+        "cossacks": -3,
+        "authority": 2
+      },
+      "window": "union",
+      "desc": "Прощення всім, хто воював за гетьмана з-за Дніпра.",
+      "note": "Раз на рік."
+    },
+    {
+      "id": "pretender_ransom",
+      "name": "Викупити претендента",
+      "pp": 1,
+      "money": 20,
+      "authority": 5,
+      "union_only": true,
+      "special": "pretender_ransom",
+      "effects": {},
+      "window": "union",
+      "desc": "Золото й маєтність далеко від кордону — і скинутий гетьман забуде про булаву.",
+      "note": "Претендент більше не повернеться."
+    },
+    {
+      "id": "pretender_extradite",
+      "name": "Вимагати видачі претендента",
+      "pp": 1,
+      "authority": 10,
+      "union_only": true,
+      "special": "pretender_extradite",
+      "effects": {},
+      "window": "union",
+      "desc": "Посли до двору, що прихистив скинутого гетьмана.",
+      "note": "Потрібні відносини з його двором ≥ 60. 2d6 + (відносини − 60)/10 ≥ 8 — видадуть; інакше відносини −5."
+    },
+    {
+      "id": "pretender_assassins",
+      "name": "Підіслати людей до претендента",
+      "pp": 2,
+      "money": 8,
+      "union_only": true,
+      "special": "pretender_assassins",
+      "effects": {},
+      "window": "union",
+      "desc": "Темна справа: найманці при чужому дворі.",
+      "note": "1d6 ≥ 5 — претендента не стане. Інакше скандал: відносини з його двором −20, шви −5, авторитет −5."
+    },
+    {
+      "id": "goal_mint",
+      "name": "Гетьманська монета",
+      "pp": 1,
+      "money": 25,
+      "union_only": true,
+      "goal_only": "independent",
+      "goal_step": 3,
+      "goal_flag": "goal_mint",
+      "special": "goal_flag",
+      "effects": {
+        "authority": 3
+      },
+      "window": "union",
+      "desc": "Власний монетний двір у Києві: шеляги з гетьманським гербом замість чужих талерів.",
+      "note": "Крок 3 мети «Самостійна держава»."
+    },
+    {
+      "id": "goal_academy",
+      "name": "Академія в Києві",
+      "pp": 1,
+      "money": 25,
+      "union_only": true,
+      "goal_only": "independent",
+      "goal_step": 4,
+      "goal_flag": "goal_academy",
+      "special": "goal_flag",
+      "effects": {
+        "legitimacy": 3,
+        "starshyna": 2
+      },
+      "window": "union",
+      "desc": "Привілей Києво-Могилянському колегіуму на права академії й гетьманська фундація.",
+      "note": "Крок 4 мети «Самостійна держава»."
+    },
+    {
+      "id": "goal_chaiky",
+      "name": "Чайки для Запоріжжя",
+      "pp": 1,
+      "money": 20,
+      "union_only": true,
+      "goal_only": "black_sea",
+      "goal_step": 3,
+      "goal_flag": "goal_chaiky",
+      "special": "goal_flag",
+      "effects": {
+        "sich": 4
+      },
+      "window": "union",
+      "desc": "Ліс, смола й полотно на сотню чайок для морських походів.",
+      "note": "Крок 3 мети «Вільне Запоріжжя й Чорне море»."
+    },
+    {
+      "id": "goal_ochakiv",
+      "name": "Похід на Очаків",
+      "pp": 2,
+      "money": 10,
+      "union_only": true,
+      "goal_only": "black_sea",
+      "goal_step": 4,
+      "goal_flag": "goal_ochakiv",
+      "special": "goal_battle",
+      "per_year": 1,
+      "window": "union",
+      "battle_title": "Облога Очакова",
+      "battle": {
+        "enemy": 16,
+        "enemy_side": "ottomans",
+        "fortress_mult": 1.2,
+        "win": {
+          "glory": 8,
+          "ottomans": -15,
+          "money": 15
+        },
+        "draw": {
+          "morale": -3
+        },
+        "loss": {
+          "morale": -6,
+          "glory": -4
+        }
+      },
+      "effects": {
+        "ottomans": -5
+      },
+      "desc": "Гетьманське військо й запорожці йдуть на турецьку фортецю в гирлі Дніпра.",
+      "note": "Бій з залогою (~16 тис., фортеця). Лише перемога зараховує крок. Раз на рік."
+    },
+    {
+      "id": "goal_sloboda",
+      "name": "Заселити Слобожанщину",
+      "pp": 1,
+      "money": 30,
+      "union_only": true,
+      "goal_only": "rebuild",
+      "goal_step": 4,
+      "goal_flag": "goal_sloboda",
+      "special": "goal_flag",
+      "effects": {
+        "population": 40,
+        "commoners": 3
+      },
+      "window": "union",
+      "desc": "Слободи на пустих землях на схід від Ворскли: пільги на десять років, козацькі права для поселенців.",
+      "note": "Крок 4 мети «Відбудова краю»."
+    },
+    {
+      "id": "goal_senate",
+      "name": "Посли до Сенату",
+      "pp": 1,
+      "money": 15,
+      "authority": 10,
+      "union_only": true,
+      "goal_only": "ruthenia",
+      "goal_step": 4,
+      "goal_flag": "goal_senate",
+      "special": "goal_flag",
+      "effects": {
+        "gentry": 3,
+        "moscow": -5
+      },
+      "window": "union",
+      "desc": "Руські сенатори — київський митрополит, канцлер і підскарбій князівства — їдуть до Варшави.",
+      "note": "Крок 4 мети «Князівство Руське». Москва невдоволена."
+    },
+    {
+      "id": "goal_heir",
+      "name": "Оголосити наступника",
+      "pp": 1,
+      "money": 15,
+      "union_only": true,
+      "goal_only": "hereditary",
+      "goal_step": 3,
+      "goal_flag": "goal_heir",
+      "special": "goal_flag",
+      "effects": {
+        "cossacks": -3
+      },
+      "window": "union",
+      "desc": "Син або небіж гетьмана отримує уряд і місце на раді — як колись Юрій при Богдані.",
+      "note": "Крок 3 мети «Спадкова булава». Рядове козацтво насторожене."
+    },
+    {
+      "id": "goal_heir_oath",
+      "name": "Присяга наступникові",
+      "pp": 2,
+      "money": 10,
+      "union_only": true,
+      "goal_only": "hereditary",
+      "goal_step": 4,
+      "goal_flag": "goal_heir_oath",
+      "special": "goal_oath",
+      "per_year": 1,
+      "window": "union",
+      "oath": {
+        "target": 9,
+        "fail": {
+          "grip": -10,
+          "cossacks": -5,
+          "legitimacy": -5
+        },
+        "win_text": "Генеральна рада присягнула вашому наступникові.",
+        "fail_text": "Рада загула й розійшлася: присягати «панському синкові» козаки не схотіли. Булава похитнулася."
+      },
+      "effects": {},
+      "desc": "Генеральна рада в Переяславі присягає наступникові гетьмана.",
+      "note": "2d6 + булава/20 ≥ 9 — присягнули; інакше булава −10, козацтво −5, легітимність −5. Раз на рік."
     }
   ]
 }
