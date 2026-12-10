@@ -12,7 +12,7 @@ extends SceneTree
 ##            після розколу йде до Возз'єднання (шлях за розпорядженням гетьмана).
 
 const CAPITALS := ["chyhyryn", "kyiv", "pereiaslav", "poltava", "cherkasy", "kaniv", "korsun", "bila_tserkva",
-	"uman", "bratslav", "vinnytsia", "kropyvna", "myrhorod", "pryluky", "nizhyn", "chernihiv"]
+	"uman", "bratslav", "vinnytsia", "kropyvna", "myrhorod", "pryluky", "lubny", "nizhyn", "chernihiv"]
 ## Підсумки за столицями: id → {win, lost, games}.
 var by_capital := {}
 const PATHS_ALL := ["war", "patron", "scales"]

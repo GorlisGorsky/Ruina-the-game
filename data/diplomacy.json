@@ -16,7 +16,8 @@
         "pereiaslav",
         "poltava",
         "myrhorod",
-        "kyiv"
+        "kyiv",
+        "lubny"
       ],
       "offensive_chance": 0.8,
       "declare_below": 15,

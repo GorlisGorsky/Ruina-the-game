@@ -1,5 +1,5 @@
 extends Control
-## Екран 2: вибір столиці на карті 16 полків. Столиця — полкове місто обраного полку.
+## Екран 2: вибір столиці на карті 17 полків. Столиця — полкове місто обраного полку.
 
 @onready var title_label: Label = %Title
 @onready var map_view: MapView = %MapView

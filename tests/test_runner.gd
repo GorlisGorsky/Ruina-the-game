@@ -34,13 +34,13 @@ func test_data_loads() -> bool:
 	var d := GameData.new()
 	check(d.load_all(), "усі JSON читаються")
 	check(d.characters.size() == 10, "10 персонажів")
-	check(d.regiments.size() == 16, "16 полків")
+	check(d.regiments.size() == 17, "17 полків (з Лубенським)")
 	check(d.events.size() >= 14, "щонайменше 14 подій")
 	check(not d.event("split").is_empty(), "є подія розколу")
 	var banks := {"right": 0, "left": 0}
 	for r: Dictionary in d.regiments:
 		banks[r["bank"]] += 1
-	check(banks["right"] == 9 and banks["left"] == 7, "9 полків правого берега, 7 лівого")
+	check(banks["right"] == 9 and banks["left"] == 8, "9 полків правого берега, 8 лівого")
 	for r: Dictionary in d.regiments:
 		check(str(r.get("city", "")) != "" and str(r.get("city_loc", "")) != "", "%s має полкове місто" % r["id"])
 	return true
@@ -178,7 +178,7 @@ func test_split_and_union() -> bool:
 		g.choose_option(0)
 	united = g.flags.has("united")
 	check(united, "Возз'єднання можливе за терезів і авторитету")
-	check(g.own_regiment_count() == 16, "після Возз'єднання всі 16 полків під булавою")
+	check(g.own_regiment_count() == 17, "після Возз'єднання всі 17 полків під булавою")
 	check(g.stat("seams") > 0.0 and bool(g.pretender.get("active", false)), "після Возз'єднання — шви й претендент")
 
 	# Шлях «Війна за булаву»: одразу війна, рахунок ≥ 75 % — Об'єднання силою.
