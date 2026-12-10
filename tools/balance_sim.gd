@@ -189,6 +189,8 @@ func _score_option(g: RuinaGame, opt: Dictionary) -> float:
 		return -60.0
 	if str(opt.get("special", "")) == "grip_force":
 		return -80.0 + 120.0 * Grip.force_chance(g)
+	if str(opt.get("special", "")) == "great_goal":
+		return g.rng.randf() * 10.0
 	if str(opt.get("special", "")) in ["union_council", "force_reunion"]:
 		return 200.0
 	if str(opt.get("special", "")) == "rival_revolt":
@@ -460,6 +462,22 @@ func _smart_plan(g: RuinaGame) -> Array:
 		for p: String in Union.POWERS:
 			if float(g.alarm.get(p, 0)) >= 50 and not g.at_war(p):
 				plan.append(["embassy", p])
+		# 0.18: велика мета — розпорядження поточного кроку й прості кроки до умов.
+		if GreatGoal.chosen(g) and not GreatGoal.done(g):
+			for a: Dictionary in g.data.actions:
+				if a.has("goal_only") and GreatGoal.action_current(g, a):
+					plan.push_front([str(a["id"]), ""])
+			match str(g.great_goal.get("id", "")):
+				"black_sea":
+					plan.append(["sich_pay", ""])
+					plan.append(["crimea_raid", ""])
+				"ruthenia":
+					plan.append(["embassy", "poland"])
+					plan.append(["embassy_honor", "poland"])
+				"independent":
+					plan.append(["assert_independence", ""])
+				"hereditary":
+					plan.append(["elders_council", ""])
 	if g.stat("sich") < 30:
 		plan.append(["sich_pay", ""])
 	var losing := false

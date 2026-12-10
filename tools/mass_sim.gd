@@ -32,7 +32,7 @@ const COLS := ["hetman", "capital", "style", "skill", "difficulty", "seed", "res
 	"war", "war_end_won", "war_end_lost", "war_end_even", "siege", "city_lost", "city_regained", "rebellion", "incident",
 	"vs_moscow_win", "vs_moscow_lose", "vs_poland_win", "vs_poland_lose", "vs_crimea_win", "vs_crimea_lose",
 	"vs_ottomans_win", "vs_ottomans_lose", "vs_rival_win", "vs_rival_lose", "vs_rebels_win", "vs_rebels_lose",
-	"union_pretender_invasion", "union_resplit", "union_partition_war", "union_demand", "seams_start", "seams_min", "seams_end", "alarm_max", "letters", "top_letters"]
+	"union_pretender_invasion", "union_resplit", "union_partition_war", "union_demand", "seams_start", "seams_min", "seams_end", "alarm_max", "great_goal", "goal_steps", "goal_done_year", "letters", "top_letters"]
 
 var style := "balanced"
 var skill := "veteran"
@@ -132,7 +132,7 @@ func _play(d: GameData, cid: String, cap: String, seed_value: int, rng: RandomNu
 		"battle_detachment_lose": _t(t, "battle_detachment_loss") + _t(t, "battle_detachment_retreat"),
 		"battle_our_losses": snappedf(float(t.get("battle_our_losses", 0.0)), 0.1),
 		"seams_start": roundi(seams_start), "seams_min": roundi(seams_min) if seams_min <= 100.0 else -1,
-		"seams_end": roundi(g.stat("seams")) if g.flags.has("united") else -1, "alarm_max": roundi(alarm_max),
+		"seams_end": roundi(g.stat("seams")) if g.flags.has("united") else -1, "alarm_max": roundi(alarm_max), "great_goal": str(g.great_goal.get("id", "")), "goal_steps": GreatGoal.step_index(g), "goal_done_year": int(g.great_goal.get("done_year", 0)),
 		"letters": letters.values().reduce(func(a, x): return a + int(x), 0), "top_letters": " ".join(top_s),
 	}
 	for k: String in ["battle", "battle_win", "battle_rout", "battle_draw", "battle_loss", "battle_crushed", "battle_retreat",

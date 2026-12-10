@@ -232,6 +232,7 @@ static func _united(screen: Node, box: VBoxContainer, game: RuinaGame) -> void:
 	else:
 		t.append("Береги ще треба зшити: міцні шви (≥ %d) вісім сезонів поспіль закріплять єдність назавжди." % int(Union.r(game, "sealed_at", 90)))
 	hc.add_child(_rich("\n".join(t), 18))
+	_goal_card(screen, box, game)
 	_seams_card(screen, box, game)
 	_pretender_card(screen, box, game)
 	_alarm_card(screen, box, game)
@@ -244,6 +245,41 @@ static func _united(screen: Node, box: VBoxContainer, game: RuinaGame) -> void:
 		"• [b]Тривога сусідів[/b] росте від Возз'єднання (тим більше, чим раніше), перемог і великого війська; спадає в мирі й від договорів. Від %d — посли з вимогами, від %d у двох держав — змова про поділ, а нерозладнана змова — спільна війна." % [
 			int((Union.r(game, "alarm", {}) as Dictionary).get("demand_at", 40)), int((Union.r(game, "alarm", {}) as Dictionary).get("pact_at", 60))],
 	]))
+
+
+## 0.18: велика мета держави — кроки з поступом.
+static func _goal_card(screen: Node, box: VBoxContainer, game: RuinaGame) -> void:
+	if not GreatGoal.chosen(game):
+		return
+	var g := GreatGoal.info(game)
+	var card := _card(box)
+	var col: VBoxContainer = card.get_child(0)
+	var list := GreatGoal.steps(game)
+	var n := GreatGoal.step_index(game)
+	var head := "[font_size=22][b]Велика мета: %s[/b][/font_size]" % g.get("title", "")
+	if GreatGoal.done(game):
+		head += "\n[color=#2e6b3a][b]Досягнуто %d року![/b][/color] %s" % [int(game.great_goal.get("done_year", game.year)), g.get("reward_text", "")]
+	else:
+		head += "\n%s" % g.get("short", "")
+	col.add_child(_rich(head, 18))
+	screen._mini_row(col, "Поступ", "%d з %d" % [mini(n, list.size()), list.size()], float(n) / maxf(list.size(), 1), Color("c9a040"))
+	for i: int in list.size():
+		var st: Dictionary = list[i]
+		var lines: PackedStringArray = []
+		if i < n:
+			lines.append("[color=#2e6b3a]✔ [b]%d. %s[/b][/color]" % [i + 1, st.get("title", "")])
+		elif i == n and not GreatGoal.done(game):
+			lines.append("[color=#8a2a14]▶ [b]%d. %s[/b][/color] — %s" % [i + 1, st.get("title", ""), st.get("text", "")])
+			for item: Array in GreatGoal.step_progress(game, st):
+				lines.append("      %s %s" % [_mark(bool(item[1])), item[0]])
+			lines.append("      Нагорода за крок: %s" % st.get("reward_text", "—") if str(st.get("reward_text", "—")) != "—" else "      Нагорода — за всю мету: %s" % g.get("reward_text", ""))
+		else:
+			lines.append("[color=#7a6a55]○ %d. %s[/color]" % [i + 1, st.get("title", "")])
+		col.add_child(_rich("\n".join(lines), 17))
+	if not GreatGoal.done(game) and float(game.great_goal.get("k", 1.0)) > 1.01:
+		col.add_child(_rich("[color=#7a6a55]Мету обрано рано (%d): пороги показників ×%s.[/color]" % [int(game.great_goal.get("year", 0)), _num(float(game.great_goal.get("k", 1.0)))], 15))
+	if not game.flags.has("united"):
+		col.add_child(_rich("[color=#a8321b]Береги знову розколоті: поступ мети стоїть, доки не возз'єднаєте.[/color]", 16))
 
 
 static func _seams_card(screen: Node, box: VBoxContainer, game: RuinaGame) -> void:
@@ -359,8 +395,16 @@ static func fill_actions(screen: Node, box: VBoxContainer) -> void:
 		screen._add_text(box, "[i]Спершу дайте відповідь на листи сезону (вкладка «Карта»).[/i]", 20)
 	if game.flags.has("united"):
 		box.get_child(0).queue_free()
-		screen._add_header(box, "Зшити береги")
+		var goal_acts: Array = []
+		var seam_acts: Array = []
 		for a: Dictionary in united_actions(game, screen.data):
+			(goal_acts if a.has("goal_only") else seam_acts).append(a)
+		if not goal_acts.is_empty():
+			screen._add_header(box, "Велика мета: %s" % GreatGoal.info(game).get("title", ""))
+			for a: Dictionary in goal_acts:
+				screen._add_action_row(box, a, "", true)
+		screen._add_header(box, "Зшити береги")
+		for a: Dictionary in seam_acts:
 			screen._add_action_row(box, a, "", true)
 		screen._add_text(box, "[i]Полки з-за Дніпра — на карті: торкніться полку, щоб підняти йому вірність. Тривогу сусідів гасять посольства й договори в «Посольствах».[/i]", 17)
 		return

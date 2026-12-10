@@ -506,6 +506,8 @@ static func reunite(game: RuinaGame, kind: String) -> void:
 			game.add_stat("unity", 10)
 	game.log_line("[b]%s[/b] %s" % [title, text])
 	Union.start(game, kind)
+	if not game.quick_game and not GreatGoal.chosen(game):
+		game.event_queue.push_front(GreatGoal.choice_letter(game))
 	game.event_queue.push_front(reunion_letter(game, kind))
 
 

@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip", "test_council", "test_council_events", "test_estates", "test_buildings", "test_negative_money", "test_campaign_armies", "test_arms_and_customs", "test_weariness_and_allies", "test_capitals_09", "test_hetmans_09", "test_season_pools", "test_battle_incidents", "test_council_personal_09", "test_difficulty_and_menu_091", "test_split_tab_016", "test_union_017"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip", "test_council", "test_council_events", "test_estates", "test_buildings", "test_negative_money", "test_campaign_armies", "test_arms_and_customs", "test_weariness_and_allies", "test_capitals_09", "test_hetmans_09", "test_season_pools", "test_battle_incidents", "test_council_personal_09", "test_difficulty_and_menu_091", "test_split_tab_016", "test_union_017", "test_great_goal_018"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -2324,4 +2324,75 @@ func test_union_017() -> bool:
 	TwoBanks.reunite(q, "force")
 	q.choose_option(0)
 	check(q.game_over and q.victory, "швидка гра: перемога одразу після Возз'єднання")
+	return true
+
+
+func test_great_goal_018() -> bool:
+	var d := _data()
+	check((d.rules.get("great_goals", {}).get("goals", []) as Array).size() == 5, "п'ять великих цілей")
+	for g: Dictionary in d.rules["great_goals"]["goals"]:
+		check((g["steps"] as Array).size() == 4, "мета «%s» має 4 кроки" % g["title"])
+		for st: Dictionary in g["steps"]:
+			for c: Array in st["conds"]:
+				if str(c[0]) == "flag" and str(c[1]).begins_with("goal_"):
+					var found := false
+					for a: Dictionary in d.actions:
+						if str(a.get("goal_flag", "")) == str(c[1]):
+							found = true
+					check(found, "розпорядження для прапорця %s" % c[1])
+	var g := RuinaGame.new(d)
+	g.start("bohun", "vinnytsia", 7)
+	g.event_queue.clear()
+	TwoBanks.apply_split(g, "scales")
+	g.event_queue.clear()
+	TwoBanks.reunite(g, "council")
+	check(str(g.event_queue[0]["id"]) == "reunion_letter" and str(g.event_queue[1]["id"]) == "great_goal_choice", "після урочистого листа — вибір мети")
+	check((g.event_queue[1]["options"] as Array).size() == 5, "вибір з п'яти цілей")
+	g.choose_option(0)
+	var opts: Array = g.event_queue[0]["options"]
+	var idx := -1
+	for i: int in opts.size():
+		if str(opts[i].get("goal", "")) == "hereditary":
+			idx = i
+	g.choose_option(idx)
+	check(str(g.great_goal.get("id", "")) == "hereditary", "мету обрано")
+	check(float(g.great_goal["k"]) > 1.0, "ранній вибір — вищі пороги")
+	# Крок 1: умови виконано — крок зараховано наприкінці сезону.
+	g.event_queue.clear()
+	g.stats["grip"] = 95.0
+	g.stats["legitimacy"] = 95.0
+	GreatGoal.season_tick(g)
+	check(GreatGoal.step_index(g) == 1, "крок 1 зараховано")
+	# Розпорядження кроку 3 не видно на кроці 2.
+	var heir := d.action("goal_heir")
+	check(not g.action_relevant(heir), "розпорядження чужого кроку сховане")
+	for oid: String in g.council:
+		g.council[oid]["loyalty"] = 90
+	g.stats["starshyna"] = 90.0
+	GreatGoal.season_tick(g)
+	check(GreatGoal.step_index(g) == 2 and g.action_relevant(heir), "крок 2 — і відкрилося «Оголосити наступника»")
+	g.event_queue.clear()
+	g.power_points = 5
+	g.stats["money"] = 80.0
+	g.stats["authority"] = 80.0
+	check(g.do_action("goal_heir", ""), "наступника оголошено")
+	GreatGoal.season_tick(g)
+	check(GreatGoal.step_index(g) == 3, "крок 3 зараховано")
+	g.set_flag("goal_heir_oath")
+	for k: String in ["starshyna", "gentry", "cossacks", "commoners"]:
+		g.stats[k] = 60.0
+	var pp := int(g.score()["parts"]["велика мета"])
+	GreatGoal.season_tick(g)
+	check(GreatGoal.done(g) and g.flags.has("great_goal_done"), "велику мету досягнуто")
+	check(int(g.score()["parts"]["велика мета"]) > int(pp), "мета додає до підсумкового балу")
+	check(float(g.per_year_bonus.get("grip", 0)) >= 2.0, "щорічна нагорода мети")
+	# Швидка гра — без вибору мети.
+	var q := RuinaGame.new(d)
+	q.quick_game = true
+	q.start("bohun", "vinnytsia", 4)
+	q.event_queue.clear()
+	TwoBanks.apply_split(q, "war")
+	q.event_queue.clear()
+	TwoBanks.reunite(q, "force")
+	check(q.event_queue.size() == 1, "у швидкій грі мети не обирають")
 	return true

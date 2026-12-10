@@ -101,6 +101,8 @@ var reunion_info: Dictionary = {}
 var pretender: Dictionary = {}
 var alarm: Dictionary = {}
 var seams_strong_seasons: int = 0
+## 0.18: велика мета держави після Возз'єднання (scripts/core/great_goal.gd).
+var great_goal: Dictionary = {}
 var patron_switched: bool = false
 ## Скільки полків мав суперник одразу після розколу (для унії силою).
 var initial_rival_regiments: int = 0
@@ -493,6 +495,7 @@ func end_turn() -> void:
 				"war": war_score_of("other_bank") if at_war("other_bank") else null})
 	else:
 		Union.season_tick(self)
+		GreatGoal.season_tick(self)
 		if Union.active(self):
 			split_log.append({"label": date_label(), "year": year, "season": season, "scales": stat("other_bank"), "war": null, "seams": stat("seams")})
 
@@ -618,6 +621,8 @@ func action_relevant(a: Dictionary) -> bool:
 	if bool(a.get("only_after_split", false)) and not split_now:
 		return false
 	if bool(a.get("union_only", false)) and not flags.has("united"):
+		return false
+	if not GreatGoal.action_current(self, a):
 		return false
 	if action_power(a) == "other_bank" and not split_now and not a.has("window_before_split"):
 		return false
@@ -1070,6 +1075,8 @@ func choose_option(index: int) -> void:
 			TwoBanks.after_rival_revolt(self)
 		"alarm_accept", "alarm_refuse", "pact_break", "pact_bribe", "pact_split", "pact_ignore":
 			Union.resolve(self, opt)
+		"great_goal":
+			GreatGoal.choose(self, str(opt.get("goal", "")))
 		"bank_lost":
 			_lose("Булаву втрачено", "Рада вашого берега покликала гетьманом %s. Обидва береги тепер слухають його." % rival_character.get("name", "суперника"))
 		"council_expose", "council_soothe", "council_arrest", "council_ignore", "council_side", "council_reconcile", "council_service", "council_loyalty":
@@ -1627,6 +1634,7 @@ func _finish_battle(ev: Dictionary, b: Dictionary, key: String, losses: float, l
 	add_stat("glory", glory)
 	if str(b.get("enemy_side", "")) in ["rival", "other_bank"]:
 		rival_glory = clampf(rival_glory - glory, 0.0, 100.0)
+	GreatGoal.after_battle(self, b, outcome)
 	if bool(b.get("pretender", false)):
 		Union.after_pretender_battle(self, key)
 	elif outcome == "win" and str(b.get("enemy_side", "")) in Union.POWERS:
@@ -1723,6 +1731,9 @@ func action_block_reason(action_id: String, target: String = "") -> String:
 	var un_reason := Union.action_reason(self, a)
 	if un_reason != "":
 		return un_reason
+	var gg_reason := GreatGoal.action_reason(self, a)
+	if gg_reason != "":
+		return gg_reason
 	if str(a.get("special", "")) == "switch_patron":
 		var sw := TwoBanks.switch_reason(self, target)
 		if sw != "" and data.powers.has(target):
@@ -1936,6 +1947,8 @@ func do_action(action_id: String, target: String = "") -> bool:
 			TwoBanks.do_special(self, str(a.get("special", "")), target)
 		"pretender_ransom", "pretender_extradite", "pretender_assassins":
 			Union.do_special(self, str(a.get("special", "")))
+		"goal_flag", "goal_battle", "goal_oath":
+			GreatGoal.do_action(self, a)
 	if a.get("target", "") == "tax_rate":
 		tax_rate = target
 		var rate: Dictionary = (data.rules.get("tax_rates", {}) as Dictionary).get(target, {})
@@ -2086,6 +2099,7 @@ func score() -> Dictionary:
 		"полки під булавою": controlled_count() * 2,
 		"Возз'єднання": 30 if flags.has("united") else 0,
 		"особиста мета": 20 if goal_state == "done" else 0,
+		"велика мета": GreatGoal.score(self),
 		"державність збережено": 20 if game_over and result_title != "" and (victory or result_title.begins_with("Державність збережено")) else 0,
 	}
 	var total := 0
