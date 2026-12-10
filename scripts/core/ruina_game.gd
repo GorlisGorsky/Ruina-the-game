@@ -2100,6 +2100,7 @@ func score() -> Dictionary:
 		"Возз'єднання": 30 if flags.has("united") else 0,
 		"особиста мета": 20 if goal_state == "done" else 0,
 		"велика мета": GreatGoal.score(self),
+		"швидке Возз'єднання": int(Finale.speed_bonus(self)[0]),
 		"державність збережено": 20 if game_over and result_title != "" and (victory or result_title.begins_with("Державність збережено")) else 0,
 	}
 	var total := 0

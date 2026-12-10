@@ -47,6 +47,9 @@ func _on_character_pressed(id: String, button: Button) -> void:
 	var diff: Dictionary = c.get("difficulty", {})
 	if not diff.is_empty():
 		lines.append("[b]Складність: %s.[/b] %s" % [UiUtil.difficulty(c), diff.get("note", "")])
+	var best_t := Finale.best_title(data, id)
+	if not best_t.is_empty():
+		lines.append("[color=#8a6a1a][b]Ваш найвищий титул:[/b] «%s»[/color]" % best_t.get("title", ""))
 	lines.append("")
 	lines.append(str(c["bio"]))
 	lines.append("")

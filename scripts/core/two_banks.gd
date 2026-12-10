@@ -486,7 +486,7 @@ static func reunite(game: RuinaGame, kind: String) -> void:
 			game.council[oid] = o
 	game.rival_council = {}
 	game.fragile_seasons = 0  # 0.17: замість «крихких сезонів» — претендент і шви (Union)
-	game.reunion_info = {"kind": kind, "date": game.date_label(), "since": game.split_since}
+	game.reunion_info = {"kind": kind, "date": game.date_label(), "since": game.split_since, "year": game.year}
 	var title := "Возз'єднання!"
 	var text := "Рада обох берегів визнала вашу булаву. Гетьманщина знову єдина."
 	match kind:

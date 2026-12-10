@@ -1174,10 +1174,42 @@ func _show_result() -> void:
 	var sc := game.score()
 	var cid := str(game.character.get("id", ""))
 	var best := _best_score(cid)
+	var old_title := Finale.best_title(data, cid)
+	var new_title := false
 	if not _record_saved:
 		_record_saved = true
 		if int(sc["total"]) > best:
 			_save_best(cid, int(sc["total"]))
+		new_title = Finale.save_title(game)
+	# 0.19: титул і літопис.
+	var t := Finale.title(game)
+	var tc := PanelContainer.new()
+	var tst := StyleBoxFlat.new()
+	tst.bg_color = Color("3a2414") if game.victory else Color("4a1c14")
+	tst.border_color = Color("c9a040")
+	tst.set_border_width_all(3)
+	tst.set_corner_radius_all(8)
+	tst.set_content_margin_all(16)
+	tc.add_theme_stylebox_override("panel", tst)
+	var tl := RichTextLabel.new()
+	tl.bbcode_enabled = true
+	tl.fit_content = true
+	tl.scroll_active = false
+	tl.add_theme_color_override("default_color", Color("f3e6c8"))
+	tl.add_theme_font_size_override("normal_font_size", 18)
+	tl.add_theme_font_size_override("bold_font_size", 30)
+	var badge := ""
+	if new_title and old_title.is_empty():
+		badge = "\n[color=#e8c860]Перший титул за цього гетьмана![/color]"
+	elif new_title:
+		badge = "\n[color=#e8c860]Новий найвищий титул (був «%s»)![/color]" % old_title.get("title", "")
+	elif not old_title.is_empty() and str(old_title.get("id", "")) != str(t.get("id", "")):
+		badge = "\n[color=#bfae8a]Найвищий титул за цього гетьмана — «%s».[/color]" % old_title.get("title", "")
+	tl.text = "[center][color=#c9a040]ТИТУЛ[/color]\n[b]«%s»[/b]\n[i]%s[/i]%s[/center]" % [t.get("title", ""), t.get("text", ""), badge]
+	tc.add_child(tl)
+	year_box.add_child(tc)
+	_add_header(year_box, "Літопис %d року" % game.year)
+	_add_text(year_box, "\n\n".join(Finale.epilogue(game)))
 	var lines: PackedStringArray = []
 	lines.append("[b]Підсумковий бал: %d[/b]%s" % [int(sc["total"]), "  [color=#2f6b1f][b]Новий рекорд за цього гетьмана![/b][/color]" if int(sc["total"]) > best else "  (рекорд — %d)" % best])
 	var parts: PackedStringArray = []
@@ -1185,6 +1217,9 @@ func _show_result() -> void:
 		if int(sc["parts"][k]) != 0:
 			parts.append("%s %d" % [k, int(sc["parts"][k])])
 	lines.append("[i]%s[/i]" % ", ".join(parts))
+	var sb: Array = Finale.speed_bonus(game)
+	if str(sb[1]) != "":
+		lines.append("[i]%s.[/i]" % ("Бонус за швидкість: " + str(sb[1]) if int(sb[0]) > 0 else str(sb[1]).left(1).to_upper() + str(sb[1]).substr(1)))
 	lines.append("")
 	lines.append("[b]А в історії:[/b] %s гетьманував %s. %s" % [game.character.get("name", ""), game.character.get("years", ""), _history_note()])
 	_add_text(year_box, "\n".join(lines))

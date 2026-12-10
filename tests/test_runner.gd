@@ -8,7 +8,7 @@ var failed := 0
 
 
 func _initialize() -> void:
-	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip", "test_council", "test_council_events", "test_estates", "test_buildings", "test_negative_money", "test_campaign_armies", "test_arms_and_customs", "test_weariness_and_allies", "test_capitals_09", "test_hetmans_09", "test_season_pools", "test_battle_incidents", "test_council_personal_09", "test_difficulty_and_menu_091", "test_split_tab_016", "test_union_017", "test_great_goal_018"]:
+	for t: String in ["test_data_loads", "test_start_values", "test_actions", "test_full_games", "test_split_and_union", "test_windows", "test_event_variety", "test_battles", "test_campaign_and_authority", "test_wars_and_treaties", "test_rival_turn", "test_reasons", "test_descriptions", "test_occupation", "test_rebellion", "test_consistency_rules", "test_event_consistency", "test_forecast", "test_hetmans", "test_history_and_score", "test_diplomacy", "test_same_year_peace", "test_war_goals_and_terms", "test_seasons", "test_saves", "test_news_rules", "test_news_deck", "test_grip", "test_council", "test_council_events", "test_estates", "test_buildings", "test_negative_money", "test_campaign_armies", "test_arms_and_customs", "test_weariness_and_allies", "test_capitals_09", "test_hetmans_09", "test_season_pools", "test_battle_incidents", "test_council_personal_09", "test_difficulty_and_menu_091", "test_split_tab_016", "test_union_017", "test_great_goal_018", "test_finale_019"]:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: тест не дійшов до кінця" % t)
@@ -2395,4 +2395,58 @@ func test_great_goal_018() -> bool:
 	q.event_queue.clear()
 	TwoBanks.reunite(q, "force")
 	check(q.event_queue.size() == 1, "у швидкій грі мети не обирають")
+	return true
+
+
+func test_finale_019() -> bool:
+	var d := _data()
+	# Возз'єднання рано, шви міцні, мету досягнуто — високий титул і бонус за швидкість.
+	var g := RuinaGame.new(d)
+	g.start("doroshenko", "chyhyryn", 3)
+	g.event_queue.clear()
+	TwoBanks.apply_split(g, "scales")
+	g.event_queue.clear()
+	g.year = 1664
+	TwoBanks.reunite(g, "council")
+	g.event_queue.clear()
+	GreatGoal.choose(g, "rebuild")
+	g.great_goal["step"] = 4
+	g.great_goal["done"] = true
+	g.year = 1687
+	g.stats["seams"] = 80.0
+	g._finish()
+	var t := Finale.title(g)
+	check(str(t["id"]) == "rebuild", "титул за досягнуту мету (%s)" % t["id"])
+	g.set_flag("union_sealed")
+	check(str(Finale.title(g)["id"]) == "pater", "закріплена єдність + мета — «Батько вітчизни»")
+	var sb: Array = Finale.speed_bonus(g)
+	check(int(sb[0]) == 45, "бонус за швидке Возз'єднання (%d)" % int(sb[0]))
+	check(int(g.score()["parts"]["швидке Возз'єднання"]) == int(sb[0]), "бонус у підсумковому балі")
+	var ep := Finale.epilogue(g)
+	check(ep.size() >= 4, "епілог має кілька абзаців (%d)" % ep.size())
+	check(not "{" in "".join(ep), "у епілозі немає непідставлених {…}")
+	# Слабкі шви — бонус не зараховано.
+	g.stats["seams"] = 30.0
+	check(int(Finale.speed_bonus(g)[0]) == 0 and str(Finale.speed_bonus(g)[1]) != "", "слабкі шви — без бонусу, з поясненням")
+	# Розкол до кінця — «Гетьман одного берега».
+	var k := RuinaGame.new(d)
+	k.start("bohun", "vinnytsia", 5)
+	k.event_queue.clear()
+	TwoBanks.apply_split(k, "scales")
+	k.event_queue.clear()
+	k._finish()
+	check(str(Finale.title(k)["id"]) == "one_bank", "розкол до кінця — гетьман одного берега")
+	check(not "{" in "".join(Finale.epilogue(k)), "епілог розколу без пропусків")
+	# Поразка.
+	var l := RuinaGame.new(d)
+	l.start("bohun", "vinnytsia", 5)
+	l._lose("Державність втрачено", "Єдність упала до нуля.")
+	check(str(Finale.title(l)["id"]) == "last", "поразка — «Останній гетьман»")
+	var dep := RuinaGame.new(d)
+	dep.start("bohun", "vinnytsia", 5)
+	dep._lose("Булаву втрачено", "Рада покликала іншого.")
+	check(str(Finale.title(dep)["id"]) == "deposed", "скинутий радою — «Скинутий гетьман»")
+	# Усі титули мають назву й текст.
+	for tt: Dictionary in d.rules["finale"]["titles"]:
+		check(str(tt.get("title", "")) != "" and str(tt.get("text", "")) != "", "титул %s описано" % tt.get("id", ""))
 	return true
